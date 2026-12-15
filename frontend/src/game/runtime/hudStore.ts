@@ -1,8 +1,6 @@
 import { MatchPhase, NO_TEAM, PointReason, STAMINA_MAX } from '@volleyio/shared';
 import { create } from 'zustand';
 
-import type { RosterEntry } from './types';
-
 export interface MatchHudState {
   phase: MatchPhase;
   scoreA: number;
@@ -21,13 +19,11 @@ export interface MatchHudState {
 }
 
 interface HudStore {
-  roster: RosterEntry[];
   match: MatchHudState;
   stamina: number;
   exhausted: boolean;
   /** True while the game is paused (pointer unlocked / menu open). */
   paused: boolean;
-  setRoster: (roster: RosterEntry[]) => void;
   setMatch: (match: MatchHudState) => void;
   setStamina: (stamina: number, exhausted: boolean) => void;
   setPaused: (paused: boolean) => void;
@@ -55,14 +51,12 @@ export const INITIAL_MATCH_HUD: MatchHudState = {
  * so the <Canvas> tree never re-renders because of HUD updates.
  */
 export const useHudStore = create<HudStore>((set) => ({
-  roster: [],
   match: INITIAL_MATCH_HUD,
   stamina: STAMINA_MAX,
   exhausted: false,
   paused: true,
-  setRoster: (roster) => set({ roster }),
   setMatch: (match) => set({ match }),
   setStamina: (stamina, exhausted) => set({ stamina, exhausted }),
   setPaused: (paused) => set({ paused }),
-  reset: () => set({ roster: [], match: INITIAL_MATCH_HUD, stamina: STAMINA_MAX, exhausted: false, paused: true }),
+  reset: () => set({ match: INITIAL_MATCH_HUD, stamina: STAMINA_MAX, exhausted: false, paused: true }),
 }));

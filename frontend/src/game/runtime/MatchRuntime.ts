@@ -15,6 +15,7 @@ import {
   type PlayerView,
   type TouchEvent,
 } from '@volleyio/shared';
+import { createStore } from 'zustand/vanilla';
 
 import type { MatchRoom } from '@/colyseus/client';
 import { dampFactor, lerpAngle } from '@/utils/math';
@@ -29,7 +30,7 @@ import { ServerClock, tickToMs } from '../prediction/ServerClock';
 import { SnapshotBuffer, type InterpolatedPose } from '../prediction/SnapshotBuffer';
 import { useHudStore } from './hudStore';
 import { MatchHudSync } from './MatchHudSync';
-import type { AimPoint, RenderPlayer, RosterEntry } from './types';
+import type { AimPoint, MatchRuntimeOptions, RenderPlayer, RosterEntry } from './types';
 
 const MAX_FRAME_DT = 0.25;
 const MAX_INPUTS_PER_MESSAGE = 16;
@@ -80,6 +81,8 @@ export class MatchRuntime {
   readonly telegraph = { active: false, x: 0, z: 0 };
   readonly localRender = { x: 0, y: 0, z: 0 };
   readonly players = new Map<string, RenderPlayer>();
+  /** Who is in the match: changes only on join/leave, so rigs re-render only then. */
+  readonly roster = createStore<RosterEntry[]>(() => []);
   readonly localId: string;
   /** Diagnostics polled by the HUD (never pushed into React every frame). */
   fps = 0;
@@ -110,11 +113,16 @@ export class MatchRuntime {
   private pingTimer = 0;
   private readonly handleState = (state: MatchStateView) => this.onState(state);
 
+  /** Watching without a player of its own (lobby showcase): no input, HUD or spike warning. */
+  private readonly spectator: boolean;
+
   constructor(
     private readonly room: MatchRoom,
     element: HTMLElement,
+    options: MatchRuntimeOptions = {},
   ) {
     this.localId = room.sessionId;
+    this.spectator = options.spectator ?? false;
     this.input = new InputController(element);
     room.onStateChange(this.handleState);
     this.unsubscribers.push(
@@ -127,7 +135,7 @@ export class MatchRuntime {
       }),
       this.input.onLockChange((locked) => this.setPaused(!locked)),
     );
-    this.room.send(ClientMessage.TrainingPause, true);
+    if (!this.spectator) this.room.send(ClientMessage.TrainingPause, true);
   }
 
   get yaw(): number {
@@ -380,10 +388,10 @@ export class MatchRuntime {
     });
     this.ball.push(state.ball, state.tick);
     const localTeam = state.players.get(this.localId)?.team;
-    this.telegraph.active = state.telegraphTeam >= 0 && state.telegraphTeam !== localTeam;
+    this.telegraph.active = !this.spectator && state.telegraphTeam >= 0 && state.telegraphTeam !== localTeam;
     this.telegraph.x = state.telegraphX;
     this.telegraph.z = state.telegraphZ;
-    this.hud.syncMatch(state, this.localId, this.predictor.sim.serveState);
+    if (!this.spectator) this.hud.syncMatch(state, this.localId, this.predictor.sim.serveState);
   }
 
   private syncRoster(state: MatchStateView): void {
@@ -405,7 +413,7 @@ export class MatchRuntime {
       this.players.delete(id);
       this.buffers.delete(id);
     }
-    useHudStore.getState().setRoster(roster);
+    this.roster.setState(roster, true);
   }
 
   private updateDiagnostics(frameDt: number): void {

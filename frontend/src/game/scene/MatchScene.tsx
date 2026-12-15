@@ -1,6 +1,7 @@
 import { Preload } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 
+import { CinematicCamera } from '../camera/CinematicCamera';
 import { ThirdPersonCamera } from '../camera/ThirdPersonCamera';
 import { HitBursts } from '../effects/HitBursts';
 import { Players } from '../entities/Players';
@@ -18,13 +19,15 @@ import { SpikeTelegraph } from './SpikeTelegraph';
 
 interface MatchSceneProps {
   runtime: MatchRuntime;
+  /** Lobby background: orbiting broadcast camera instead of the player's camera and aim. */
+  showcase?: boolean;
 }
 
 /** Runs before every other frame subscriber so all components read this frame's state. */
 const RUNTIME_FRAME_PRIORITY = -1;
 
 /** Full 3D match scene. Mounted once; everything dynamic updates imperatively in useFrame. */
-export const MatchScene = ({ runtime }: MatchSceneProps) => {
+export const MatchScene = ({ runtime, showcase = false }: MatchSceneProps) => {
   useFrame((_, dt) => runtime.update(dt), RUNTIME_FRAME_PRIORITY);
 
   return (
@@ -36,13 +39,19 @@ export const MatchScene = ({ runtime }: MatchSceneProps) => {
       <Lighting />
       <Court />
       <Net />
-      <Players players={runtime.players} />
+      <Players players={runtime.players} roster={runtime.roster} />
       <Ball ball={runtime.ball} effects={runtime.effects} />
       <HitBursts effects={runtime.effects} />
       <LandingIndicator ball={runtime.ball} />
       <SpikeTelegraph telegraph={runtime.telegraph} />
-      <AimReticle aim={runtime.aim} />
-      <ThirdPersonCamera runtime={runtime} />
+      {showcase ? (
+        <CinematicCamera ball={runtime.ball} />
+      ) : (
+        <>
+          <AimReticle aim={runtime.aim} />
+          <ThirdPersonCamera runtime={runtime} />
+        </>
+      )}
       {/* Compile every shader up front (hidden effects included): no hitch the first time one shows. */}
       <Preload all />
     </>

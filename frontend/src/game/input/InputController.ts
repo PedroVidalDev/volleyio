@@ -101,7 +101,7 @@ export class InputController {
   };
 
   private readonly onContextMenu = (event: MouseEvent): void => {
-    event.preventDefault();
+    if (this.locked || this.element.contains(event.target as Node)) event.preventDefault();
   };
 
   private readonly onPointerLockChange = (): void => {

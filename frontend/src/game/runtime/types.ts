@@ -1,4 +1,8 @@
 /** Mutable per-player render state, written by MatchRuntime every frame and read inside useFrame. */
+export interface MatchRuntimeOptions {
+  spectator?: boolean;
+}
+
 export interface RenderPlayer {
   readonly id: string;
   x: number;
