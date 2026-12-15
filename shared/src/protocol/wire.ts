@@ -1,4 +1,5 @@
 import { BUTTONS_MASK, type InputWire, type PlayerInput } from '../types/input.js';
+import { HitKind, type TouchEvent } from '../types/hit.js';
 import type { PlayerAction, PlayerSim, ServeState } from '../types/player.js';
 import type { CourtSide } from '../types/team.js';
 
@@ -103,4 +104,24 @@ export function decodeSelfState(data: unknown, out: PlayerSim): number {
   out.actionHit = (flags & FLAG_ACTION_HIT) !== 0;
   out.airActionUsed = (flags & FLAG_AIR_ACTION_USED) !== 0;
   return d[0];
+}
+
+export function encodeTouchEvent(event: TouchEvent): number[] {
+  return [event.tick, event.kind, event.team, event.x, event.y, event.z];
+}
+
+/** Decodes a server touch broadcast into `out`; returns false for malformed payloads. */
+export function decodeTouchEvent(data: unknown, out: TouchEvent): boolean {
+  if (!Array.isArray(data) || data.length !== 6 || !data.every((v) => typeof v === 'number' && Number.isFinite(v))) {
+    return false;
+  }
+  const kind = data[1] as number;
+  if (kind !== HitKind.Bump && kind !== HitKind.Spike && kind !== HitKind.Block && kind !== HitKind.Dig) return false;
+  out.tick = data[0] as number;
+  out.kind = kind;
+  out.team = data[2] as number;
+  out.x = data[3] as number;
+  out.y = data[4] as number;
+  out.z = data[5] as number;
+  return true;
 }

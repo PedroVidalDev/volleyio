@@ -6,3 +6,13 @@ export const HitKind = {
   Dig: 3, // dive save
 } as const;
 export type HitKind = (typeof HitKind)[keyof typeof HitKind];
+
+/** A ball touch as seen by clients (effects/audio); never used for game rules. */
+export interface TouchEvent {
+  tick: number;
+  kind: HitKind;
+  team: number;
+  x: number;
+  y: number;
+  z: number;
+}

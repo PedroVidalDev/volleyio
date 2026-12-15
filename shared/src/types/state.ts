@@ -42,6 +42,9 @@ export interface MatchStateView {
   readonly serverId: string;
   readonly touchTeam: number;
   readonly touchCount: number;
+  /** Serve tossed but not hit yet (only the server may touch the ball). */
+  readonly serveInProgress: boolean;
+  readonly lastToucherId: string;
   readonly lastPointTeam: number;
   readonly pointReason: number;
   readonly winnerTeam: number;

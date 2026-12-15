@@ -37,4 +37,6 @@ export const ClientMessage = {
 
 export const ServerMessage = {
   SelfState: 'self',
+  /** A player touched the ball: drives hit effects (and later audio) on clients. */
+  Touch: 'touch',
 } as const;
