@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import { createTrainingRoom, type MatchRoom } from '@/colyseus/client';
 import { useHudStore } from '@/game/runtime/hudStore';
 import { MatchRuntime } from '@/game/runtime/MatchRuntime';
-import { getPlayerName } from '@/storage/playerName';
 
 import type { MatchSession, SessionStatus } from '../types';
 
@@ -20,7 +19,7 @@ export function useMatchSession(): MatchSession {
     let created: MatchRuntime | undefined;
     useHudStore.getState().reset();
 
-    createTrainingRoom(getPlayerName())
+    createTrainingRoom()
       .then((joined) => {
         room = joined;
         const host = hostRef.current;

@@ -1,0 +1,18 @@
+import type { ReactNode } from 'react';
+
+import type { User } from '@/services/types';
+import type { ProfileUpdate, RegisterData } from '@/services/user';
+
+export interface AuthContextValue {
+  user: User | null;
+  /** True while a stored token is being validated on startup. */
+  loading: boolean;
+  login(email: string, password: string): Promise<void>;
+  register(data: RegisterData): Promise<void>;
+  updateProfile(data: ProfileUpdate): Promise<void>;
+  logout(): void;
+}
+
+export interface AuthProviderProps {
+  children: ReactNode;
+}
