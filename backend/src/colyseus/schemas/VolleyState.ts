@@ -44,6 +44,8 @@ export const VolleyState = schema(
     serverId: t.string(),
     touchTeam: t.int8(),
     touchCount: t.uint8(),
+    serveInProgress: t.boolean(),
+    lastToucherId: t.string(),
     lastPointTeam: t.int8(),
     pointReason: t.uint8(),
     winnerTeam: t.int8(),

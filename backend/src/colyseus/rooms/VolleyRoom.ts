@@ -8,16 +8,24 @@ import {
   TICK_RATE,
   Team,
   encodeSelfState,
+  encodeTouchEvent,
   isInputBatch,
+  type HitKind,
   type JoinOptions,
+  type TouchEvent,
 } from '@volleyio/shared';
 
 import { BallState, VolleyState } from '../schemas/VolleyState.js';
 import { MatchEngine } from '../simulation/MatchEngine.js';
+import type { EnginePlayer } from '../simulation/types.js';
 import { createPlayerState, syncStateFromEngine } from '../utils/stateSync.js';
 
-const PATCH_RATE_MS = 1000 / 30;
-const SELF_STATE_EVERY_TICKS = 2;
+/**
+ * State patches and self-state go out from the simulation loop every 2 ticks (30Hz), instead of
+ * Colyseus' own patch timer: two independent timers drift against each other (badly on Windows'
+ * ~15ms timer resolution), producing uneven patches that carry 1–4 ticks each.
+ */
+const SEND_EVERY_TICKS = 2;
 const MAX_NAME_LENGTH = 16;
 const BOT_NAMES = ['Ace', 'Spike', 'Dig', 'Block', 'Libero', 'Smash', 'Tip', 'Pancake'];
 
@@ -31,13 +39,13 @@ function sanitizeName(raw: unknown): string {
  * live in MatchEngine (60Hz fixed step) and bot decisions in BotAI.
  */
 export class VolleyRoom extends Room<{ state: VolleyState }> {
-  private readonly engine = new MatchEngine();
-  private ticksSinceSelfState = 0;
+  private readonly engine = new MatchEngine({ onTouch: (player, kind) => this.broadcastTouch(player, kind) });
+  private readonly touchEvent: TouchEvent = { tick: 0, kind: 0, team: 0, x: 0, y: 0, z: 0 };
+  private ticksSinceSend = 0;
 
   onCreate(options: JoinOptions): void {
     if (options?.mode !== RoomMode.Training) throw new Error('Only training rooms are available for now.');
     this.maxClients = 1;
-    this.patchRate = PATCH_RATE_MS;
 
     const state = new VolleyState();
     state.ball = new BallState();
@@ -54,6 +62,8 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
     this.onMessage(ClientMessage.TrainingRestart, () => this.engine.startMatch());
 
     this.setFixedTimestep(() => this.update(), TICK_RATE);
+    // Must come after setFixedTimestep: with a simulation loop running, null disables the patch timer.
+    this.patchRate = null;
   }
 
   onJoin(client: Client, options: JoinOptions): void {
@@ -86,12 +96,25 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
     this.engine.step();
     syncStateFromEngine(this.state, this.engine);
 
-    this.ticksSinceSelfState++;
-    if (this.ticksSinceSelfState < SELF_STATE_EVERY_TICKS) return;
-    this.ticksSinceSelfState = 0;
+    this.ticksSinceSend++;
+    if (this.ticksSinceSend < SEND_EVERY_TICKS) return;
+    this.ticksSinceSend = 0;
+    this.broadcastPatch();
     for (const client of this.clients) {
       const player = this.engine.getPlayer(client.sessionId);
       if (player) client.send(ServerMessage.SelfState, encodeSelfState(player.ack, player.sim));
     }
+  }
+
+  private broadcastTouch(player: EnginePlayer, kind: HitKind): void {
+    const event = this.touchEvent;
+    const ball = this.engine.ball;
+    event.tick = this.engine.tick;
+    event.kind = kind;
+    event.team = player.team;
+    event.x = ball.x;
+    event.y = ball.y;
+    event.z = ball.z;
+    this.broadcast(ServerMessage.Touch, encodeTouchEvent(event));
   }
 }
