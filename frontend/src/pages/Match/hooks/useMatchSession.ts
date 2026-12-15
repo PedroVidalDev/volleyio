@@ -3,7 +3,7 @@ import { DEFAULT_TEAM_SIZE } from '@volleyio/shared';
 import { useParams, useSearchParams } from 'react-router';
 
 import { createTrainingRoom, describeRoomError, type MatchRoom } from '@/colyseus/client';
-import { connectToPrivateRoom } from '@/colyseus/roomSession';
+import { connectToRoom } from '@/colyseus/roomSession';
 import { useHudStore } from '@/game/runtime/hudStore';
 import { MatchRuntime } from '@/game/runtime/MatchRuntime';
 
@@ -33,7 +33,7 @@ export function useMatchSession(mode: MatchMode): MatchSession {
     };
     useHudStore.getState().reset();
 
-    const connect = mode === 'training' ? createTrainingRoom(teamSize) : connectToPrivateRoom(code);
+    const connect = mode === 'training' ? createTrainingRoom(teamSize) : connectToRoom(code);
     connect
       .then((joined) => {
         const host = hostRef.current;

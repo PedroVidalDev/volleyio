@@ -1,12 +1,12 @@
 import { ServerMessage } from '@volleyio/shared';
 
-import { joinPrivateRoom, type MatchRoom } from './client';
+import { joinRoomById, type MatchRoom } from './client';
 
 const ignore = () => {};
 
 /**
- * The private room outlives route changes (waiting room → match), so it is held here instead of
- * inside a page. It is left explicitly: from the lobby, or when the player picks "Sair".
+ * Private rooms and quick matches outlive route changes (waiting room → match), so they are held
+ * here instead of inside a page. They are left explicitly: from the lobby, or when the player picks "Sair".
  */
 let held: MatchRoom | undefined;
 let pending: { code: string; promise: Promise<MatchRoom> } | undefined;
@@ -22,12 +22,12 @@ export function holdRoom(room: MatchRoom): void {
   });
 }
 
-/** The held room when it matches the code, otherwise joins it (one join per code at a time). */
-export function connectToPrivateRoom(code: string): Promise<MatchRoom> {
+/** The held room when it matches the id, otherwise joins it (one join per room at a time). */
+export function connectToRoom(code: string): Promise<MatchRoom> {
   if (held?.roomId === code) return Promise.resolve(held);
   if (pending?.code === code) return pending.promise;
   leaveHeldRoom();
-  const promise = joinPrivateRoom(code).then(
+  const promise = joinRoomById(code).then(
     (room) => {
       pending = undefined;
       holdRoom(room);

@@ -28,4 +28,5 @@ export const CANVAS_GL = { antialias: true, powerPreference: 'high-performance' 
 export const CONNECTING_LABEL: Record<MatchMode, string> = {
   training: 'Criando sala de treino…',
   private: 'Entrando na partida…',
+  public: 'Entrando na partida rápida…',
 };

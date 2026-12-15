@@ -8,6 +8,7 @@ import { useGameAudio } from '@/game/audio/useGameAudio';
 import { useHudStore } from '@/game/runtime/hudStore';
 import type { MatchRuntime } from '@/game/runtime/MatchRuntime';
 
+import { rematchMode } from '../helpers';
 import type { MatchMode } from '../types';
 
 /** Pause menu / match-over flow: pointer lock in and out, training or rematch commands and navigation. */
@@ -32,7 +33,7 @@ export function useMatchControls(runtime: MatchRuntime | null, mode: MatchMode) 
   return {
     paused,
     matchOver,
-    canPlayAgain: mode === 'training' || isHost,
+    rematch: rematchMode(mode, isHost),
     firstTime: !started,
     audioSettings,
     updateAudioSettings,
@@ -47,7 +48,7 @@ export function useMatchControls(runtime: MatchRuntime | null, mode: MatchMode) 
       resume();
     },
     exit: () => {
-      if (mode === 'private') leaveHeldRoom();
+      if (mode !== 'training') leaveHeldRoom();
       navigate('/');
     },
   };

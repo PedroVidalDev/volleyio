@@ -21,12 +21,14 @@ export const PointReason = {
 export type PointReason = (typeof PointReason)[keyof typeof PointReason];
 
 export const RoomMode = {
-  /** You + 3 bots vs 4 bots, single human, pausable. */
+  /** You + bots vs a bots team, single human, pausable. */
   Training: 'training',
-  /** Friends join by code before the host starts; bots fill the empty 4v4 slots. */
+  /** Friends join by code before the host starts; bots fill the empty slots. */
   Private: 'private',
   /** Bots-only match watched by everyone in the lobby (menu background). */
   Showcase: 'showcase',
+  /** Quick match: players found by the matchmaker, bots fill the empty slots. Joined only by them. */
+  Public: 'public',
 } as const;
 export type RoomMode = (typeof RoomMode)[keyof typeof RoomMode];
 

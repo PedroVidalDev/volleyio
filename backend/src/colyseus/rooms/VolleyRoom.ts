@@ -38,17 +38,27 @@ const PRIVATE_MAX_CLIENTS = MAX_TEAM_SIZE * 2;
 const SHOWCASE_MAX_CLIENTS = 200;
 /** The lobby showcase starts a new match this long after one ends. */
 const SHOWCASE_RESTART_SECONDS = 6;
+/** Quick match: players who have not joined by then are replaced by bots. */
+const PUBLIC_JOIN_TIMEOUT_MS = 12_000;
 const BOT_NAMES = ['Ace', 'Spike', 'Dig', 'Block', 'Libero', 'Smash', 'Tip', 'Pancake'];
 const ROOM_MODES: readonly string[] = Object.values(RoomMode);
+
+/** Who may join a quick-match room, and on which team (decided by the social room's matchmaker). */
+export interface PublicSeat {
+  userId: string;
+  team: Team;
+}
 
 /** Access codes of the private rooms currently open (kept unique across rooms). */
 const codesInUse = new Set<string>();
 
 /**
- * Authoritative 4v4 room in one of three modes:
- * - Training: one human + 3 bots vs 4 bots, starts at once, can be paused.
+ * Authoritative 2v2/3v3/4v4 room in one of four modes:
+ * - Training: one human + bots vs bots, starts at once, can be paused.
  * - Private: joined by code; humans pick teams in a waiting phase until the host starts, then
  *   bots fill the empty slots (and take over players who leave mid-match).
+ * - Public (quick match): created by the matchmaker for the players it found; only they can join,
+ *   on the team they were given. Starts when all of them joined (or after a timeout, with bots).
  * - Showcase: bots only, watched by the lobby as a live background.
  * Handles the Colyseus lifecycle and messages only: game rules live in MatchEngine and BotAI.
  */
@@ -58,6 +68,7 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
   private mode: RoomMode = RoomMode.Training;
   private ticksSinceSend = 0;
   private botCount = 0;
+  private readonly expectedSeats = new Map<string, Team>();
 
   /** Every join must carry a valid session JWT; the player's name comes from it. */
   static async onAuth(token: string, _options: unknown, _context: AuthContext): Promise<AuthTokenPayload> {
@@ -81,6 +92,9 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
     // The showcase is always 4v4; the other modes take the requested format.
     const teamSize = mode !== RoomMode.Showcase && isTeamSize(options.teamSize) ? options.teamSize : DEFAULT_TEAM_SIZE;
     this.setTeamSize(teamSize);
+    // Schema fields have no defaults: fill tick, phase, scores... before anyone can see the state
+    // (quick-match players watch the court before the match starts).
+    syncStateFromEngine(state, this.engine);
 
     if (mode === RoomMode.Training) {
       this.maxClients = 1;
@@ -91,6 +105,9 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
       codesInUse.add(state.code);
       // The code doubles as the room id, so friends join with client.joinById(code).
       this.roomId = state.code;
+      void this.setPrivate(true);
+    } else if (mode === RoomMode.Public) {
+      this.maxClients = teamSize * 2;
       void this.setPrivate(true);
     } else {
       this.maxClients = SHOWCASE_MAX_CLIENTS;
@@ -119,6 +136,14 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
       return;
     }
 
+    if (this.mode === RoomMode.Public) {
+      const seat = this.expectedSeats.get(auth.sub);
+      if (seat === undefined || this.state.started) throw new ServerError(403, 'Essa partida já começou ou não é sua.');
+      this.addHuman(client.sessionId, auth.name, seat, this.freeSlot(seat) ?? 0);
+      this.startPublicMatchWhenEveryoneIsIn();
+      return;
+    }
+
     const team = this.teamWithMoreRoom();
     const slot = this.freeSlot(team);
     if (this.state.started || slot === undefined)
@@ -129,7 +154,7 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
 
   onLeave(client: Client): void {
     const id = client.sessionId;
-    if (this.mode !== RoomMode.Private) {
+    if (this.mode === RoomMode.Training || this.mode === RoomMode.Showcase) {
       this.engine.removePlayer(id);
       this.state.players.delete(id);
       return;
@@ -143,6 +168,10 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
     } else {
       this.engine.removePlayer(id);
       this.state.players.delete(id);
+      if (this.mode === RoomMode.Public) {
+        this.expectedSeats.delete((client.auth as AuthTokenPayload).sub);
+        this.startPublicMatchWhenEveryoneIsIn();
+      }
     }
     if (this.state.hostId === id)
       this.state.hostId = this.clients.find((other) => other.sessionId !== id)?.sessionId ?? '';
@@ -150,6 +179,30 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
 
   onDispose(): void {
     codesInUse.delete(this.state.code);
+  }
+
+  /** Called by the social room (matchMaker.remoteRoomCall) right after creating a quick match. */
+  expectPlayers(seats: PublicSeat[]): void {
+    if (this.mode !== RoomMode.Public) return;
+    for (const seat of seats) this.expectedSeats.set(seat.userId, seat.team);
+    this.clock.setTimeout(() => this.startPublicMatch(), PUBLIC_JOIN_TIMEOUT_MS);
+  }
+
+  private startPublicMatchWhenEveryoneIsIn(): void {
+    const humans = this.engine.players.filter((p) => !p.isBot).length;
+    if (humans > 0 && humans >= this.expectedSeats.size) this.startPublicMatch();
+  }
+
+  private startPublicMatch(): void {
+    if (this.state.started) return;
+    if (!this.engine.players.some((p) => !p.isBot)) {
+      // Nobody showed up: close the room.
+      void this.disconnect();
+      return;
+    }
+    this.fillWithBots();
+    this.startMatch();
+    void this.lock();
   }
 
   private registerMessages(): void {

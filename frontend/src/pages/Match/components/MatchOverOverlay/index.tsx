@@ -7,7 +7,7 @@ import { TEAM_TEXT_CLASS } from '../../consts';
 import { teamName } from '../../helpers';
 import type { MatchOverOverlayProps } from './types';
 
-export const MatchOverOverlay = ({ canPlayAgain, onPlayAgain, onExit }: MatchOverOverlayProps) => {
+export const MatchOverOverlay = ({ rematch, onPlayAgain, onExit }: MatchOverOverlayProps) => {
   const match = useHudStore((state) => state.match);
   const won = match.winnerTeam === match.localTeam;
 
@@ -34,16 +34,22 @@ export const MatchOverOverlay = ({ canPlayAgain, onPlayAgain, onExit }: MatchOve
           <span className="text-2xl text-ink/25">×</span>
           <span className="text-team-b">{match.scoreB}</span>
         </p>
-        {canPlayAgain ? (
+        {rematch === 'available' && (
           <Button size="lg" className="w-full" onClick={onPlayAgain}>
             <RefreshCcw /> Jogar novamente
           </Button>
-        ) : (
+        )}
+        {rematch === 'waitHost' && (
           <p className="flex items-center gap-2 text-sm font-medium text-ink-muted">
             <LoaderCircle className="h-4 w-4 animate-spin" /> Aguardando o host iniciar outra partida…
           </p>
         )}
-        <Button variant="ghost" className="w-full" onClick={onExit}>
+        <Button
+          variant={rematch === 'none' ? 'primary' : 'ghost'}
+          size={rematch === 'none' ? 'lg' : 'md'}
+          className="w-full"
+          onClick={onExit}
+        >
           <ArrowLeft /> Voltar ao lobby
         </Button>
       </div>

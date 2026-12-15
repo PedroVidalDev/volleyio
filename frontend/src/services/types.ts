@@ -7,6 +7,30 @@ export interface User {
   createdAt: string;
 }
 
+/** Another player as friends see them (no e-mail). */
+export interface Friend {
+  id: string;
+  name: string;
+  friendCode: string;
+}
+
+export interface FriendRequest {
+  id: string;
+  user: Friend;
+  createdAt: string;
+}
+
+export interface FriendsOverview {
+  friends: Friend[];
+  /** Requests other players sent me. */
+  incoming: FriendRequest[];
+  /** Requests I sent that are still pending. */
+  outgoing: FriendRequest[];
+}
+
+/** "accepted" when the other player had already sent me a request. */
+export type FriendRequestResult = 'sent' | 'accepted';
+
 export interface Session {
   token: string;
   user: User;

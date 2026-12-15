@@ -10,8 +10,12 @@ import { ProfileModal } from '@/components/ProfileModal';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { TEAM_SIZE_OPTIONS } from '@/utils/teamSize';
 
+import { Avatar } from './components/Avatar';
 import { ModeButton } from './components/ModeButton';
 import { PrivateRoomPanel } from './components/PrivateRoomPanel';
+import { QuickMatchPanel } from './components/QuickMatchPanel';
+import { SocialPanel } from './components/SocialPanel';
+import { SocialToasts } from './components/SocialToasts';
 import { trainingSubtitle } from './helpers';
 import { useLobby } from './hooks/useLobby';
 
@@ -38,7 +42,7 @@ export const Lobby = () => {
   } = useLobby();
 
   return (
-    <main className="sky-background relative flex h-full overflow-y-auto p-6 md:pl-16">
+    <main className="sky-background relative flex h-full gap-6 overflow-y-auto p-6 md:pl-16">
       <Suspense fallback={null}>
         <LobbyBackground />
       </Suspense>
@@ -52,9 +56,7 @@ export const Lobby = () => {
           className="glass-panel group flex cursor-pointer items-center gap-3 rounded-2xl py-1.5 pr-4 pl-1.5 transition hover:-translate-y-0.5"
           title="Editar perfil"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-team-a-deep to-[#4f46e5] font-display text-lg font-semibold text-white">
-            {user?.name.charAt(0).toUpperCase()}
-          </span>
+          <Avatar name={user?.name ?? ''} />
           <span className="text-left leading-tight">
             <span className="block font-display font-semibold text-ink">{user?.name}</span>
             <span className="flex items-center gap-1 text-xs text-ink-muted group-hover:text-ink">
@@ -90,8 +92,9 @@ export const Lobby = () => {
               className="w-56"
             />
           </div>
+          <QuickMatchPanel teamSize={teamSize} />
           <ModeButton
-            tone="primary"
+            tone="tertiary"
             icon={Bot}
             title="Treino com Bots"
             subtitle={trainingSubtitle(teamSize)}
@@ -100,6 +103,12 @@ export const Lobby = () => {
           <PrivateRoomPanel teamSize={teamSize} />
         </div>
       </section>
+
+      {/* Friends need room on the side: shown on desktop widths, where the game is played. */}
+      <div className="relative z-10 ml-auto hidden self-stretch pt-14 lg:flex">
+        <SocialPanel />
+      </div>
+      <SocialToasts />
 
       {profileOpen && <ProfileModal onClose={closeProfile} />}
       {soundOpen && (

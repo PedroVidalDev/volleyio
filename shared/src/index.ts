@@ -11,6 +11,7 @@ export * from './types/ball.js';
 export * from './types/hit.js';
 export * from './types/match.js';
 export * from './types/state.js';
+export * from './types/social.js';
 
 export * from './physics/court.js';
 export * from './physics/ball.js';

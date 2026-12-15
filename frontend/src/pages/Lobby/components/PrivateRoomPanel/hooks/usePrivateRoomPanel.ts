@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 
 import { createPrivateRoom, describeRoomError } from '@/colyseus/client';
 import { holdRoom } from '@/colyseus/roomSession';
+import { bringPartyTo } from '@/colyseus/social';
 
 import { normalizeRoomCode } from '../helpers';
 
@@ -19,6 +20,8 @@ export function usePrivateRoomPanel(teamSize: TeamSize) {
     try {
       const room = await createPrivateRoom(teamSize);
       holdRoom(room);
+      // Party leader: the other members follow into the room (the server ignores anyone else).
+      bringPartyTo(room.roomId);
       navigate(`/room/${room.roomId}`);
     } catch (reason) {
       setError(describeRoomError(reason));

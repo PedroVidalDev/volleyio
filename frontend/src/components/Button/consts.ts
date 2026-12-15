@@ -6,9 +6,11 @@ export const BUTTON_BASE_CLASS =
   'disabled:pointer-events-none disabled:opacity-45 [&_svg]:h-[1.15em] [&_svg]:w-[1.15em] [&_svg]:shrink-0';
 
 export const BUTTON_SIZE_CLASS: Record<ButtonSize, string> = {
+  sm: 'px-3.5 py-1.5 text-sm',
   md: 'px-5 py-2.5 text-base',
   lg: 'px-6 py-3.5 text-lg',
   icon: 'h-11 w-11 text-lg',
+  'icon-sm': 'h-8 w-8 text-sm',
 };
 
 /** Glossy toy buttons: a coloured bottom edge that "presses in" when clicked. */
@@ -22,4 +24,7 @@ export const BUTTON_VARIANT_CLASS: Record<ButtonVariant, string> = {
     'bg-white text-ink ring-1 ring-ink/10 shadow-[0_3px_0_rgb(42_35_64/0.12),0_12px_20px_-14px_rgb(42_35_64/0.6)] ' +
     'hover:-translate-y-0.5 hover:ring-ink/20 active:translate-y-0.5 active:shadow-[0_1px_0_rgb(42_35_64/0.12)]',
   ghost: 'text-ink-muted hover:bg-ink/6 hover:text-ink active:bg-ink/10',
+  danger:
+    'bg-red-700 text-white shadow-[0_3px_0_#7f1d1d] hover:-translate-y-0.5 hover:bg-red-800 ' +
+    'active:translate-y-0.5 active:shadow-[0_1px_0_#7f1d1d]',
 };

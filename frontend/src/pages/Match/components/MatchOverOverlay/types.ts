@@ -1,6 +1,8 @@
+import type { RematchMode } from '../../types';
+
 export interface MatchOverOverlayProps {
-  /** False for guests of a private room: only the host starts the rematch. */
-  canPlayAgain: boolean;
+  /** Guests of a private room wait for the host; quick matches have no rematch. */
+  rematch: RematchMode;
   onPlayAgain: () => void;
   onExit: () => void;
 }

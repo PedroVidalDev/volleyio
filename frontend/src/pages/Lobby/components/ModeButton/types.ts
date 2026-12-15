@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 
-export type ModeButtonTone = 'primary' | 'secondary';
+export type ModeButtonTone = 'primary' | 'secondary' | 'tertiary';
 
 export interface ModeButtonProps {
   tone: ModeButtonTone;

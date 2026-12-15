@@ -1,5 +1,12 @@
 import { Client, type Room } from '@colyseus/sdk';
-import { ROOM_NAME, RoomMode, type JoinOptions, type MatchStateView, type TeamSize } from '@volleyio/shared';
+import {
+  ROOM_NAME,
+  RoomMode,
+  SOCIAL_ROOM_NAME,
+  type JoinOptions,
+  type MatchStateView,
+  type TeamSize,
+} from '@volleyio/shared';
 
 import { SERVER_URL } from '@/services/client';
 import { getToken } from '@/storage/authToken';
@@ -30,8 +37,14 @@ export function createPrivateRoom(teamSize: TeamSize): Promise<MatchRoom> {
   return create(RoomMode.Private, teamSize);
 }
 
-export function joinPrivateRoom(code: string): Promise<MatchRoom> {
-  return getClient().joinById(code) as Promise<unknown> as Promise<MatchRoom>;
+/** A private room (its id is the access code) or a quick match found by the matchmaker. */
+export function joinRoomById(roomId: string): Promise<MatchRoom> {
+  return getClient().joinById(roomId) as Promise<unknown> as Promise<MatchRoom>;
+}
+
+/** Friends presence, parties and the quick-match queue (one connection for the whole session). */
+export function joinSocialRoom(): Promise<Room> {
+  return getClient().joinOrCreate(SOCIAL_ROOM_NAME);
 }
 
 /** The bots-only match shown behind the lobby (one room shared by everyone in the lobby). */

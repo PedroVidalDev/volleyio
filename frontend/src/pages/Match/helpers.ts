@@ -3,7 +3,7 @@ import { MatchPhase, ServeState, isTeamSize, type TeamSize } from '@volleyio/sha
 import type { MatchHudState } from '@/game/runtime/hudStore';
 
 import { POINT_REASON_LABEL, TEAM_LABEL } from './consts';
-import type { BannerMessage } from './types';
+import type { BannerMessage, MatchMode, RematchMode } from './types';
 
 export function teamName(team: number, localTeam: number): string {
   const label = TEAM_LABEL[team] ?? '?';
@@ -14,7 +14,8 @@ export function teamName(team: number, localTeam: number): string {
 export function getBannerMessage(match: MatchHudState): BannerMessage | null {
   switch (match.phase) {
     case MatchPhase.Waiting:
-      return { title: 'Prepare-se!' };
+      // Only quick matches show this for long: they wait for every player found to join.
+      return { title: 'Prepare-se!', subtitle: 'Esperando todos os jogadores entrarem…' };
     case MatchPhase.PreServe:
       if (match.localIsServer) {
         return { title: 'Seu saque!', subtitle: 'Mire no campo adversário e clique para lançar a bola' };
@@ -43,4 +44,9 @@ export function getBannerMessage(match: MatchHudState): BannerMessage | null {
 export function parseTeamSize(raw: string | null): TeamSize | undefined {
   const size = Number(raw);
   return isTeamSize(size) ? size : undefined;
+}
+
+export function rematchMode(mode: MatchMode, isHost: boolean): RematchMode {
+  if (mode === 'training' || (mode === 'private' && isHost)) return 'available';
+  return mode === 'private' ? 'waitHost' : 'none';
 }

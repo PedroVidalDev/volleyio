@@ -56,6 +56,16 @@ export const AppRoutes = () => (
         </AuthGuard>
       }
     />
+    <Route
+      path="/quick/:code"
+      element={
+        <AuthGuard>
+          <Suspense fallback={matchFallback}>
+            <Match mode="public" />
+          </Suspense>
+        </AuthGuard>
+      }
+    />
     <Route path="*" element={<Navigate to="/" replace />} />
   </Routes>
 );

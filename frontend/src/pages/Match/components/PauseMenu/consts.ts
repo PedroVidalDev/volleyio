@@ -13,4 +13,10 @@ export const PAUSE_COPY: Record<MatchMode, { title: string; intro: string; pause
     paused: 'A partida continua rolando enquanto o menu estiver aberto — volte rápido!',
     exit: 'Sair da sala',
   },
+  public: {
+    title: 'Partida rápida',
+    intro: 'Jogadores online e bots estão em quadra. Clique em jogar para capturar o mouse.',
+    paused: 'A partida continua rolando enquanto o menu estiver aberto — volte rápido!',
+    exit: 'Sair da partida',
+  },
 };

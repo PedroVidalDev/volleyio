@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { describeRoomError, type MatchRoom } from '@/colyseus/client';
-import { connectToPrivateRoom, leaveHeldRoom } from '@/colyseus/roomSession';
+import { connectToRoom, leaveHeldRoom } from '@/colyseus/roomSession';
 import { useAudioSettingsContext } from '@/contexts/AudioSettingsContext';
 import { useGameAudio } from '@/game/audio/useGameAudio';
 
@@ -32,7 +32,7 @@ export function useWaitingRoom(code: string) {
       if (!cancelled) setError('A conexão com a sala foi encerrada.');
     };
 
-    connectToPrivateRoom(code)
+    connectToRoom(code)
       .then((joined) => {
         if (cancelled) return;
         room = joined;
