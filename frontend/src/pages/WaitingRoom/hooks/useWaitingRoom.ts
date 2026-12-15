@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router';
 
 import { describeRoomError, type MatchRoom } from '@/colyseus/client';
 import { connectToPrivateRoom, leaveHeldRoom } from '@/colyseus/roomSession';
+import { useAudioSettingsContext } from '@/contexts/AudioSettingsContext';
+import { useGameAudio } from '@/game/audio/useGameAudio';
 
 import { COPIED_FEEDBACK_MS } from '../consts';
 import { buildWaitingRoomView } from '../helpers';
@@ -16,6 +18,7 @@ export function useWaitingRoom(code: string) {
   const [view, setView] = useState<WaitingRoomView | null>(null);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  useGameAudio(useAudioSettingsContext().settings, true);
 
   useEffect(() => {
     let cancelled = false;

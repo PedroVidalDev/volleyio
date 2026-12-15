@@ -69,6 +69,8 @@ export class EffectsSystem {
   /** 1 right after a touch, decaying to 0: drives the ball squash. */
   ballImpact = 0;
   ballImpactKind: BurstKind = BurstKind.Bump;
+  /** Called whenever a burst appears (hit sounds play in sync with the visuals). */
+  onBurst: ((kind: BurstKind) => void) | null = null;
 
   private readonly pending: PendingTouch[] = Array.from({ length: MAX_PENDING }, () => ({
     timeMs: 0,
@@ -132,6 +134,7 @@ export class EffectsSystem {
     burst.y = y;
     burst.z = z;
     burst.spin = Math.random() * Math.PI * 2;
+    this.onBurst?.(kind);
     if (kind !== BurstKind.Dust) {
       this.ballImpact = 1;
       this.ballImpactKind = kind;

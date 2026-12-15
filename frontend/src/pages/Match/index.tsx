@@ -39,6 +39,8 @@ export const Match = ({ mode }: MatchProps) => {
                 onResetPoint={controls.resetPoint}
                 onRestart={controls.restart}
                 onExit={controls.exit}
+                audioSettings={controls.audioSettings}
+                onAudioChange={controls.updateAudioSettings}
               />
             )
           )}

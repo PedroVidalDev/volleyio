@@ -14,14 +14,20 @@ import {
   type MatchStateView,
   type PlayerView,
   type TouchEvent,
+  BALL_RADIUS,
+  NET_HALF_WIDTH,
+  NET_HEIGHT,
+  type PlayerSim,
 } from '@volleyio/shared';
 import { createStore } from 'zustand/vanilla';
 
 import type { MatchRoom } from '@/colyseus/client';
 import { dampFactor, lerpAngle } from '@/utils/math';
 
+import { audio } from '../audio/AudioManager';
+import type { SoundName } from '../audio/types';
 import { computeAimPoint, computeCameraPose, createCameraPose } from '../camera/cameraRig';
-import { EffectsSystem } from '../effects/EffectsSystem';
+import { BurstKind, EffectsSystem } from '../effects/EffectsSystem';
 import { InputController } from '../input/InputController';
 import { BallPredictor } from '../prediction/BallPredictor';
 import { BallTimeBlend } from '../prediction/BallTimeBlend';
@@ -47,6 +53,17 @@ const HELD_BALL_HEIGHT = 1.22;
 const LOCAL_TOUCH_COOLDOWN_MS = 250;
 const FPS_SAMPLE_SECONDS = 0.5;
 const PING_INTERVAL_SECONDS = 2;
+const BURST_SOUND: Record<BurstKind, SoundName> = {
+  [BurstKind.Bump]: 'bump',
+  [BurstKind.Spike]: 'spike',
+  [BurstKind.Block]: 'block',
+  [BurstKind.Dig]: 'dig',
+  [BurstKind.Dust]: 'ground',
+};
+/** Net sound: the rendered ball sharply loses or reverses its z speed right at the net. */
+const NET_SOUND_DISTANCE = 0.5;
+const NET_SOUND_MIN_SPEED = 1;
+const NET_SOUND_COOLDOWN_MS = 400;
 
 function createRenderPlayer(id: string): RenderPlayer {
   return {
@@ -111,6 +128,10 @@ export class MatchRuntime {
   private fpsFrames = 0;
   private fpsTime = 0;
   private pingTimer = 0;
+  private lastPhase = -1;
+  private prevBallZ = 0;
+  private prevBallVz = 0;
+  private lastNetSoundMs = Number.NEGATIVE_INFINITY;
   private readonly handleState = (state: MatchStateView) => this.onState(state);
 
   /** Watching without a player of its own (lobby showcase): no input, HUD or spike warning. */
@@ -135,7 +156,10 @@ export class MatchRuntime {
       }),
       this.input.onLockChange((locked) => this.setPaused(!locked)),
     );
-    if (!this.spectator) this.room.send(ClientMessage.TrainingPause, true);
+    if (!this.spectator) {
+      this.room.send(ClientMessage.TrainingPause, true);
+      this.effects.onBurst = (kind) => audio.play(BURST_SOUND[kind]);
+    }
   }
 
   get yaw(): number {
@@ -195,6 +219,7 @@ export class MatchRuntime {
   dispose(): void {
     for (const unsubscribe of this.unsubscribers) unsubscribe();
     this.room.onStateChange.remove(this.handleState);
+    this.effects.onBurst = null;
     this.input.dispose();
   }
 
@@ -274,6 +299,7 @@ export class MatchRuntime {
     const alpha = this.paused ? 1 : this.accumulator / FIXED_DT;
     const prevX = render.x;
     const prevZ = render.z;
+    this.playLocalSounds(render, sim);
     this.predictor.renderPosition(alpha, dt, this.localRender);
     render.x = this.localRender.x;
     render.y = this.localRender.y;
@@ -297,6 +323,14 @@ export class MatchRuntime {
       computeCameraPose(sim.x, sim.y, sim.z, this.input.yaw, this.input.pitch, this.cameraPose);
       computeAimPoint(this.cameraPose, sim.x, sim.z, this.aim);
     }
+  }
+
+  /** Jump, dive, serve toss and exhaustion cues for the local player (compares with last frame). */
+  private playLocalSounds(render: RenderPlayer, sim: PlayerSim): void {
+    if (render.grounded && !sim.grounded) audio.play('jump');
+    if (sim.action === PlayerAction.Dive && render.action !== PlayerAction.Dive) audio.play('dive');
+    if (render.holdingBall && sim.serveState === ServeState.Tossed) audio.play('serve');
+    if (sim.exhausted && !render.exhausted) audio.play('stamina');
   }
 
   // ------------------------------------------------------------------ remote players & ball
@@ -370,6 +404,32 @@ export class MatchRuntime {
       this.effects.spawnDust(b.x, b.z);
     }
     this.previousBallMode = this.ball.mode;
+    if (!this.spectator) this.detectNetHit(dt);
+  }
+
+  private detectNetHit(dt: number): void {
+    const b = this.ball.render;
+    if (this.ball.mode !== BallMode.Flight || dt <= 0) {
+      this.prevBallZ = b.z;
+      this.prevBallVz = 0;
+      return;
+    }
+    const vz = (b.z - this.prevBallZ) / dt;
+    const atNet =
+      Math.abs(b.z) < NET_SOUND_DISTANCE && b.y < NET_HEIGHT + BALL_RADIUS && Math.abs(b.x) < NET_HALF_WIDTH;
+    const stopped = vz * this.prevBallVz < 0 || Math.abs(vz) < Math.abs(this.prevBallVz) * 0.5;
+    const now = performance.now();
+    if (
+      atNet &&
+      stopped &&
+      Math.abs(this.prevBallVz) > NET_SOUND_MIN_SPEED &&
+      now - this.lastNetSoundMs > NET_SOUND_COOLDOWN_MS
+    ) {
+      this.lastNetSoundMs = now;
+      audio.play('net');
+    }
+    this.prevBallZ = b.z;
+    this.prevBallVz = vz;
   }
 
   // ------------------------------------------------------------------ snapshots
@@ -380,6 +440,10 @@ export class MatchRuntime {
     this.lastTick = state.tick;
     this.clock.observe(state.tick, performance.now());
     this.syncRoster(state);
+    if (state.phase !== this.lastPhase) {
+      if (!this.spectator && this.lastPhase !== -1) this.playPhaseSounds(state);
+      this.lastPhase = state.phase;
+    }
 
     const time = tickToMs(state.tick);
     state.players.forEach((player: PlayerView, id: string) => {
@@ -392,6 +456,19 @@ export class MatchRuntime {
     this.telegraph.x = state.telegraphX;
     this.telegraph.z = state.telegraphZ;
     if (!this.spectator) this.hud.syncMatch(state, this.localId, this.predictor.sim.serveState);
+  }
+
+  /** Whistles and jingles, delayed by the interpolation so they match the rendered ball. */
+  private playPhaseSounds(state: MatchStateView): void {
+    const delay = this.clock.interpDelayMs / 1000;
+    const localTeam = state.players.get(this.localId)?.team;
+    if (state.phase === MatchPhase.PreServe) audio.play('whistleShort', 1, delay);
+    else if (state.phase === MatchPhase.PointScored) {
+      audio.play('whistle', 1, delay);
+      audio.play(state.lastPointTeam === localTeam ? 'pointWon' : 'pointLost', 1, delay + 0.45);
+    } else if (state.phase === MatchPhase.MatchOver) {
+      audio.play(state.winnerTeam === localTeam ? 'victory' : 'defeat', 1, delay);
+    }
   }
 
   private syncRoster(state: MatchStateView): void {

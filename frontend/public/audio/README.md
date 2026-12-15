@@ -1,1 +1,24 @@
-Optional audio overrides. Drop `.mp3`/`.ogg` files here to replace the procedural Web Audio sounds (coming in the audio phase).
+# Sons personalizados (opcional)
+
+Por padrão, todos os sons do VolleyIO são sintetizados na hora com a Web Audio API.
+Para trocar um som, coloque aqui um arquivo `.ogg` ou `.mp3` com o nome correspondente.
+Ele é carregado automaticamente; os sons sem arquivo continuam procedurais.
+
+| Arquivo | Quando toca |
+| --- | --- |
+| `music` | Música do lobby e da sala de espera (em loop) |
+| `bump` | Manchete / levantamento |
+| `spike` | Cortada (e saque viagem) |
+| `block` | Bloqueio |
+| `dig` | Defesa de peixinho |
+| `dive` | Mergulho do jogador local |
+| `jump` | Pulo do jogador local |
+| `serve` | Lançamento da bola no saque |
+| `net` | Bola na rede |
+| `ground` | Bola no chão |
+| `whistle` / `whistleShort` | Apito de ponto / liberação do saque |
+| `pointWon` / `pointLost` | Ponto do seu time / do adversário |
+| `victory` / `defeat` | Fim de partida |
+| `stamina` | Estamina esgotada |
+
+Exemplo: `spike.ogg`, `music.mp3`.

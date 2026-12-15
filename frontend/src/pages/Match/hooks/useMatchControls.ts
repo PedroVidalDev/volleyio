@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { leaveHeldRoom } from '@/colyseus/roomSession';
+import { useAudioSettingsContext } from '@/contexts/AudioSettingsContext';
+import { useGameAudio } from '@/game/audio/useGameAudio';
 import { useHudStore } from '@/game/runtime/hudStore';
 import type { MatchRuntime } from '@/game/runtime/MatchRuntime';
 
@@ -15,6 +17,8 @@ export function useMatchControls(runtime: MatchRuntime | null, mode: MatchMode) 
   const matchOver = useHudStore((state) => state.match.phase === MatchPhase.MatchOver);
   const isHost = useHudStore((state) => state.match.localIsHost);
   const [started, setStarted] = useState(false);
+  const { settings: audioSettings, updateSettings: updateAudioSettings } = useAudioSettingsContext();
+  useGameAudio(audioSettings);
 
   useEffect(() => {
     if (matchOver && document.pointerLockElement) document.exitPointerLock();
@@ -30,6 +34,8 @@ export function useMatchControls(runtime: MatchRuntime | null, mode: MatchMode) 
     matchOver,
     canPlayAgain: mode === 'training' || isHost,
     firstTime: !started,
+    audioSettings,
+    updateAudioSettings,
     resume,
     resetPoint: () => {
       runtime?.resetPoint();

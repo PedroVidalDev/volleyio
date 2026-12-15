@@ -1,6 +1,8 @@
 import { lazy, Suspense } from 'react';
 
+import { AudioSettingsPanel } from '@/components/AudioSettingsPanel';
 import { Button } from '@/components/Button';
+import { Modal } from '@/components/Modal';
 import { ProfileModal } from '@/components/ProfileModal';
 
 import { PrivateRoomPanel } from './components/PrivateRoomPanel';
@@ -12,7 +14,19 @@ const LobbyBackground = lazy(() =>
 );
 
 export const Lobby = () => {
-  const { user, logout, profileOpen, openProfile, closeProfile, startTraining } = useLobby();
+  const {
+    user,
+    logout,
+    profileOpen,
+    openProfile,
+    closeProfile,
+    soundOpen,
+    openSound,
+    closeSound,
+    audioSettings,
+    updateAudioSettings,
+    startTraining,
+  } = useLobby();
 
   return (
     <main className="sky-background relative flex h-full items-center overflow-y-auto p-6 md:pl-16">
@@ -34,6 +48,9 @@ export const Lobby = () => {
             <span className="block text-xs font-medium text-ink/60">Editar perfil</span>
           </span>
         </button>
+        <Button variant="secondary" onClick={openSound} title="Som" aria-label="Som">
+          {audioSettings.muted ? '🔇' : '🔊'}
+        </Button>
         <Button variant="secondary" onClick={logout}>
           Sair
         </Button>
@@ -57,6 +74,11 @@ export const Lobby = () => {
         <PrivateRoomPanel />
       </section>
       {profileOpen && <ProfileModal onClose={closeProfile} />}
+      {soundOpen && (
+        <Modal title="Som" onClose={closeSound}>
+          <AudioSettingsPanel settings={audioSettings} onChange={updateAudioSettings} />
+        </Modal>
+      )}
     </main>
   );
 };

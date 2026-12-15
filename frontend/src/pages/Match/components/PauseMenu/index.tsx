@@ -1,10 +1,20 @@
+import { AudioSettingsPanel } from '@/components/AudioSettingsPanel';
 import { Button } from '@/components/Button';
 import { ControlsList } from './components/ControlsList';
 
 import { PAUSE_COPY } from './consts';
 import type { PauseMenuProps } from './types';
 
-export const PauseMenu = ({ mode, firstTime, onResume, onResetPoint, onRestart, onExit }: PauseMenuProps) => {
+export const PauseMenu = ({
+  mode,
+  firstTime,
+  onResume,
+  onResetPoint,
+  onRestart,
+  onExit,
+  audioSettings,
+  onAudioChange,
+}: PauseMenuProps) => {
   const copy = PAUSE_COPY[mode];
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-sky/45 p-6">
@@ -32,6 +42,8 @@ export const PauseMenu = ({ mode, firstTime, onResume, onResetPoint, onRestart, 
         <div>
           <h3 className="mb-3 text-xs font-bold tracking-widest text-ink/60 uppercase">Controles</h3>
           <ControlsList />
+          <h3 className="mt-5 mb-3 text-xs font-bold tracking-widest text-ink/60 uppercase">Som</h3>
+          <AudioSettingsPanel settings={audioSettings} onChange={onAudioChange} />
         </div>
       </div>
     </div>
