@@ -13,6 +13,7 @@ import {
   PlayerAction,
   SPIKE_SPEED,
   SPIKE_ZONE,
+  SPRINT_SPEED,
   ServeState,
   Team,
   WALK_SPEED,
@@ -54,14 +55,29 @@ const ATTACK_X = 2.6;
 const ATTACK_APPROACH_DEPTH = 3.2;
 /** A human teammate "calls" a ball only when already this close to where it will be played. */
 const HUMAN_CLAIM_RADIUS = 1.6;
-/** Backup bot waits this far behind the human's contact point, ready to save a miss. */
-const BACKUP_OFFSET = 0.8;
+/** Backup bot waits this far behind the human's contact point (clear of their swing). */
+const BACKUP_OFFSET = 1.6;
 /** The backup only plays balls that dropped below this height (the human clearly missed). */
 const BACKUP_SAVE_HEIGHT = 0.85;
+/**
+ * Teams with a human feed them the attack: the setter sets in front of the human along the net,
+ * and the human keeps that ball while a sprint can still get them there.
+ */
+const HUMAN_SET_MAX_X = 3.4;
+const HUMAN_SET_NOISE = 0.25;
+const HUMAN_ATTACK_REACH_MARGIN = 1.5;
+/** Attack coverage: the backup hangs back this deep behind the human's spike... */
+const ATTACK_COVER_DEPTH = 3;
+const ATTACK_COVER_X_FACTOR = 0.5;
+/** ...and only chases a ball that is dropping on our side far from the human. */
+const ATTACK_SAVE_HEIGHT = 1.3;
+const ATTACK_SAVE_HUMAN_DISTANCE = 1.5;
 /** Bots keep their current facing while the ball is this close horizontally (no snap-turns). */
 const LOOK_STABLE_RADIUS = 2.2;
 /** Teammates closer than this push each other apart while positioning. */
 const TEAMMATE_SPACING = 1.1;
+/** ...and more room around a human, so bots never crowd the player they are supporting. */
+const HUMAN_SPACING = 2.2;
 /** Positioning bots turn like people (rad/s); hitters keep exact aim since aim decides the shot. */
 const POSITIONING_TURN_RATE = 10;
 const TOUCHER_TURN_RATE = 20;
@@ -96,6 +112,8 @@ interface TeamPlan {
   toucherId: string;
   /** Bot covering a ball the human teammate called. */
   backupId: string;
+  /** The toucher is a human attacking a set made for them: the backup covers from a distance. */
+  humanAttack: boolean;
   style: TouchStyle;
   contactTick: number;
   contactX: number;
@@ -132,6 +150,7 @@ function createPlan(): TeamPlan {
     readyTick: 0,
     toucherId: '',
     backupId: '',
+    humanAttack: false,
     style: 'bump',
     contactTick: 0,
     contactX: 0,
@@ -182,6 +201,7 @@ export class BotAI {
     plan.phase = e.phase;
     plan.toucherId = '';
     plan.backupId = '';
+    plan.humanAttack = false;
     plan.blockerId = '';
     plan.rereadTick = -1;
     plan.readyTick = e.tick + REACTION_MIN_TICKS + Math.floor(Math.random() * REACTION_RANDOM_TICKS);
@@ -239,14 +259,17 @@ export class BotAI {
         plan.rereadTick = plan.readyTick + REREAD_MIN_TICKS + Math.floor(Math.random() * REREAD_RANDOM_TICKS);
       }
     }
+    const attacker =
+      nextTouch === MAX_TOUCHES ? this.humanAttacker(team, plan, excludeId, (index + 1) * FIXED_DT) : undefined;
     const preferred = style === 'spike' ? plan.attackerId : '';
     const bot = this.chooseToucher(team, cx, cz, excludeId, preferred);
-    const human = this.humanClaim(team, plan.trueContactX, plan.trueContactZ, excludeId, bot);
+    const human = attacker ?? this.humanClaim(team, plan.trueContactX, plan.trueContactZ, excludeId, bot);
     const toucher = human ?? bot;
     if (!toucher) return;
 
     plan.toucherId = toucher.id;
     plan.backupId = human && bot ? bot.id : '';
+    plan.humanAttack = attacker !== undefined;
     plan.style = style;
     plan.contactTick = e.tick + index + 1;
     plan.contactX = cx;
@@ -268,9 +291,16 @@ export class BotAI {
     } else if (nextTouch === 2) {
       const attacker = this.chooseAttacker(team, toucher.id);
       plan.attackerId = attacker?.id ?? '';
-      const homeX = attacker ? formationPosition(side, attacker.slot, this.spot).x : ATTACK_X;
-      plan.aimX = Math.sign(homeX || 1) * ATTACK_X + aimNoise(AIM_NOISE.set);
-      plan.aimZ = SET_DEPTH * side + aimNoise(AIM_NOISE.set) * 0.5;
+      if (attacker && !attacker.isBot) {
+        // Feed the human: a clean set right in front of them, along the net.
+        const x = Math.max(-HUMAN_SET_MAX_X, Math.min(HUMAN_SET_MAX_X, attacker.sim.x));
+        plan.aimX = x + aimNoise(HUMAN_SET_NOISE);
+        plan.aimZ = SET_DEPTH * side + aimNoise(HUMAN_SET_NOISE) * 0.5;
+      } else {
+        const homeX = attacker ? formationPosition(side, attacker.slot, this.spot).x : ATTACK_X;
+        plan.aimX = Math.sign(homeX || 1) * ATTACK_X + aimNoise(AIM_NOISE.set);
+        plan.aimZ = SET_DEPTH * side + aimNoise(AIM_NOISE.set) * 0.5;
+      }
     } else {
       this.chooseAttackTarget(plan, side);
     }
@@ -402,6 +432,19 @@ export class BotAI {
     return undefined;
   }
 
+  /** The human a set was made for keeps the attack while a sprint can still get them to it. */
+  private humanAttacker(
+    team: Team,
+    plan: TeamPlan,
+    excludeId: string,
+    timeToContact: number,
+  ): EnginePlayer | undefined {
+    const human = this.engine.getPlayer(plan.attackerId);
+    if (!human || human.isBot || human.team !== team || human.id === excludeId) return undefined;
+    const distance = Math.hypot(human.sim.x - plan.trueContactX, human.sim.z - plan.trueContactZ);
+    return distance <= SPRINT_SPEED * timeToContact + HUMAN_ATTACK_REACH_MARGIN ? human : undefined;
+  }
+
   /** Mid-play corrections: fix misreads, and take over a ball the human called but walked away from. */
   private monitorPlan(team: Team): void {
     const e = this.engine;
@@ -422,7 +465,7 @@ export class BotAI {
     }
 
     const toucher = e.getPlayer(plan.toucherId);
-    if (!toucher || toucher.isBot || !plan.backupId) return;
+    if (!toucher || toucher.isBot || !plan.backupId || plan.humanAttack) return;
     const timeLeft = (plan.contactTick - e.tick) * FIXED_DT;
     const distance = Math.hypot(toucher.sim.x - plan.trueContactX, toucher.sim.z - plan.trueContactZ);
     const reachable = Math.max(HUMAN_CLAIM_RADIUS, WALK_SPEED * Math.max(timeLeft, 0) + 0.6);
@@ -432,14 +475,18 @@ export class BotAI {
     }
   }
 
+  /** A human teammate always gets the set (closest to the net first); otherwise a front-row bot. */
   private chooseAttacker(team: Team, setterId: string): EnginePlayer | undefined {
     const front: EnginePlayer[] = [];
     let fallback: EnginePlayer | undefined;
+    let human: EnginePlayer | undefined;
     for (const p of this.engine.players) {
       if (p.team !== team || p.id === setterId) continue;
+      if (!p.isBot && (!human || Math.abs(p.sim.z) < Math.abs(human.sim.z))) human = p;
       fallback ??= p;
       if (FRONT_ROW_SLOTS.includes(p.slot)) front.push(p);
     }
+    if (human) return human;
     if (front.length === 0) return fallback;
     return front[Math.floor(Math.random() * front.length)];
   }
@@ -490,8 +537,7 @@ export class BotAI {
     if (plan.toucherId === bot.id) {
       this.driveTouch(bot, plan, mem);
       if ((plan.contactTick - e.tick) * FIXED_DT > EXACT_AIM_WINDOW) this.limitTurn(bot, dt, TOUCHER_TURN_RATE);
-    }
-    else if (plan.backupId === bot.id) this.driveBackup(bot, plan, mem);
+    } else if (plan.backupId === bot.id) this.driveBackup(bot, plan, mem);
     else if (plan.blockerId === bot.id) this.driveBlock(bot, plan);
     else {
       this.driveCover(bot, plan);
@@ -607,6 +653,10 @@ export class BotAI {
     const e = this.engine;
     const sim = bot.sim;
     const input = bot.botInput;
+    if (plan.humanAttack) {
+      this.coverHumanAttack(bot, plan, mem);
+      return;
+    }
     // Stand so the contact point lies between the bot and its pass target: facing the target
     // (which is also how the hit zone is oriented) then means facing the falling ball.
     let dirX = plan.aimX - plan.trueContactX;
@@ -619,6 +669,26 @@ export class BotAI {
     input.az = plan.aimZ;
     if (!sim.grounded || e.ball.y > BACKUP_SAVE_HEIGHT || e.ball.vy > 0) return;
     if (this.bumpReady(bot, mem)) input.buttons |= Buttons.PrimaryPressed;
+  }
+
+  /** Attack coverage: hang back behind the human's spike and only chase a ball they clearly missed. */
+  private coverHumanAttack(bot: EnginePlayer, plan: TeamPlan, mem: BotMemory): void {
+    const e = this.engine;
+    const side = bot.sim.side;
+    const traj = e.trajectory;
+    const input = bot.botInput;
+    input.ax = plan.aimX;
+    input.az = plan.aimZ;
+    const human = e.getPlayer(plan.toucherId);
+    const dropping = e.ball.vy < 0 && e.ball.y < ATTACK_SAVE_HEIGHT && e.ball.z * side > 0 && traj.landed;
+    const humanFar =
+      !human || Math.hypot(human.sim.x - traj.landX, human.sim.z - traj.landZ) > ATTACK_SAVE_HUMAN_DISTANCE;
+    if (dropping && humanFar) {
+      this.moveToContact(bot, traj.landX, traj.landZ, BUMP_ZONE.forward, true);
+      if (bot.sim.grounded && this.bumpReady(bot, mem)) input.buttons |= Buttons.PrimaryPressed;
+      return;
+    }
+    this.moveSpaced(bot, plan.trueContactX * ATTACK_COVER_X_FACTOR, plan.trueContactZ + side * ATTACK_COVER_DEPTH);
   }
 
   /** Rotates the aim point toward its target at a human turn rate instead of snapping. */
@@ -696,8 +766,9 @@ export class BotAI {
       const dx = tx - p.sim.x;
       const dz = tz - p.sim.z;
       const d = Math.hypot(dx, dz);
-      if (d >= TEAMMATE_SPACING || d < 1e-3) continue;
-      const push = (TEAMMATE_SPACING - d) / d;
+      const spacing = p.isBot ? TEAMMATE_SPACING : HUMAN_SPACING;
+      if (d >= spacing || d < 1e-3) continue;
+      const push = (spacing - d) / d;
       tx += dx * push;
       tz += dz * push;
     }
