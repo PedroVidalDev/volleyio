@@ -1,0 +1,199 @@
+import { NET_HEIGHT } from '../constants/court.js';
+import { BALL_GRAVITY, BALL_RADIUS } from '../constants/physics.js';
+import {
+  BLOCK_REBOUND_BASE,
+  BLOCK_REBOUND_FACTOR,
+  BLOCK_SOFT_THRESHOLD,
+  BLOCK_ZONE,
+  BUMP_ACTIVE_TIME,
+  BUMP_APEX_BASE,
+  BUMP_APEX_MAX,
+  BUMP_APEX_PER_METER,
+  BUMP_MAX_DISTANCE,
+  BUMP_ZONE,
+  DIG_APEX,
+  DIG_MAX_DISTANCE,
+  DIVE_ACTIVE_TIME,
+  DIVE_ZONE,
+  FLOAT_SERVE_APEX,
+  JUMP_SERVE_SPEED,
+  SPIKE_ACTIVE_TIME,
+  SPIKE_MAX_DISTANCE,
+  SPIKE_MIN_DISTANCE,
+  SPIKE_SPEED,
+  SPIKE_ZONE,
+} from '../constants/player.js';
+import type { BallSim } from '../types/ball.js';
+import { HitKind } from '../types/hit.js';
+import { PlayerAction, type PlayerSim } from '../types/player.js';
+import type { Point2 } from './court.js';
+
+const NET_CLEARANCE = 0.45;
+const APEX_STEP = 0.25;
+const LOB_APEX_CAP = 8.5;
+/** When no arc up to the cap clears the net, the landing spot slides deeper along the aim line. */
+const TARGET_EXTENSION_STEP = 0.3;
+const MAX_TARGET_EXTENSION = 6;
+const SERVE_MAX_DISTANCE = 22;
+const SERVE_MIN_DISTANCE = 4;
+
+const target: Point2 = { x: 0, z: 0 };
+
+/** Which contact the player's current action can produce right now, or -1 when none. */
+export function activeHitKind(p: PlayerSim): HitKind | -1 {
+  if (p.actionHit) return -1;
+  switch (p.action) {
+    case PlayerAction.Bump:
+      return p.actionTime < BUMP_ACTIVE_TIME ? HitKind.Bump : -1;
+    case PlayerAction.Spike:
+      return p.actionTime < SPIKE_ACTIVE_TIME ? HitKind.Spike : -1;
+    case PlayerAction.Block:
+      return HitKind.Block;
+    case PlayerAction.Dive:
+      return p.actionTime < DIVE_ACTIVE_TIME ? HitKind.Dig : -1;
+    default:
+      return -1;
+  }
+}
+
+/**
+ * Normalized overlap of the ball with the hit zone of `kind` (0 = dead center, up to 1 = edge),
+ * or -1 when the ball is outside. Bots use it with the same zones the server enforces.
+ */
+export function hitZoneOverlap(p: PlayerSim, kind: HitKind, bx: number, by: number, bz: number): number {
+  if (kind === HitKind.Block) {
+    const towardNet = -p.side;
+    const dx = Math.abs(bx - p.x) / (BLOCK_ZONE.halfX + BALL_RADIUS);
+    const dy = Math.abs(by - (p.y + BLOCK_ZONE.up)) / (BLOCK_ZONE.halfY + BALL_RADIUS);
+    const dz = Math.abs(bz - (p.z + towardNet * BLOCK_ZONE.towardNet)) / (BLOCK_ZONE.halfZ + BALL_RADIUS);
+    const worst = Math.max(dx, dy, dz);
+    return worst <= 1 ? worst : -1;
+  }
+  const zone = kind === HitKind.Bump ? BUMP_ZONE : kind === HitKind.Spike ? SPIKE_ZONE : DIVE_ZONE;
+  const cx = p.x + Math.sin(p.yaw) * zone.forward;
+  const cy = p.y + zone.up;
+  const cz = p.z + Math.cos(p.yaw) * zone.forward;
+  const reach = zone.radius + BALL_RADIUS;
+  const dist = Math.hypot(bx - cx, by - cy, bz - cz);
+  return dist <= reach ? dist / reach : -1;
+}
+
+/**
+ * Applies the outgoing ball velocity for a contact, sending it toward the player's aim point.
+ * `overlap` is the normalized zone overlap from hitZoneOverlap (only blocks use it).
+ */
+export function applyHit(ball: BallSim, p: PlayerSim, kind: HitKind, isServe: boolean, overlap: number): void {
+  switch (kind) {
+    case HitKind.Bump: {
+      if (isServe) {
+        clampTarget(ball, p, SERVE_MIN_DISTANCE, SERVE_MAX_DISTANCE);
+        applyLob(ball, target.x, target.z, FLOAT_SERVE_APEX);
+        return;
+      }
+      const dist = clampTarget(ball, p, 0, BUMP_MAX_DISTANCE);
+      applyLob(ball, target.x, target.z, Math.min(BUMP_APEX_MAX, BUMP_APEX_BASE + dist * BUMP_APEX_PER_METER));
+      return;
+    }
+    case HitKind.Dig:
+      clampTarget(ball, p, 0, DIG_MAX_DISTANCE);
+      applyLob(ball, target.x, target.z, DIG_APEX);
+      return;
+    case HitKind.Spike:
+      clampTarget(ball, p, SPIKE_MIN_DISTANCE, SPIKE_MAX_DISTANCE);
+      applyDrive(ball, target.x, target.z, isServe ? JUMP_SERVE_SPEED : SPIKE_SPEED);
+      return;
+    case HitKind.Block:
+      if (overlap >= BLOCK_SOFT_THRESHOLD) applySoftBlock(ball, p);
+      else applyBlock(ball, p);
+      return;
+  }
+}
+
+/** Clamps the aim point to a distance range from the ball, writing it into `target`. */
+function clampTarget(ball: BallSim, p: PlayerSim, minDist: number, maxDist: number): number {
+  let dx = p.aimX - ball.x;
+  let dz = p.aimZ - ball.z;
+  let dist = Math.hypot(dx, dz);
+  if (dist < 1e-3) {
+    dx = Math.sin(p.yaw);
+    dz = Math.cos(p.yaw);
+    dist = 1;
+    if (minDist <= 0) {
+      target.x = ball.x;
+      target.z = ball.z;
+      return 0;
+    }
+  }
+  const clamped = Math.min(maxDist, Math.max(minDist, dist));
+  target.x = ball.x + (dx / dist) * clamped;
+  target.z = ball.z + (dz / dist) * clamped;
+  return clamped;
+}
+
+/** Height of a lob (given apex) when it crosses the net plane, or +Infinity if it never crosses. */
+function lobHeightAtNet(ball: BallSim, toZ: number, apex: number): number {
+  if (ball.z < 0 === toZ < 0) return Number.POSITIVE_INFINITY;
+  const vy = Math.sqrt(2 * BALL_GRAVITY * (apex - ball.y));
+  const total = vy / BALL_GRAVITY + Math.sqrt((2 * (apex - BALL_RADIUS)) / BALL_GRAVITY);
+  const t = (Math.abs(ball.z) / Math.abs(ball.z - toZ)) * total;
+  return ball.y + vy * t - 0.5 * BALL_GRAVITY * t * t;
+}
+
+/**
+ * High arc that lands exactly on (toX, toZ). When the arc would hit the net it is raised, and if even
+ * the highest allowed arc cannot clear it, the landing spot moves deeper (as close to the aim as physics allows).
+ */
+function applyLob(ball: BallSim, toX: number, toZ: number, apex: number): void {
+  const minApex = Math.max(apex, ball.y + 0.5);
+  let apexY = minApex;
+  if (ball.z < 0 !== toZ < 0) {
+    const dist = Math.hypot(toX - ball.x, toZ - ball.z) || 1;
+    const dirX = (toX - ball.x) / dist;
+    const dirZ = (toZ - ball.z) / dist;
+    const baseX = toX;
+    const baseZ = toZ;
+    search: for (let extension = 0; extension <= MAX_TARGET_EXTENSION; extension += TARGET_EXTENSION_STEP) {
+      toX = baseX + dirX * extension;
+      toZ = baseZ + dirZ * extension;
+      for (apexY = minApex; apexY <= Math.max(LOB_APEX_CAP, minApex); apexY += APEX_STEP) {
+        if (lobHeightAtNet(ball, toZ, apexY) >= NET_HEIGHT + NET_CLEARANCE) break search;
+      }
+    }
+  }
+  const vy = Math.sqrt(2 * BALL_GRAVITY * (apexY - ball.y));
+  const total = vy / BALL_GRAVITY + Math.sqrt((2 * (apexY - BALL_RADIUS)) / BALL_GRAVITY);
+  ball.vx = (toX - ball.x) / total;
+  ball.vz = (toZ - ball.z) / total;
+  ball.vy = vy;
+}
+
+/** Fast, flat attack that lands on (toX, toZ) with the given horizontal speed. */
+function applyDrive(ball: BallSim, toX: number, toZ: number, speed: number): void {
+  const dx = toX - ball.x;
+  const dz = toZ - ball.z;
+  const time = Math.max(0.05, Math.hypot(dx, dz) / speed);
+  ball.vx = dx / time;
+  ball.vz = dz / time;
+  ball.vy = (BALL_RADIUS - ball.y) / time + 0.5 * BALL_GRAVITY * time;
+}
+
+/** Soft block: the ball pops up off the fingertips and keeps going into the blocker's half. */
+function applySoftBlock(ball: BallSim, blocker: PlayerSim): void {
+  ball.vz = blocker.side * (1.5 + Math.abs(ball.vz) * 0.1);
+  ball.vx *= 0.4;
+  ball.vy = 3.5 + Math.abs(ball.vy) * 0.1;
+  ball.y = Math.max(ball.y, NET_HEIGHT + BALL_RADIUS + 0.05);
+}
+
+/** Stuff block: send the ball steeply back down into the attacker's half. */
+function applyBlock(ball: BallSim, blocker: PlayerSim): void {
+  const towardAttacker = -blocker.side;
+  ball.vz = towardAttacker * (BLOCK_REBOUND_BASE + Math.abs(ball.vz) * BLOCK_REBOUND_FACTOR);
+  ball.vx *= 0.3;
+  ball.vy = -(2.5 + Math.abs(ball.vy) * 0.3);
+  if (ball.z * towardAttacker < BALL_RADIUS) {
+    // The ball already passed the hands: put it back on the attacker's side, above the tape.
+    ball.z = towardAttacker * (BALL_RADIUS + 0.02);
+    ball.y = Math.max(ball.y, NET_HEIGHT + BALL_RADIUS + 0.02);
+  }
+}

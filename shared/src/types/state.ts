@@ -1,0 +1,50 @@
+/**
+ * Read-only shape of the replicated room state (@colyseus/schema on the server).
+ * The client types `room.state` with these contracts without depending on Colyseus.
+ */
+export interface PlayerView {
+  readonly id: string;
+  readonly name: string;
+  readonly team: number;
+  readonly isBot: boolean;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly action: number;
+  readonly stamina: number;
+}
+
+export interface BallView {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly vx: number;
+  readonly vy: number;
+  readonly vz: number;
+  readonly mode: number;
+}
+
+export interface PlayerCollectionView {
+  readonly size: number;
+  get(id: string): PlayerView | undefined;
+  forEach(callback: (player: PlayerView, id: string) => void): void;
+}
+
+export interface MatchStateView {
+  readonly mode: string;
+  readonly phase: number;
+  readonly tick: number;
+  readonly paused: boolean;
+  readonly scoreA: number;
+  readonly scoreB: number;
+  readonly servingTeam: number;
+  readonly serverId: string;
+  readonly touchTeam: number;
+  readonly touchCount: number;
+  readonly lastPointTeam: number;
+  readonly pointReason: number;
+  readonly winnerTeam: number;
+  readonly ball: BallView;
+  readonly players: PlayerCollectionView;
+}
