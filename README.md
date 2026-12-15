@@ -125,4 +125,4 @@ Dica: use **Shift** para correr (Ctrl também funciona, mas Ctrl+W fecha a aba d
 | `npm run build` | Compila `shared`, `backend` e `frontend` |
 | `npm run lint --workspace=frontend` | Executa o ESLint no frontend |
 | `npm run typecheck` | Valida tipagem TypeScript de todos os workspaces |
-| `npm test` | Testes (física compartilhada + motor de partida/bots) com Vitest |
+| `npm test` | Testes (física compartilhada, motor de partida/bots e predição da bola no cliente) com Vitest |
