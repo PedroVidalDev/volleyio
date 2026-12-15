@@ -1,11 +1,18 @@
+import type { TeamSize } from '@volleyio/shared';
+import { Bot, LogOut, Pencil, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 
 import { AudioSettingsPanel } from '@/components/AudioSettingsPanel';
 import { Button } from '@/components/Button';
+import { Logo } from '@/components/Logo';
 import { Modal } from '@/components/Modal';
 import { ProfileModal } from '@/components/ProfileModal';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { TEAM_SIZE_OPTIONS } from '@/utils/teamSize';
 
+import { ModeButton } from './components/ModeButton';
 import { PrivateRoomPanel } from './components/PrivateRoomPanel';
+import { trainingSubtitle } from './helpers';
 import { useLobby } from './hooks/useLobby';
 
 /** The live 3D background pulls in three.js, so it loads after the menus are already usable. */
@@ -25,54 +32,75 @@ export const Lobby = () => {
     closeSound,
     audioSettings,
     updateAudioSettings,
+    teamSize,
+    setTeamSize,
     startTraining,
   } = useLobby();
 
   return (
-    <main className="sky-background relative flex h-full items-center overflow-y-auto p-6 md:pl-16">
+    <main className="sky-background relative flex h-full overflow-y-auto p-6 md:pl-16">
       <Suspense fallback={null}>
         <LobbyBackground />
       </Suspense>
-      <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
+      {/* Soft shade behind the menu column so the cards read well over the live court. */}
+      <div className="pointer-events-none absolute inset-y-0 left-0 w-full max-w-2xl bg-linear-to-r from-ink/30 via-ink/10 to-transparent" />
+
+      <header className="absolute top-4 right-4 z-10 flex animate-fade items-center gap-2">
         <button
           type="button"
           onClick={openProfile}
-          className="cartoon-panel flex cursor-pointer items-center gap-3 px-4 py-2 transition hover:-translate-y-0.5"
+          className="glass-panel group flex cursor-pointer items-center gap-3 rounded-2xl py-1.5 pr-4 pl-1.5 transition hover:-translate-y-0.5"
           title="Editar perfil"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-ink bg-team-a text-lg font-bold text-white">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-team-a to-[#6c5cff] font-display text-lg font-semibold text-white">
             {user?.name.charAt(0).toUpperCase()}
           </span>
           <span className="text-left leading-tight">
-            <span className="block font-bold text-ink">{user?.name}</span>
-            <span className="block text-xs font-medium text-ink/60">Editar perfil</span>
+            <span className="block font-display font-semibold text-ink">{user?.name}</span>
+            <span className="flex items-center gap-1 text-xs text-ink/55 group-hover:text-ink">
+              <Pencil className="h-3 w-3" /> Editar perfil
+            </span>
           </span>
         </button>
-        <Button variant="secondary" onClick={openSound} title="Som" aria-label="Som">
-          {audioSettings.muted ? '🔇' : '🔊'}
+        <Button variant="secondary" size="icon" onClick={openSound} title="Som" aria-label="Som">
+          {audioSettings.muted ? <VolumeX /> : <Volume2 />}
         </Button>
-        <Button variant="secondary" onClick={logout}>
-          Sair
+        <Button variant="secondary" size="icon" onClick={logout} title="Sair" aria-label="Sair">
+          <LogOut />
         </Button>
-      </div>
+      </header>
 
-      <section className="relative z-10 flex w-full max-w-md flex-col gap-5">
-        <div>
-          <h1 className="cartoon-title text-7xl tracking-tight">
-            Volley<span className="text-accent">IO</span> 🏐
-          </h1>
-          <p className="mt-4 max-w-md rounded-2xl bg-cream/85 px-4 py-2 text-lg font-medium text-ink">
-            Vôlei 4x4 frenético em 3D. Mire, corra, salte e corte — a bola vai exatamente para onde você mira.
+      <section className="relative z-10 my-auto flex w-full max-w-md flex-col gap-5">
+        <div className="animate-rise">
+          <Logo className="text-7xl" />
+          <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-1.5 text-sm font-semibold text-ink shadow-sm backdrop-blur">
+            <Sparkles className="h-4 w-4 text-accent-deep" />
+            Vôlei arcade em 3D · mire, salte e corte
           </p>
         </div>
-        <div className="cartoon-panel flex flex-col gap-3 p-5">
-          <Button className="py-4 text-lg" onClick={startTraining}>
-            🏐 Treino com Bots
-          </Button>
-          <p className="text-sm font-medium text-ink/60">Você + 3 bots aliados contra 4 bots. Partida até 15 pontos.</p>
+
+        <div className="glass-panel flex animate-rise flex-col gap-4 p-5 [animation-delay:90ms]">
+          <div className="flex items-center justify-between gap-4">
+            <span className="eyebrow">Formato</span>
+            <SegmentedControl<TeamSize>
+              label="Formato da partida"
+              options={TEAM_SIZE_OPTIONS}
+              value={teamSize}
+              onChange={setTeamSize}
+              className="w-56"
+            />
+          </div>
+          <ModeButton
+            tone="primary"
+            icon={Bot}
+            title="Treino com Bots"
+            subtitle={trainingSubtitle(teamSize)}
+            onClick={startTraining}
+          />
+          <PrivateRoomPanel teamSize={teamSize} />
         </div>
-        <PrivateRoomPanel />
       </section>
+
       {profileOpen && <ProfileModal onClose={closeProfile} />}
       {soundOpen && (
         <Modal title="Som" onClose={closeSound}>

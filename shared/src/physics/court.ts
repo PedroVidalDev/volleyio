@@ -1,5 +1,5 @@
 import { COURT_HALF_LENGTH, COURT_HALF_WIDTH } from '../constants/court.js';
-import { FORMATION, SERVE_POSITION } from '../constants/match.js';
+import { SERVE_POSITION, type TeamLayout } from '../constants/match.js';
 import { BALL_RADIUS } from '../constants/physics.js';
 import { Team, type CourtSide } from '../types/team.js';
 
@@ -30,8 +30,8 @@ export function isInsideCourt(x: number, z: number): boolean {
 }
 
 /** Formation slots are expressed from the team's own view facing the net; mirror them into world space. */
-export function formationPosition(side: CourtSide, slot: number, out: Point2): Point2 {
-  const spot = FORMATION[slot] ?? FORMATION[0];
+export function formationPosition(layout: TeamLayout, side: CourtSide, slot: number, out: Point2): Point2 {
+  const spot = layout.formation[slot] ?? layout.formation[0];
   out.x = spot.x * side;
   out.z = spot.depth * side;
   return out;

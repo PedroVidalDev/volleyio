@@ -1,3 +1,4 @@
+import { DEFAULT_TEAM_SIZE, type TeamSize } from '@volleyio/shared';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -12,6 +13,7 @@ export function useLobby() {
   const { settings: audioSettings, updateSettings: updateAudioSettings } = useAudioSettingsContext();
   const [profileOpen, setProfileOpen] = useState(false);
   const [soundOpen, setSoundOpen] = useState(false);
+  const [teamSize, setTeamSize] = useState<TeamSize>(DEFAULT_TEAM_SIZE);
   useGameAudio(audioSettings, true);
 
   // Back in the lobby: any private room still held (waiting room or match) is left.
@@ -28,6 +30,8 @@ export function useLobby() {
     closeSound: () => setSoundOpen(false),
     audioSettings,
     updateAudioSettings,
-    startTraining: () => navigate('/training'),
+    teamSize,
+    setTeamSize,
+    startTraining: () => navigate(`/training?size=${teamSize}`),
   };
 }

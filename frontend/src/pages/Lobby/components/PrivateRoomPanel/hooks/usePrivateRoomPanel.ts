@@ -1,4 +1,4 @@
-import { ROOM_CODE_LENGTH } from '@volleyio/shared';
+import { ROOM_CODE_LENGTH, type TeamSize } from '@volleyio/shared';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -7,7 +7,7 @@ import { holdRoom } from '@/colyseus/roomSession';
 
 import { normalizeRoomCode } from '../helpers';
 
-export function usePrivateRoomPanel() {
+export function usePrivateRoomPanel(teamSize: TeamSize) {
   const navigate = useNavigate();
   const [code, setCode] = useState('');
   const [creating, setCreating] = useState(false);
@@ -17,7 +17,7 @@ export function usePrivateRoomPanel() {
     setCreating(true);
     setError('');
     try {
-      const room = await createPrivateRoom();
+      const room = await createPrivateRoom(teamSize);
       holdRoom(room);
       navigate(`/room/${room.roomId}`);
     } catch (reason) {

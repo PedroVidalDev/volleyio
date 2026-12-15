@@ -1,5 +1,5 @@
 import { Client, type Room } from '@colyseus/sdk';
-import { ROOM_NAME, RoomMode, type JoinOptions, type MatchStateView } from '@volleyio/shared';
+import { ROOM_NAME, RoomMode, type JoinOptions, type MatchStateView, type TeamSize } from '@volleyio/shared';
 
 import { SERVER_URL } from '@/services/client';
 import { getToken } from '@/storage/authToken';
@@ -15,19 +15,19 @@ function getClient(): Client {
 
 export type MatchRoom = Room<unknown, MatchStateView>;
 
-function create(mode: RoomMode): Promise<MatchRoom> {
-  const options: JoinOptions = { mode };
+function create(mode: RoomMode, teamSize: TeamSize): Promise<MatchRoom> {
+  const options: JoinOptions = { mode, teamSize };
   return getClient().create(ROOM_NAME, options) as Promise<unknown> as Promise<MatchRoom>;
 }
 
-/** You + 3 bots vs 4 bots, just for you. */
-export function createTrainingRoom(): Promise<MatchRoom> {
-  return create(RoomMode.Training);
+/** You + bots against a bots team, just for you (2v2, 3v3 or 4v4). */
+export function createTrainingRoom(teamSize: TeamSize): Promise<MatchRoom> {
+  return create(RoomMode.Training, teamSize);
 }
 
 /** New private room; its access code is the room id. */
-export function createPrivateRoom(): Promise<MatchRoom> {
-  return create(RoomMode.Private);
+export function createPrivateRoom(teamSize: TeamSize): Promise<MatchRoom> {
+  return create(RoomMode.Private, teamSize);
 }
 
 export function joinPrivateRoom(code: string): Promise<MatchRoom> {

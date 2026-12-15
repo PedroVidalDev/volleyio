@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router';
+import { DEFAULT_TEAM_SIZE } from '@volleyio/shared';
+import { useParams, useSearchParams } from 'react-router';
 
 import { createTrainingRoom, describeRoomError, type MatchRoom } from '@/colyseus/client';
 import { connectToPrivateRoom } from '@/colyseus/roomSession';
 import { useHudStore } from '@/game/runtime/hudStore';
 import { MatchRuntime } from '@/game/runtime/MatchRuntime';
 
+import { parseTeamSize } from '../helpers';
 import type { MatchMode, MatchSession, SessionStatus } from '../types';
 
 /**
@@ -15,6 +17,8 @@ import type { MatchMode, MatchSession, SessionStatus } from '../types';
  */
 export function useMatchSession(mode: MatchMode): MatchSession {
   const { code = '' } = useParams();
+  const [searchParams] = useSearchParams();
+  const teamSize = parseTeamSize(searchParams.get('size')) ?? DEFAULT_TEAM_SIZE;
   const hostRef = useRef<HTMLDivElement>(null);
   const [runtime, setRuntime] = useState<MatchRuntime | null>(null);
   const [status, setStatus] = useState<SessionStatus>('connecting');
@@ -29,7 +33,7 @@ export function useMatchSession(mode: MatchMode): MatchSession {
     };
     useHudStore.getState().reset();
 
-    const connect = mode === 'training' ? createTrainingRoom() : connectToPrivateRoom(code);
+    const connect = mode === 'training' ? createTrainingRoom(teamSize) : connectToPrivateRoom(code);
     connect
       .then((joined) => {
         const host = hostRef.current;
@@ -55,7 +59,7 @@ export function useMatchSession(mode: MatchMode): MatchSession {
       room?.onLeave.remove(onLeave);
       if (mode === 'training') void room?.leave();
     };
-  }, [mode, code]);
+  }, [mode, code, teamSize]);
 
   return { hostRef, runtime, status, error };
 }

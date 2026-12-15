@@ -1,4 +1,4 @@
-# VolleyIO — Jogo de Vôlei 3D Multiplayer Web (4x4)
+# VolleyIO — Jogo de Vôlei 3D Multiplayer Web (2x2, 3x3 e 4x4)
 
 Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenética, manual e responsiva de **Just Volleyball** (Steam), construído com **Colyseus** no backend e **React + React Three Fiber** no frontend.
 
@@ -6,7 +6,7 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
 
 ## Destaques
 
-- **Gameplay 4x4 Frenética e Manual:**
+- **Gameplay Frenética e Manual em 2x2, 3x3 ou 4x4:**
   - Controle total da direção de cada toque pela mira do mouse em terceira pessoa.
   - Ações completas: **Receber (Manchete)**, **Peixinho (Dive)**, **Pulo (normal/carregado)**, **Pulo Bloqueio**, **Pulo Corte**, **Corrida (Sprint)** e **Saque**.
   - **Barra de Estamina:** gerencie energia em rallies intensos (corrida, peixinho, pulo alto, corte e bloqueio consomem estamina; zerar causa breve exaustão).
@@ -14,9 +14,10 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
 - **Lobby estilo Minecraft:**
   - Cena 3D ativa ao fundo exibindo uma **partida 4x4 em tempo real entre bots** enquanto você navega pelos menus.
 - **Modo de Treino com Bots (Teste Local Imediato):**
-  - Entre com 1 clique em uma partida **4x4** (você + 3 bots aliados vs 4 bots adversários) para treinar e testar mecânicas localmente sem precisar de outros jogadores online.
+  - Escolha o formato (**2x2**, **3x3** ou **4x4**) e entre com 1 clique: você + bots aliados contra um time de bots, para treinar sem precisar de outros jogadores online.
+  - Os bots têm funções definidas em volta de você: o levantador levanta para você atacar, a cobertura fica atrás e ninguém invade o seu espaço.
 - **Salas Privadas com Código de Acesso:**
-  - Crie uma sala, copie o código curto exibido para o host e convide amigos antes da partida começar. Vagas vazias no 4x4 são preenchidas automaticamente por bots.
+  - Crie uma sala no formato escolhido, copie o código curto e convide amigos. O host pode trocar o formato na sala de espera; vagas vazias são preenchidas automaticamente por bots.
 - **Contas e Perfil Simples:**
   - Cadastro e login com **nome, e-mail e senha** (persistidos em SQLite local), editáveis diretamente ao clicar no perfil no lobby.
 - **Áudio Integrado (Web Audio API):**
@@ -56,7 +57,7 @@ volleyio/
 ├── package.json                      # Workspaces e script unificado de dev local
 ├── shared/
 │   └── src/
-│       ├── constants/                # Dimensões da quadra, custos de estamina e parâmetros 4x4
+│       ├── constants/                # Dimensões da quadra, estamina e formações 2x2/3x3/4x4
 │       ├── physics/                  # Física determinística da bola, rede e movimentação
 │       └── types/                    # Contratos de input, ações, equipes e mensagens
 ├── backend/
@@ -76,7 +77,7 @@ volleyio/
         ├── colyseus/                 # Cliente Colyseus e conexão com salas
         ├── components/               # Componentes UI reutilizáveis (pastas fractais em PascalCase)
         ├── contexts/                 # AuthContext (sessão) e AudioSettingsContext (volumes)
-        ├── game/                     # Cena 3D (quadra, bonecos 4x4, câmera, predição, bots do lobby e AudioManager)
+        ├── game/                     # Cena 3D (quadra, bonecos, câmera, predição, bots do lobby e AudioManager)
         ├── guards/AuthGuard/         # Proteção de rotas autenticadas
         ├── pages/                    # Páginas (Login/, Register/, Lobby/, WaitingRoom/, Match/)
         ├── services/                 # Cliente HTTP e serviços tipados (auth, user)
@@ -118,9 +119,10 @@ npm run db:setup --workspace=backend      # aplica as migrações em backend/pri
 npm run dev
 ```
 Abra **http://localhost:5173** e crie sua conta. No lobby:
-- **Treino com Bots:** você + 3 bots contra 4 bots. Clique em **Jogar** para capturar o mouse; **ESC** pausa.
-- **Criar sala privada:** abre a sala de espera com o código para **Copiar**. Seus amigos entram digitando o código no lobby, escolhem o time e o host clica em **Iniciar partida** (vagas livres viram bots).
-- **🔊** ajusta volumes (geral, música, efeitos) ou silencia o jogo; os mesmos controles ficam no menu de pausa.
+- **Formato:** escolha **2x2**, **3x3** ou **4x4** no topo do card; vale para o treino e para a sala que você criar.
+- **Treino com Bots:** você + bots aliados contra um time de bots. Clique em **Jogar** para capturar o mouse; **ESC** pausa.
+- **Criar sala privada:** abre a sala de espera com o código para **Copiar**. Seus amigos entram digitando o código no lobby, escolhem o time, o host ajusta o formato e clica em **Iniciar partida** (vagas livres viram bots).
+- O botão de **som** ajusta volumes (geral, música, efeitos) ou silencia o jogo; os mesmos controles ficam no menu de pausa.
 
 Para testar com mais de um jogador na mesma máquina, use outra janela anônima (ou outro navegador) com outra conta.
 

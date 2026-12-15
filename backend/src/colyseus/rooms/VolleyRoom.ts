@@ -1,18 +1,21 @@
 import { Room, ServerError, type AuthContext, type Client } from '@colyseus/core';
 import {
   ClientMessage,
+  DEFAULT_TEAM_SIZE,
+  MAX_TEAM_SIZE,
   MatchPhase,
   RoomMode,
-  SERVER_SLOT,
   ServerMessage,
-  TEAM_SIZE,
+  TEAM_LAYOUTS,
   TICK_RATE,
   Team,
   encodeSelfState,
   encodeTouchEvent,
   isInputBatch,
+  isTeamSize,
   type HitKind,
   type JoinOptions,
+  type TeamSize,
   type TouchEvent,
 } from '@volleyio/shared';
 import { container } from 'tsyringe';
@@ -31,7 +34,7 @@ import { createPlayerState, syncStateFromEngine } from '../utils/stateSync.js';
  * ~15ms timer resolution), producing uneven patches that carry 1–4 ticks each.
  */
 const SEND_EVERY_TICKS = 2;
-const PRIVATE_MAX_CLIENTS = TEAM_SIZE * 2;
+const PRIVATE_MAX_CLIENTS = MAX_TEAM_SIZE * 2;
 const SHOWCASE_MAX_CLIENTS = 200;
 /** The lobby showcase starts a new match this long after one ends. */
 const SHOWCASE_RESTART_SECONDS = 6;
@@ -75,6 +78,9 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
     state.hostId = '';
     state.started = false;
     this.state = state;
+    // The showcase is always 4v4; the other modes take the requested format.
+    const teamSize = mode !== RoomMode.Showcase && isTeamSize(options.teamSize) ? options.teamSize : DEFAULT_TEAM_SIZE;
+    this.setTeamSize(teamSize);
 
     if (mode === RoomMode.Training) {
       this.maxClients = 1;
@@ -101,11 +107,13 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
   onJoin(client: Client): void {
     if (this.mode === RoomMode.Showcase) return;
     const auth = client.auth as AuthTokenPayload;
-    const alreadyIn = this.clients.some((other) => other !== client && (other.auth as AuthTokenPayload)?.sub === auth.sub);
+    const alreadyIn = this.clients.some(
+      (other) => other !== client && (other.auth as AuthTokenPayload)?.sub === auth.sub,
+    );
     if (alreadyIn) throw new ServerError(409, 'Você já está nesta sala.');
 
     if (this.mode === RoomMode.Training) {
-      this.addHuman(client.sessionId, auth.name, Team.A, SERVER_SLOT);
+      this.addHuman(client.sessionId, auth.name, Team.A, this.engine.layout.serverSlot);
       this.fillWithBots();
       this.startMatch();
       return;
@@ -113,7 +121,8 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
 
     const team = this.teamWithMoreRoom();
     const slot = this.freeSlot(team);
-    if (this.state.started || slot === undefined) throw new ServerError(403, 'A partida já começou ou a sala está cheia.');
+    if (this.state.started || slot === undefined)
+      throw new ServerError(403, 'A partida já começou ou a sala está cheia.');
     this.addHuman(client.sessionId, auth.name, team, slot);
     if (!this.state.hostId) this.state.hostId = client.sessionId;
   }
@@ -135,7 +144,8 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
       this.engine.removePlayer(id);
       this.state.players.delete(id);
     }
-    if (this.state.hostId === id) this.state.hostId = this.clients.find((other) => other.sessionId !== id)?.sessionId ?? '';
+    if (this.state.hostId === id)
+      this.state.hostId = this.clients.find((other) => other.sessionId !== id)?.sessionId ?? '';
   }
 
   onDispose(): void {
@@ -156,6 +166,10 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
       if (this.mode === RoomMode.Training) this.engine.startMatch();
     });
     this.onMessage(ClientMessage.RoomSwitchTeam, (client) => this.switchTeam(client.sessionId));
+    this.onMessage(ClientMessage.RoomSetTeamSize, (client, size: unknown) => {
+      const canChange = this.mode === RoomMode.Private && !this.state.started && client.sessionId === this.state.hostId;
+      if (canChange && isTeamSize(size)) this.changeTeamSize(size);
+    });
     this.onMessage(ClientMessage.RoomStart, (client) => {
       if (this.mode !== RoomMode.Private || client.sessionId !== this.state.hostId) return;
       if (!this.state.started) {
@@ -179,6 +193,23 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
     this.addHuman(id, player.name, team, slot);
   }
 
+  private setTeamSize(size: TeamSize): void {
+    this.engine.layout = TEAM_LAYOUTS[size];
+    this.state.teamSize = size;
+  }
+
+  /** Waiting room only: re-seats everyone in the new format, if every team still fits. */
+  private changeTeamSize(size: TeamSize): void {
+    const humans = this.engine.players.map((p) => ({ id: p.id, name: p.name, team: p.team }));
+    if ([Team.A, Team.B].some((team) => humans.filter((h) => h.team === team).length > size)) return;
+    for (const human of humans) {
+      this.engine.removePlayer(human.id);
+      this.state.players.delete(human.id);
+    }
+    this.setTeamSize(size);
+    for (const human of humans) this.addHuman(human.id, human.name, human.team, this.freeSlot(human.team) ?? 0);
+  }
+
   private addHuman(id: string, name: string, team: Team, slot: number): void {
     const human = this.engine.addPlayer(id, name, team, false, slot);
     this.state.players.set(id, createPlayerState(human));
@@ -187,7 +218,8 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
   private freeSlot(team: Team): number | undefined {
     const used = new Set(this.engine.players.filter((p) => p.team === team).map((p) => p.slot));
     // The serving slot first, so a lone human serves.
-    const order = [SERVER_SLOT, ...Array.from({ length: TEAM_SIZE }, (_, slot) => slot).filter((s) => s !== SERVER_SLOT)];
+    const { serverSlot, formation } = this.engine.layout;
+    const order = [serverSlot, ...formation.map((_, slot) => slot).filter((slot) => slot !== serverSlot)];
     return order.find((slot) => !used.has(slot));
   }
 

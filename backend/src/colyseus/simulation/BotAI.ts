@@ -4,7 +4,6 @@ import {
   Buttons,
   DIVE_COST,
   FIXED_DT,
-  FRONT_ROW_SLOTS,
   HitKind,
   JUMP_SERVE_SPEED,
   MAX_TOUCHES,
@@ -39,7 +38,8 @@ const ATTACK_MAX_NET_DISTANCE = 3.5;
 const MIN_ATTACK_TICKS = 24;
 const SPIKE_JUMP_LEAD = 0.3;
 const SPIKE_JUMP_MAX_DISTANCE = 1;
-const BLOCK_CHANCE = 0.55;
+/** Chance to go up for a block, by players per team: small teams cannot leave the court empty. */
+const BLOCK_CHANCE_BY_TEAM_SIZE: Readonly<Record<number, number>> = { 2: 0.2, 3: 0.4, 4: 0.55 };
 const BLOCK_JUMP_LEAD_MIN = 0.2;
 const BLOCK_JUMP_LEAD_RANDOM = 0.22;
 const BLOCK_X_ERROR = 0.5;
@@ -90,7 +90,8 @@ const SPRINT_STAMINA_RESERVE = 25;
 /** Hard-driven balls (spikes, jump serves) are read later and sometimes misread. */
 const HARD_BALL_SPEED = 12;
 const HARD_BALL_EXTRA_REACTION_TICKS = 10;
-const MISREAD_CHANCE = 0.2;
+/** Chance to misread a hard ball, by players per team (fewer defenders each cover more court). */
+const MISREAD_CHANCE_BY_TEAM_SIZE: Readonly<Record<number, number>> = { 2: 0.3, 3: 0.32, 4: 0.2 };
 const MISREAD_MIN_OFFSET = 0.8;
 const MISREAD_RANDOM_OFFSET = 0.8;
 /** A misread is noticed and corrected after this many ticks (+ random): late, but not dumb. */
@@ -251,7 +252,7 @@ export class BotAI {
     const hardBall = !ownPossession && incomingSpeed > HARD_BALL_SPEED;
     if (hardBall) {
       plan.readyTick += Math.floor(Math.random() * HARD_BALL_EXTRA_REACTION_TICKS);
-      if (Math.random() < MISREAD_CHANCE) {
+      if (Math.random() < (MISREAD_CHANCE_BY_TEAM_SIZE[e.layout.formation.length] ?? 0.2)) {
         const angle = Math.random() * Math.PI * 2;
         const offset = MISREAD_MIN_OFFSET + Math.random() * MISREAD_RANDOM_OFFSET;
         cx += Math.cos(angle) * offset;
@@ -297,7 +298,7 @@ export class BotAI {
         plan.aimX = x + aimNoise(HUMAN_SET_NOISE);
         plan.aimZ = SET_DEPTH * side + aimNoise(HUMAN_SET_NOISE) * 0.5;
       } else {
-        const homeX = attacker ? formationPosition(side, attacker.slot, this.spot).x : ATTACK_X;
+        const homeX = attacker ? formationPosition(this.engine.layout, side, attacker.slot, this.spot).x : ATTACK_X;
         plan.aimX = Math.sign(homeX || 1) * ATTACK_X + aimNoise(AIM_NOISE.set);
         plan.aimZ = SET_DEPTH * side + aimNoise(AIM_NOISE.set) * 0.5;
       }
@@ -338,7 +339,8 @@ export class BotAI {
 
   private planDefense(team: Team, plan: TeamPlan, side: CourtSide): void {
     const e = this.engine;
-    if (e.touchTeam !== otherTeam(team) || e.touchCount < 1 || Math.random() > BLOCK_CHANCE) return;
+    if (e.touchTeam !== otherTeam(team) || e.touchCount < 1) return;
+    if (Math.random() > (BLOCK_CHANCE_BY_TEAM_SIZE[e.layout.formation.length] ?? 0.55)) return;
     const traj = e.trajectory;
     let index = -1;
     for (let i = 1; i < traj.count; i++) {
@@ -355,7 +357,7 @@ export class BotAI {
     let blocker: EnginePlayer | undefined;
     let bestDist = Number.POSITIVE_INFINITY;
     for (const p of e.players) {
-      if (p.team !== team || !p.isBot || !FRONT_ROW_SLOTS.includes(p.slot)) continue;
+      if (p.team !== team || !p.isBot || !e.layout.frontRow.includes(p.slot)) continue;
       const dist = Math.abs(p.sim.x - attackX);
       if (dist < bestDist) {
         bestDist = dist;
@@ -484,7 +486,7 @@ export class BotAI {
       if (p.team !== team || p.id === setterId) continue;
       if (!p.isBot && (!human || Math.abs(p.sim.z) < Math.abs(human.sim.z))) human = p;
       fallback ??= p;
-      if (FRONT_ROW_SLOTS.includes(p.slot)) front.push(p);
+      if (this.engine.layout.frontRow.includes(p.slot)) front.push(p);
     }
     if (human) return human;
     if (front.length === 0) return fallback;
@@ -748,11 +750,11 @@ export class BotAI {
     const side = bot.sim.side;
     if (bot.id === plan.attackerId && e.touchTeam === bot.team) {
       // Expected attacker: wait at the approach spot for the set.
-      const homeX = formationPosition(side, bot.slot, this.spot).x;
+      const homeX = formationPosition(this.engine.layout, side, bot.slot, this.spot).x;
       this.moveTo(bot, Math.sign(homeX || 1) * ATTACK_X, ATTACK_APPROACH_DEPTH * side, false);
       return;
     }
-    const home = formationPosition(side, bot.slot, this.spot);
+    const home = formationPosition(this.engine.layout, side, bot.slot, this.spot);
     const shiftX = Math.max(-1.5, Math.min(1.5, (e.ball.x - home.x) * 0.25));
     this.moveSpaced(bot, home.x + shiftX, home.z);
   }
@@ -776,7 +778,7 @@ export class BotAI {
   }
 
   private moveToHome(bot: EnginePlayer): void {
-    const home = formationPosition(bot.sim.side, bot.slot, this.spot);
+    const home = formationPosition(this.engine.layout, bot.sim.side, bot.slot, this.spot);
     this.moveTo(bot, home.x, home.z, false);
   }
 

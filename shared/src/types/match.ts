@@ -1,3 +1,5 @@
+import type { TeamSize } from '../constants/match.js';
+
 export const MatchPhase = {
   Waiting: 0,
   PreServe: 1,
@@ -31,6 +33,8 @@ export type RoomMode = (typeof RoomMode)[keyof typeof RoomMode];
 /** The player's name comes from the verified session token, never from join options. */
 export interface JoinOptions {
   mode: RoomMode;
+  /** Players per team (2, 3 or 4) for training and private rooms; 4 when omitted. */
+  teamSize?: TeamSize;
 }
 
 /** Private room access codes: short, readable, no ambiguous characters (0/O, 1/I). */
@@ -46,6 +50,8 @@ export const ClientMessage = {
   RoomSwitchTeam: 'room:switchTeam',
   /** Private room, host only: start the match (or play again once it is over). */
   RoomStart: 'room:start',
+  /** Private room, host only, before the start: switch between 2v2, 3v3 and 4v4. */
+  RoomSetTeamSize: 'room:setTeamSize',
 } as const;
 
 export const ServerMessage = {

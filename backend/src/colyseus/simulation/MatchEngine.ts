@@ -1,6 +1,7 @@
 import {
   BallEvent,
   BallMode,
+  DEFAULT_TEAM_SIZE,
   FIXED_DT,
   HitKind,
   MATCH_START_DELAY_SECONDS,
@@ -12,10 +13,9 @@ import {
   PlayerAction,
   PlayerEvent,
   PointReason,
-  ROTATION_NEXT_SLOT,
-  SERVER_SLOT,
   SPIKE_ZONE,
   ServeState,
+  TEAM_LAYOUTS,
   TOSS_FORWARD_SPEED,
   TOSS_UP_SPEED,
   Team,
@@ -42,6 +42,7 @@ import {
   yawTowardNet,
   type PlayerInput,
   type Point2,
+  type TeamLayout,
 } from '@volleyio/shared';
 
 import { BotAI } from './BotAI.js';
@@ -69,6 +70,8 @@ function createInput(): PlayerInput {
  */
 export class MatchEngine {
   readonly players: EnginePlayer[] = [];
+  /** Formation, front row, server slot and rotation for this match's team size (set before adding players). */
+  layout: TeamLayout = TEAM_LAYOUTS[DEFAULT_TEAM_SIZE];
   /** Where an imminent spike would land (team NO_TEAM when no spike is coming). */
   readonly telegraph = { team: NO_TEAM as number, x: 0, z: 0 };
   private readonly telegraphBall = createBall();
@@ -439,7 +442,7 @@ export class MatchEngine {
 
   private rotate(team: Team): void {
     for (const p of this.players) {
-      if (p.team === team) p.slot = ROTATION_NEXT_SLOT[p.slot] ?? p.slot;
+      if (p.team === team) p.slot = this.layout.rotation[p.slot] ?? p.slot;
     }
   }
 
@@ -454,12 +457,12 @@ export class MatchEngine {
     this.serveInProgress = false;
     this.ballFromServe = false;
 
-    const server = this.players.find((p) => p.team === this.servingTeam && p.slot === SERVER_SLOT);
+    const server = this.players.find((p) => p.team === this.servingTeam && p.slot === this.layout.serverSlot);
     this.serverId = server?.id ?? '';
     for (const p of this.players) {
       const side = p.sim.side;
       const isServer = p === server;
-      const pos = isServer ? servePosition(side, this.spot) : formationPosition(side, p.slot, this.spot);
+      const pos = isServer ? servePosition(side, this.spot) : formationPosition(this.layout, side, p.slot, this.spot);
       teleportPlayer(p.sim, pos.x, pos.z, yawTowardNet(side));
       p.sim.serveState = isServer ? ServeState.Holding : ServeState.None;
     }

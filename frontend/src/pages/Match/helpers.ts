@@ -1,4 +1,4 @@
-import { MatchPhase, ServeState } from '@volleyio/shared';
+import { MatchPhase, ServeState, isTeamSize, type TeamSize } from '@volleyio/shared';
 
 import type { MatchHudState } from '@/game/runtime/hudStore';
 
@@ -37,4 +37,10 @@ export function getBannerMessage(match: MatchHudState): BannerMessage | null {
     default:
       return null;
   }
+}
+
+/** Team size from the training URL (?size=3), or undefined when missing or invalid. */
+export function parseTeamSize(raw: string | null): TeamSize | undefined {
+  const size = Number(raw);
+  return isTeamSize(size) ? size : undefined;
 }

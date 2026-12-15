@@ -1,4 +1,4 @@
-import { ClientMessage, type MatchStateView } from '@volleyio/shared';
+import { ClientMessage, type MatchStateView, type TeamSize } from '@volleyio/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -66,6 +66,7 @@ export function useWaitingRoom(code: string) {
     copyCode,
     switchTeam: () => roomRef.current?.send(ClientMessage.RoomSwitchTeam),
     start: () => roomRef.current?.send(ClientMessage.RoomStart),
+    setTeamSize: (size: TeamSize) => roomRef.current?.send(ClientMessage.RoomSetTeamSize, size),
     leave: () => {
       leaveHeldRoom();
       navigate('/');

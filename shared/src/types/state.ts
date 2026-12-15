@@ -37,6 +37,8 @@ export interface MatchStateView {
   readonly code: string;
   readonly hostId: string;
   readonly started: boolean;
+  /** Players per team: 2, 3 or 4. */
+  readonly teamSize: number;
   readonly phase: number;
   readonly tick: number;
   readonly paused: boolean;

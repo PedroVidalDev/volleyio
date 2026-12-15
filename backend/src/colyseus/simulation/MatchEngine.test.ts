@@ -1,12 +1,23 @@
-import { BallMode, Buttons, MatchPhase, SERVER_SLOT, ServeState, TEAM_SIZE, Team, encodeInput } from '@volleyio/shared';
+import {
+  BallMode,
+  Buttons,
+  MatchPhase,
+  ServeState,
+  TEAM_LAYOUTS,
+  Team,
+  encodeInput,
+  type TeamSize,
+} from '@volleyio/shared';
 import { describe, expect, it } from 'vitest';
 
 import { MatchEngine } from './MatchEngine.js';
 
+const SERVER_SLOT = TEAM_LAYOUTS[4].serverSlot;
+
 function fillBots(engine: MatchEngine, skip?: { team: Team; slot: number }): void {
   let id = 0;
   for (const team of [Team.A, Team.B]) {
-    for (let slot = 0; slot < TEAM_SIZE; slot++) {
+    for (let slot = 0; slot < engine.layout.formation.length; slot++) {
       if (skip && skip.team === team && skip.slot === slot) continue;
       engine.addPlayer(`bot-${id++}`, 'Bot', team, true, slot);
     }
@@ -23,6 +34,19 @@ describe('MatchEngine', () => {
     for (let i = 0; i < 60 * 180; i++) engine.step();
     expect(points).toBeGreaterThan(4);
     expect(touches / points).toBeGreaterThan(2);
+    expect(engine.score[0] + engine.score[1]).toBe(points);
+  });
+
+  it.each([2, 3] satisfies TeamSize[])('plays real rallies with %i players per team', (size) => {
+    let points = 0;
+    const engine = new MatchEngine({ onPoint: () => points++ });
+    engine.layout = TEAM_LAYOUTS[size];
+    fillBots(engine);
+    expect(engine.players).toHaveLength(size * 2);
+    engine.startMatch();
+    // Small teams play longer rallies: simulate 5 minutes.
+    for (let i = 0; i < 60 * 300; i++) engine.step();
+    expect(points).toBeGreaterThan(4);
     expect(engine.score[0] + engine.score[1]).toBe(points);
   });
 
