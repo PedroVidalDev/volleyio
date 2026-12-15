@@ -1,0 +1,55 @@
+import { schema, t, type SchemaType } from '@colyseus/schema';
+
+/** Lean, flat per-player fields used for rendering. Full sim state goes only to its owner. */
+export const PlayerState = schema(
+  {
+    id: t.string(),
+    name: t.string(),
+    team: t.uint8(),
+    isBot: t.boolean(),
+    x: t.float32(),
+    y: t.float32(),
+    z: t.float32(),
+    yaw: t.float32(),
+    action: t.uint8(),
+    stamina: t.uint8(),
+  },
+  'PlayerState',
+);
+export type PlayerState = SchemaType<typeof PlayerState>;
+
+export const BallState = schema(
+  {
+    x: t.float32(),
+    y: t.float32(),
+    z: t.float32(),
+    vx: t.float32(),
+    vy: t.float32(),
+    vz: t.float32(),
+    mode: t.uint8(),
+  },
+  'BallState',
+);
+export type BallState = SchemaType<typeof BallState>;
+
+export const VolleyState = schema(
+  {
+    mode: t.string(),
+    phase: t.uint8(),
+    tick: t.uint32(),
+    paused: t.boolean(),
+    scoreA: t.uint8(),
+    scoreB: t.uint8(),
+    servingTeam: t.uint8(),
+    serverId: t.string(),
+    touchTeam: t.int8(),
+    touchCount: t.uint8(),
+    lastPointTeam: t.int8(),
+    pointReason: t.uint8(),
+    winnerTeam: t.int8(),
+    ball: BallState,
+    players: t.map(PlayerState),
+  },
+  'VolleyState',
+);
+export type VolleyState = SchemaType<typeof VolleyState>;

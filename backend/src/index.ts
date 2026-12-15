@@ -1,0 +1,25 @@
+import { Server } from '@colyseus/core';
+import { WebSocketTransport } from '@colyseus/ws-transport';
+import { ROOM_NAME } from '@volleyio/shared';
+import cors from 'cors';
+import express from 'express';
+
+import { VolleyRoom } from './colyseus/rooms/VolleyRoom.js';
+import { env } from './config/env.js';
+
+const server = new Server({
+  transport: new WebSocketTransport(),
+  greet: false,
+  express: (app) => {
+    app.use(cors({ origin: env.clientOrigin }));
+    app.use(express.json());
+    app.get('/health', (_req, res) => {
+      res.json({ status: 'ok' });
+    });
+  },
+});
+
+server.define(ROOM_NAME, VolleyRoom);
+
+await server.listen(env.port);
+console.log(`VolleyIO server listening on http://localhost:${env.port}`);
