@@ -1,0 +1,40 @@
+import { MatchPhase, ServeState } from '@volleyio/shared';
+
+import type { MatchHudState } from '@/game/runtime/hudStore';
+
+import { POINT_REASON_LABEL, TEAM_LABEL } from './consts';
+import type { BannerMessage } from './types';
+
+export function teamName(team: number, localTeam: number): string {
+  const label = TEAM_LABEL[team] ?? '?';
+  return team === localTeam ? `${label} (seu time)` : label;
+}
+
+/** Central banner text for the current moment of the match, or null when nothing should show. */
+export function getBannerMessage(match: MatchHudState): BannerMessage | null {
+  switch (match.phase) {
+    case MatchPhase.Waiting:
+      return { title: 'Prepare-se!' };
+    case MatchPhase.PreServe:
+      if (match.localIsServer) {
+        return { title: 'Seu saque!', subtitle: 'Mire no campo adversário e clique para lançar a bola' };
+      }
+      return { title: `Saque do ${teamName(match.servingTeam, match.localTeam)}`, team: match.servingTeam };
+    case MatchPhase.Rally:
+      if (match.localIsServer && match.localServeState === ServeState.Tossed) {
+        return {
+          title: 'Clique para sacar!',
+          subtitle: 'Quando a bola descer: clique no chão (saque por baixo) ou pule e clique no alto (saque viagem)',
+        };
+      }
+      return null;
+    case MatchPhase.PointScored:
+      return {
+        title: `Ponto do ${teamName(match.lastPointTeam, match.localTeam)}`,
+        subtitle: POINT_REASON_LABEL[match.pointReason],
+        team: match.lastPointTeam,
+      };
+    default:
+      return null;
+  }
+}
