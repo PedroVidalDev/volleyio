@@ -17,7 +17,7 @@ export const Login = () => {
       footer={
         <>
           Novo por aqui?{' '}
-          <Link to="/register" className="font-semibold text-team-a underline-offset-4 hover:underline">
+          <Link to="/register" className="font-semibold text-team-a-deep underline-offset-4 hover:underline">
             Crie sua conta
           </Link>
         </>
@@ -43,6 +43,9 @@ export const Login = () => {
           onChange={(event) => setPassword(event.target.value)}
           required
         />
+        <Link to="/forgot-password" className="-mt-2 self-end text-sm font-semibold text-team-a-deep hover:underline">
+          Esqueci minha senha
+        </Link>
         <Button type="submit" size="lg" className="mt-1" disabled={submitting}>
           {submitting ? 'Entrando…' : 'Entrar'}
         </Button>

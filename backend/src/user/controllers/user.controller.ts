@@ -1,18 +1,11 @@
 import type { Request, Response } from 'express';
 import { inject, injectable } from 'tsyringe';
 
-import { AppError } from '../../errors/AppError.js';
 import { sendError } from '../../errors/sendError.js';
+import { requireUserId } from '../../middlewares/authMiddleware.js';
 import type { UserCreateDto } from '../dtos/userCreate.dto.js';
 import type { UserUpdateDto } from '../dtos/userUpdate.dto.js';
 import { UserService } from '../services/user.service.js';
-
-/** The user id always comes from the verified token (req.user.sub), never from the request body. */
-function authenticatedId(req: Request): string {
-  const id = req.user?.sub;
-  if (!id) throw new AppError(401, 'Sessão inválida ou expirada.');
-  return id;
-}
 
 @injectable()
 export class UserController {
@@ -28,7 +21,7 @@ export class UserController {
 
   me = async (req: Request, res: Response): Promise<void> => {
     try {
-      res.json(await this.users.getProfile(authenticatedId(req)));
+      res.json(await this.users.getProfile(requireUserId(req)));
     } catch (error) {
       sendError(res, error);
     }
@@ -36,7 +29,7 @@ export class UserController {
 
   updateMe = async (req: Request, res: Response): Promise<void> => {
     try {
-      res.json(await this.users.updateProfile(authenticatedId(req), req.body as UserUpdateDto));
+      res.json(await this.users.updateProfile(requireUserId(req), req.body as UserUpdateDto));
     } catch (error) {
       sendError(res, error);
     }

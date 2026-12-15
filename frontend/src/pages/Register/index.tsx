@@ -17,7 +17,7 @@ export const Register = () => {
       footer={
         <>
           Já tem conta?{' '}
-          <Link to="/login" className="font-semibold text-team-a underline-offset-4 hover:underline">
+          <Link to="/login" className="font-semibold text-team-a-deep underline-offset-4 hover:underline">
             Entrar
           </Link>
         </>

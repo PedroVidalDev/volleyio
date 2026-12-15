@@ -9,6 +9,7 @@ import express from 'express';
 import { authRouter } from './auth/routers/auth.router.js';
 import { VolleyRoom } from './colyseus/rooms/VolleyRoom.js';
 import { env } from './config/env.js';
+import { friendRouter } from './friend/routers/friend.router.js';
 import { userRouter } from './user/routers/user.router.js';
 
 const server = new Server({
@@ -22,6 +23,7 @@ const server = new Server({
     });
     app.use('/auth', authRouter);
     app.use('/users', userRouter);
+    app.use('/friends', friendRouter);
   },
 });
 

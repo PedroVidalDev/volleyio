@@ -2,9 +2,11 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 
 import { AuthGuard } from '@/guards/AuthGuard';
+import { ForgotPassword } from '@/pages/ForgotPassword';
 import { Lobby } from '@/pages/Lobby';
 import { Login } from '@/pages/Login';
 import { Register } from '@/pages/Register';
+import { ResetPassword } from '@/pages/ResetPassword';
 import { WaitingRoom } from '@/pages/WaitingRoom';
 
 /** The 3D match (three.js + R3F) is loaded on demand so the menus open instantly. */
@@ -16,6 +18,8 @@ export const AppRoutes = () => (
   <Routes>
     <Route path="/login" element={<Login />} />
     <Route path="/register" element={<Register />} />
+    <Route path="/forgot-password" element={<ForgotPassword />} />
+    <Route path="/reset-password" element={<ResetPassword />} />
     <Route
       path="/"
       element={

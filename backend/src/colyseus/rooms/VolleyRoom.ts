@@ -61,7 +61,7 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
 
   /** Every join must carry a valid session JWT; the player's name comes from it. */
   static async onAuth(token: string, _options: unknown, _context: AuthContext): Promise<AuthTokenPayload> {
-    const payload = token ? container.resolve(AuthService).verifyToken(token) : undefined;
+    const payload = token ? await container.resolve(AuthService).verifySession(token) : undefined;
     if (!payload) throw new ServerError(401, 'Sessão inválida ou expirada. Entre novamente.');
     return payload;
   }

@@ -27,13 +27,24 @@ export class AuthService {
   }
 
   createSession(user: UserEntity): AuthSession {
-    const payload: AuthTokenPayload = { sub: user.id, name: user.name, email: user.email };
+    const payload: AuthTokenPayload = { sub: user.id, name: user.name, email: user.email, ver: user.sessionVersion };
     const options: SignOptions = { expiresIn: env.jwtExpiresIn as SignOptions['expiresIn'] };
     return { token: jwt.sign(payload, env.jwtSecret, options), user: user.toDto() };
   }
 
-  /** Returns the token claims, or undefined when the token is invalid or expired. */
-  verifyToken(token: string): AuthTokenPayload | undefined {
+  /**
+   * Claims of a valid token whose user still exists and has not changed password since it was
+   * issued (otherwise undefined). The name comes from the database, so renames apply at once.
+   */
+  async verifySession(token: string): Promise<AuthTokenPayload | undefined> {
+    const payload = this.verifyToken(token);
+    if (!payload) return undefined;
+    const user = await this.users.findById(payload.sub);
+    if (!user || user.sessionVersion !== payload.ver) return undefined;
+    return { ...payload, name: user.name, email: user.email };
+  }
+
+  private verifyToken(token: string): AuthTokenPayload | undefined {
     try {
       const parsed = authTokenPayloadDto.safeParse(jwt.verify(token, env.jwtSecret));
       return parsed.success ? parsed.data : undefined;
