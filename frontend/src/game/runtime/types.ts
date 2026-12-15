@@ -12,6 +12,8 @@ export interface RenderPlayer {
   speed: number;
   grounded: boolean;
   holdingBall: boolean;
+  /** This player is serving (holding or tossed, not hit yet): the ground swing is an overhand serve. */
+  serving: boolean;
   exhausted: boolean;
 }
 

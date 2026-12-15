@@ -11,6 +11,10 @@ import {
 import { dampFactor, lerp } from '@/utils/math';
 
 const PENDING_CAPACITY = 256;
+const TICK_MS = FIXED_DT * 1000;
+/** Ack timing jumps bigger than this (pause/resume) resync instantly. */
+const ACK_RESYNC_MS = 250;
+const ACK_LATE_DRIFT = 0.02;
 /** Corrections bigger than this are teleports (rally reset): snap instead of smoothing. */
 const SNAP_DISTANCE = 2.5;
 const ERROR_DECAY_RATE = 14;
@@ -38,6 +42,8 @@ export class LocalPlayerPredictor {
   private errorX = 0;
   private errorY = 0;
   private errorZ = 0;
+  private seqOffsetMs = 0;
+  private seqSynced = false;
   ready = false;
 
   /** Returns a pooled input object with the next sequence number (valid until 256 ticks later). */
@@ -58,9 +64,24 @@ export class LocalPlayerPredictor {
     return stepPlayer(this.sim, input, FIXED_DT);
   }
 
-  reconcile(data: unknown, alpha: number): void {
+  /** Server time (ms, tick timeline) at which the server processes input `seq`. */
+  timeOfSeq(seq: number): number {
+    return this.seqOffsetMs + seq * TICK_MS;
+  }
+
+  /** Server time matching the rendered local player (between the last two predicted inputs). */
+  presentTimeMs(alpha: number): number {
+    return this.timeOfSeq(this.seq - 1 + alpha);
+  }
+
+  get timingReady(): boolean {
+    return this.seqSynced;
+  }
+
+  reconcile(data: unknown, alpha: number, serverNowMs: number): void {
     const ack = decodeSelfState(data, this.serverSim);
     if (ack < 0) return;
+    this.observeAck(ack, serverNowMs);
     while (this.pendingCount > 0 && this.pool[this.pendingStart].seq <= ack) {
       this.pendingStart = (this.pendingStart + 1) % PENDING_CAPACITY;
       this.pendingCount--;
@@ -91,6 +112,20 @@ export class LocalPlayerPredictor {
       this.errorX = 0;
       this.errorY = 0;
       this.errorZ = 0;
+    }
+  }
+
+  /** Tracks the fastest observed ack timing: input N is processed at about offset + N ticks. */
+  private observeAck(ack: number, serverNowMs: number): void {
+    if (ack <= 0) return;
+    const sample = serverNowMs - ack * TICK_MS;
+    if (!this.seqSynced || Math.abs(sample - this.seqOffsetMs) > ACK_RESYNC_MS) {
+      this.seqOffsetMs = sample;
+      this.seqSynced = true;
+    } else if (sample < this.seqOffsetMs) {
+      this.seqOffsetMs = sample;
+    } else {
+      this.seqOffsetMs += (sample - this.seqOffsetMs) * ACK_LATE_DRIFT;
     }
   }
 

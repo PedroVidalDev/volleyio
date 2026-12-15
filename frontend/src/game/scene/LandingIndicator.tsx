@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { BallMode, FIXED_DT } from '@volleyio/shared';
+import { BallMode } from '@volleyio/shared';
 import { useRef } from 'react';
 import type * as THREE from 'three';
 
@@ -22,11 +22,11 @@ export const LandingIndicator = ({ ball }: LandingIndicatorProps) => {
     const group = groupRef.current;
     if (!group) return;
     const trajectory = ball.trajectory;
-    const visible = ball.sim.mode === BallMode.Flight && trajectory.landed && trajectory.count > 2;
+    const secondsLeft = (ball.landingTimeMs - ball.renderTimeMs) / 1000;
+    const visible = ball.mode === BallMode.Flight && trajectory.landed && secondsLeft > 0;
     group.visible = visible;
     if (!visible) return;
     pulse.current += dt * 6;
-    const secondsLeft = trajectory.count * FIXED_DT;
     const scale = Math.min(MAX_SCALE, 1 + (secondsLeft * RADIUS_PER_SECOND) / BASE_RADIUS);
     group.position.set(trajectory.landX, 0.035, trajectory.landZ);
     group.scale.setScalar(scale * (1 + Math.sin(pulse.current) * 0.05));
@@ -35,12 +35,16 @@ export const LandingIndicator = ({ ball }: LandingIndicatorProps) => {
   return (
     <group ref={groupRef} visible={false}>
       <mesh rotation-x={-Math.PI / 2} renderOrder={2}>
-        <ringGeometry args={[BASE_RADIUS * 0.78, BASE_RADIUS, 32]} />
-        <meshBasicMaterial color="#ffe14d" transparent opacity={0.9} depthWrite={false} />
+        <ringGeometry args={[BASE_RADIUS * 0.7, BASE_RADIUS, 32]} />
+        <meshBasicMaterial color="#fff36b" transparent opacity={0.95} depthWrite={false} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} renderOrder={2}>
-        <circleGeometry args={[BASE_RADIUS * 0.18, 16]} />
-        <meshBasicMaterial color="#ff4d4d" transparent opacity={0.9} depthWrite={false} />
+        <ringGeometry args={[BASE_RADIUS, BASE_RADIUS * 1.12, 32]} />
+        <meshBasicMaterial color="#2a2340" transparent opacity={0.6} depthWrite={false} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} renderOrder={2}>
+        <circleGeometry args={[BASE_RADIUS * 0.2, 16]} />
+        <meshBasicMaterial color="#ff4d6d" transparent opacity={0.95} depthWrite={false} />
       </mesh>
     </group>
   );

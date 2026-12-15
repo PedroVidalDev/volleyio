@@ -2,36 +2,46 @@ import {
   BallMode,
   ClientMessage,
   FIXED_DT,
+  HitKind,
+  MAX_TOUCHES,
   MatchPhase,
   PlayerAction,
   ServeState,
   ServerMessage,
+  activeHitKind,
+  decodeTouchEvent,
   type InputWire,
   type MatchStateView,
   type PlayerView,
+  type TouchEvent,
 } from '@volleyio/shared';
 
 import type { MatchRoom } from '@/colyseus/client';
-import { dampFactor } from '@/utils/math';
+import { dampFactor, lerpAngle } from '@/utils/math';
 
 import { computeAimPoint, computeCameraPose, createCameraPose } from '../camera/cameraRig';
+import { EffectsSystem } from '../effects/EffectsSystem';
 import { InputController } from '../input/InputController';
 import { BallPredictor } from '../prediction/BallPredictor';
+import { BallTimeBlend } from '../prediction/BallTimeBlend';
 import { LocalPlayerPredictor } from '../prediction/LocalPlayerPredictor';
 import { ServerClock, tickToMs } from '../prediction/ServerClock';
 import { SnapshotBuffer, type InterpolatedPose } from '../prediction/SnapshotBuffer';
-import { useHudStore, type MatchHudState } from './hudStore';
+import { useHudStore } from './hudStore';
+import { MatchHudSync } from './MatchHudSync';
 import type { AimPoint, RenderPlayer, RosterEntry } from './types';
 
-/** Remote players are rendered slightly in the past so there are always two snapshots to blend. */
-const INTERP_DELAY_MS = 50;
 const MAX_FRAME_DT = 0.25;
 const MAX_INPUTS_PER_MESSAGE = 16;
 const SPEED_SMOOTHING_RATE = 10;
+/** Display-only turn smoothing: the sim snaps yaw toward the aim, rigs turn quickly but visibly. */
+const YAW_SMOOTHING_RATE = 16;
+/** Held ball rests on the server's left palm (matches the chibi serve pose in entities/poses.ts). */
 const HELD_BALL_FORWARD = 0.58;
-const HELD_BALL_SIDE = 0.31;
-const HELD_BALL_HEIGHT = 1.08;
-const STAMINA_HUD_INTERVAL = 1 / 15;
+const HELD_BALL_LEFT = 0.29;
+const HELD_BALL_HEIGHT = 1.22;
+/** After a predicted touch, don't predict another one for this long (server confirmation window). */
+const LOCAL_TOUCH_COOLDOWN_MS = 250;
 const FPS_SAMPLE_SECONDS = 0.5;
 const PING_INTERVAL_SECONDS = 2;
 
@@ -47,18 +57,20 @@ function createRenderPlayer(id: string): RenderPlayer {
     speed: 0,
     grounded: true,
     holdingBall: false,
+    serving: false,
     exhausted: false,
   };
 }
 
 /**
- * Imperative per-match game loop living outside React: input sampling at a fixed 60Hz,
- * local prediction + reconciliation, remote interpolation and the ball's local physics.
+ * Imperative per-match game loop living outside React: input sampling at a fixed 60Hz, local
+ * prediction + reconciliation, remote interpolation, the ball timeline and effects.
  * React Three Fiber components read the mutable render state it exposes inside useFrame.
  */
 export class MatchRuntime {
   readonly input: InputController;
   readonly ball = new BallPredictor();
+  readonly effects = new EffectsSystem();
   readonly aim: AimPoint = { x: 0, z: 5 };
   readonly localRender = { x: 0, y: 0, z: 0 };
   readonly players = new Map<string, RenderPlayer>();
@@ -69,10 +81,14 @@ export class MatchRuntime {
 
   private readonly predictor = new LocalPlayerPredictor();
   private readonly clock = new ServerClock();
+  private readonly ballBlend = new BallTimeBlend();
+  private readonly hud = new MatchHudSync();
   private readonly buffers = new Map<string, SnapshotBuffer>();
   private readonly pose: InterpolatedPose = { x: 0, y: 0, z: 0, yaw: 0, action: 0 };
   private readonly cameraPose = createCameraPose();
   private readonly moveAxis = { x: 0, z: 0 };
+  private readonly heldAnchor = { x: 0, y: 0, z: 0 };
+  private readonly touchEvent: TouchEvent = { tick: 0, kind: HitKind.Bump, team: 0, x: 0, y: 0, z: 0 };
   private readonly outgoing: InputWire[] = [];
   private readonly wirePool: InputWire[] = Array.from({ length: MAX_INPUTS_PER_MESSAGE }, () => [0, 0, 0, 0, 0, 0]);
   private readonly unsubscribers: Array<() => void> = [];
@@ -81,7 +97,8 @@ export class MatchRuntime {
   private paused = true;
   private cameraInitialized = false;
   private state: MatchStateView | undefined;
-  private staminaHudTimer = 0;
+  private lastLocalTouchMs = Number.NEGATIVE_INFINITY;
+  private previousBallMode: BallMode = BallMode.Held;
   private fpsFrames = 0;
   private fpsTime = 0;
   private pingTimer = 0;
@@ -95,10 +112,14 @@ export class MatchRuntime {
     room.onStateChange((state) => this.onState(state));
     this.unsubscribers.push(
       room.onMessage(ServerMessage.SelfState, (data: unknown) => {
-        this.predictor.reconcile(data, this.accumulator / FIXED_DT);
+        const serverNow = this.clock.serverNow(performance.now());
+        this.predictor.reconcile(data, this.accumulator / FIXED_DT, serverNow);
       }),
+      room.onMessage(ServerMessage.Touch, (data: unknown) => {
+        if (decodeTouchEvent(data, this.touchEvent)) this.effects.queueServerTouch(this.touchEvent);
+      }),
+      this.input.onLockChange((locked) => this.setPaused(!locked)),
     );
-    this.unsubscribers.push(this.input.onLockChange((locked) => this.setPaused(!locked)));
     this.room.send(ClientMessage.TrainingPause, true);
   }
 
@@ -114,7 +135,7 @@ export class MatchRuntime {
   update(frameDt: number): void {
     const dt = Math.min(frameDt, MAX_FRAME_DT);
     const now = performance.now();
-    const serverNow = this.clock.serverNow(now);
+    this.clock.update(now);
 
     if (!this.paused && this.predictor.ready) {
       this.accumulator += dt;
@@ -125,11 +146,13 @@ export class MatchRuntime {
       this.flushInputs();
     }
 
+    const serverNow = this.clock.serverNow(now);
+    const interpTime = serverNow - this.clock.interpDelayMs;
     this.updateLocalRender(dt);
-    this.updateRemoteRender(serverNow - INTERP_DELAY_MS, dt);
-    this.ball.advance(serverNow, dt);
-    this.placeHeldBall();
-    this.updateStaminaHud(dt);
+    this.updateRemoteRender(interpTime, dt);
+    this.updateBall(interpTime, serverNow, dt);
+    this.effects.update(dt, this.ball.renderTimeMs);
+    if (this.predictor.ready) this.hud.syncStamina(dt, this.predictor.sim);
     this.updateDiagnostics(frameDt);
   }
 
@@ -178,7 +201,9 @@ export class MatchRuntime {
     input.ax = this.aim.x;
     input.az = this.aim.z;
     input.buttons = this.input.consumeButtons();
+    const servingBeforeStep = sim.serveState === ServeState.Tossed;
     this.predictor.apply(input);
+    this.predictLocalTouch(input.seq, servingBeforeStep);
 
     if (this.outgoing.length < MAX_INPUTS_PER_MESSAGE) {
       const wire = this.wirePool[this.outgoing.length];
@@ -190,6 +215,30 @@ export class MatchRuntime {
       wire[5] = input.buttons;
       this.outgoing.push(wire);
     }
+  }
+
+  /** Mirrors the server's touch rules for the local player so their own touches react instantly. */
+  private predictLocalTouch(seq: number, serving: boolean): void {
+    const state = this.state;
+    const sim = this.predictor.sim;
+    if (!state || state.phase !== MatchPhase.Rally || !this.predictor.timingReady) return;
+    const kind = activeHitKind(sim);
+    if (kind === -1 || kind === HitKind.Block) return;
+    const timeMs = this.predictor.timeOfSeq(seq);
+    if (timeMs - this.lastLocalTouchMs < LOCAL_TOUCH_COOLDOWN_MS) return;
+
+    const local = state.players.get(this.localId);
+    if (!local) return;
+    const isServe = serving && state.serveInProgress && state.serverId === this.localId;
+    if (state.serveInProgress && !isServe) return;
+    if (!isServe && state.touchTeam === local.team) {
+      if (state.lastToucherId === this.localId || state.touchCount >= MAX_TOUCHES) return;
+    }
+    if (!this.ball.predictLocalHit(timeMs, sim, kind, isServe)) return;
+    sim.actionHit = true;
+    this.lastLocalTouchMs = timeMs;
+    const p = this.ball.localHitPoint;
+    this.effects.spawnLocalTouch(kind, local.team, timeMs, p.x, p.y, p.z);
   }
 
   private flushInputs(): void {
@@ -209,17 +258,19 @@ export class MatchRuntime {
     render.x = this.localRender.x;
     render.y = this.localRender.y;
     render.z = this.localRender.z;
-    render.yaw = sim.yaw;
+    render.yaw = lerpAngle(render.yaw, sim.yaw, dampFactor(YAW_SMOOTHING_RATE * 1.5, dt));
     render.action = sim.action;
     render.actionTime = sim.actionTime;
     render.grounded = sim.grounded;
     render.exhausted = sim.exhausted;
     render.holdingBall = sim.serveState === ServeState.Holding;
+    render.serving = sim.serveState !== ServeState.None;
     this.smoothSpeed(render, prevX, prevZ, dt);
 
     if (!this.cameraInitialized) {
       // Start looking across the net from wherever the player spawned.
       this.input.yaw = sim.side < 0 ? 0 : Math.PI;
+      render.yaw = this.input.yaw;
       this.cameraInitialized = true;
     }
     if (this.paused) {
@@ -231,6 +282,7 @@ export class MatchRuntime {
   // ------------------------------------------------------------------ remote players & ball
 
   private updateRemoteRender(renderTime: number, dt: number): void {
+    const state = this.state;
     for (const [id, buffer] of this.buffers) {
       const render = this.players.get(id);
       if (!render || !buffer.sample(renderTime, this.pose)) continue;
@@ -239,7 +291,7 @@ export class MatchRuntime {
       render.x = this.pose.x;
       render.y = this.pose.y;
       render.z = this.pose.z;
-      render.yaw = this.pose.yaw;
+      render.yaw = lerpAngle(render.yaw, this.pose.yaw, dampFactor(YAW_SMOOTHING_RATE, dt));
       if (this.pose.action !== render.action) {
         render.action = this.pose.action;
         render.actionTime = 0;
@@ -247,14 +299,11 @@ export class MatchRuntime {
         render.actionTime += dt;
       }
       render.grounded = this.pose.y < 0.02;
-      render.holdingBall = this.isHolding(id);
+      const isServer = !!state && state.serverId === id;
+      render.holdingBall = isServer && state.phase === MatchPhase.PreServe && state.ball.mode === BallMode.Held;
+      render.serving = isServer && (render.holdingBall || state.serveInProgress);
       this.smoothSpeed(render, prevX, prevZ, dt);
     }
-  }
-
-  private isHolding(id: string): boolean {
-    const state = this.state;
-    return !!state && state.serverId === id && state.phase === MatchPhase.PreServe && state.ball.mode === BallMode.Held;
   }
 
   private smoothSpeed(render: RenderPlayer, prevX: number, prevZ: number, dt: number): void {
@@ -263,17 +312,34 @@ export class MatchRuntime {
     render.speed += (instant - render.speed) * dampFactor(SPEED_SMOOTHING_RATE, dt);
   }
 
-  /** While serving, the ball sits in the (rendered) server's right hand instead of the delayed snapshot. */
-  private placeHeldBall(): void {
+  private updateBall(interpTime: number, serverNow: number, dt: number): void {
     const state = this.state;
-    if (!state || state.ball.mode !== BallMode.Held) return;
-    const server = this.players.get(state.serverId);
-    if (!server) return;
-    const forwardX = Math.sin(server.yaw);
-    const forwardZ = Math.cos(server.yaw);
-    this.ball.render.x = server.x + forwardX * HELD_BALL_FORWARD - forwardZ * HELD_BALL_SIDE;
-    this.ball.render.y = HELD_BALL_HEIGHT;
-    this.ball.render.z = server.z + forwardZ * HELD_BALL_FORWARD + forwardX * HELD_BALL_SIDE;
+    const local = this.players.get(this.localId);
+    const presentTime = this.predictor.timingReady
+      ? this.predictor.presentTimeMs(this.paused ? 1 : this.accumulator / FIXED_DT)
+      : serverNow;
+    const b = this.ball.render;
+    const distance = local ? Math.hypot(b.x - local.x, b.z - local.z) : Number.POSITIVE_INFINITY;
+    const localServing = !!state && state.serverId === this.localId && state.serveInProgress;
+    const ballTime = this.ballBlend.resolve(interpTime, presentTime, distance, localServing, dt);
+
+    const server = state ? this.players.get(state.serverId) : undefined;
+    let anchor: { x: number; y: number; z: number } | null = null;
+    if (server) {
+      const forwardX = Math.sin(server.yaw);
+      const forwardZ = Math.cos(server.yaw);
+      // The rig's left side is local +X, i.e. (cos yaw, -sin yaw) in world space.
+      this.heldAnchor.x = server.x + forwardX * HELD_BALL_FORWARD + forwardZ * HELD_BALL_LEFT;
+      this.heldAnchor.y = server.y + HELD_BALL_HEIGHT;
+      this.heldAnchor.z = server.z + forwardZ * HELD_BALL_FORWARD - forwardX * HELD_BALL_LEFT;
+      anchor = this.heldAnchor;
+    }
+    this.ball.update(ballTime, dt, anchor);
+
+    if (this.previousBallMode === BallMode.Flight && this.ball.mode === BallMode.Dead) {
+      this.effects.spawnDust(b.x, b.z);
+    }
+    this.previousBallMode = this.ball.mode;
   }
 
   // ------------------------------------------------------------------ snapshots
@@ -282,8 +348,7 @@ export class MatchRuntime {
     this.state = state;
     if (state.tick === this.lastTick) return;
     this.lastTick = state.tick;
-    const now = performance.now();
-    this.clock.observe(state.tick, now);
+    this.clock.observe(state.tick, performance.now());
     this.syncRoster(state);
 
     const time = tickToMs(state.tick);
@@ -291,8 +356,8 @@ export class MatchRuntime {
       if (id === this.localId) return;
       this.buffers.get(id)?.push(time, player.x, player.y, player.z, player.yaw, player.action);
     });
-    this.ball.onSnapshot(state.ball, state.tick, this.clock.serverNow(now));
-    this.syncMatchHud(state);
+    this.ball.push(state.ball, state.tick);
+    this.hud.syncMatch(state, this.localId, this.predictor.sim.serveState);
   }
 
   private syncRoster(state: MatchStateView): void {
@@ -317,34 +382,6 @@ export class MatchRuntime {
     useHudStore.getState().setRoster(roster);
   }
 
-  private syncMatchHud(state: MatchStateView): void {
-    const local = state.players.get(this.localId);
-    const next: MatchHudState = {
-      phase: state.phase as MatchHudState['phase'],
-      scoreA: state.scoreA,
-      scoreB: state.scoreB,
-      servingTeam: state.servingTeam,
-      touchTeam: state.touchTeam,
-      touchCount: state.touchCount,
-      lastPointTeam: state.lastPointTeam,
-      pointReason: state.pointReason as MatchHudState['pointReason'],
-      winnerTeam: state.winnerTeam,
-      localTeam: local?.team ?? 0,
-      localIsServer: state.serverId === this.localId,
-      localServeState: this.predictor.sim.serveState,
-    };
-    const store = useHudStore.getState();
-    const current = store.match;
-    let changed = false;
-    for (const key of Object.keys(next) as Array<keyof MatchHudState>) {
-      if (next[key] !== current[key]) {
-        changed = true;
-        break;
-      }
-    }
-    if (changed) store.setMatch(next);
-  }
-
   private updateDiagnostics(frameDt: number): void {
     this.fpsFrames++;
     this.fpsTime += frameDt;
@@ -360,15 +397,5 @@ export class MatchRuntime {
         this.pingMs = ms;
       });
     }
-  }
-
-  private updateStaminaHud(dt: number): void {
-    this.staminaHudTimer -= dt;
-    if (this.staminaHudTimer > 0 || !this.predictor.ready) return;
-    this.staminaHudTimer = STAMINA_HUD_INTERVAL;
-    const sim = this.predictor.sim;
-    const stamina = Math.round(sim.stamina);
-    const store = useHudStore.getState();
-    if (store.stamina !== stamina || store.exhausted !== sim.exhausted) store.setStamina(stamina, sim.exhausted);
   }
 }
