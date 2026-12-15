@@ -38,6 +38,9 @@ export const PlayerRig = ({ player, team, isLocal }: PlayerRigProps) => {
   const elbowRRef = useRef<THREE.Group>(null);
   const legLRef = useRef<THREE.Group>(null);
   const legRRef = useRef<THREE.Group>(null);
+  const kneeLRef = useRef<THREE.Group>(null);
+  const kneeRRef = useRef<THREE.Group>(null);
+  const jointsRef = useRef({ legLX: 0, legRX: 0, kneeL: 0, kneeR: 0 });
   const pose = useMemo(() => createPose(), []);
   const motion = useMemo(() => createMotion(), []);
   const look = useMemo(() => appearanceFor(player.id), [player.id]);
@@ -55,8 +58,11 @@ export const PlayerRig = ({ player, team, isLocal }: PlayerRigProps) => {
     const elbowR = elbowRRef.current;
     const legL = legLRef.current;
     const legR = legRRef.current;
+    const kneeL = kneeLRef.current;
+    const kneeR = kneeRRef.current;
     if (!root || !squash || !hips || !torso || !head || !eyes || !armL || !armR) return;
-    if (!elbowL || !elbowR || !legL || !legR) return;
+    if (!elbowL || !elbowR || !legL || !legR || !kneeL || !kneeR) return;
+    const joints = jointsRef.current;
 
     root.position.set(player.x, player.y, player.z);
     root.rotation.y = player.yaw;
@@ -70,6 +76,7 @@ export const PlayerRig = ({ player, team, isLocal }: PlayerRigProps) => {
     hips.rotation.x = approach(hips.rotation.x, pose.hipsPitch, k);
     torso.rotation.x = approach(torso.rotation.x, pose.torsoPitch, k);
     torso.rotation.y = approach(torso.rotation.y, pose.torsoTwist, k);
+    torso.rotation.z = approach(torso.rotation.z, pose.torsoRoll, k);
     head.rotation.x = approach(head.rotation.x, pose.headPitch, k);
     armL.rotation.x = approach(armL.rotation.x, pose.armLX, k);
     armL.rotation.z = approach(armL.rotation.z, pose.armLZ, k);
@@ -77,17 +84,22 @@ export const PlayerRig = ({ player, team, isLocal }: PlayerRigProps) => {
     armR.rotation.z = approach(armR.rotation.z, pose.armRZ, k);
     elbowL.rotation.x = approach(elbowL.rotation.x, pose.elbowL, k);
     elbowR.rotation.x = approach(elbowR.rotation.x, pose.elbowR, k);
-    legL.rotation.x = approach(legL.rotation.x, pose.legLX, k);
     legL.rotation.z = approach(legL.rotation.z, pose.legLZ, k);
-    legR.rotation.x = approach(legR.rotation.x, pose.legRX, k);
     legR.rotation.z = approach(legR.rotation.z, pose.legRZ, k);
+    joints.legLX = approach(joints.legLX, pose.legLX, k);
+    joints.legRX = approach(joints.legRX, pose.legRX, k);
+    joints.kneeL = approach(joints.kneeL, pose.kneeL, k);
+    joints.kneeR = approach(joints.kneeR, pose.kneeR, k);
 
-    // Crouching lowers the upper body into the shorts while the feet stay planted; in a dive the
-    // legs go down with the hips.
+    // Two-bone IK: when the hips drop (crouch, run bob) the knees fold so the feet stay on the
+    // floor; it fades out as the body tips into a dive.
     const planted = 1 - clamp(hips.rotation.x / DIVE_PITCH, 0, 1);
-    const legY = (RIG.hipY - hips.position.y) * planted;
-    legL.position.y = legY;
-    legR.position.y = legY;
+    const reach = clamp(1 + (hips.position.y - RIG.hipY) / RIG.legLength, 0, 1);
+    const fold = 2 * Math.acos(reach) * planted;
+    legL.rotation.x = joints.legLX - fold / 2;
+    legR.rotation.x = joints.legRX - fold / 2;
+    kneeL.rotation.x = joints.kneeL + fold;
+    kneeR.rotation.x = joints.kneeR + fold;
 
     eyes.scale.y = motion.blinkTime > 0 ? 0.12 : 1;
   });
@@ -95,7 +107,7 @@ export const PlayerRig = ({ player, team, isLocal }: PlayerRigProps) => {
   const shirt = RIG_MATERIALS.shirt[team];
   const shorts = RIG_MATERIALS.shorts[team];
   const skin = RIG_MATERIALS.skin[look.skin];
-  const leg = RIG_GEOMETRY.legs[look.skin];
+  const shin = RIG_GEOMETRY.shins[look.skin];
 
   return (
     <group ref={rootRef}>
@@ -103,10 +115,16 @@ export const PlayerRig = ({ player, team, isLocal }: PlayerRigProps) => {
         <group ref={hipsRef} position-y={RIG.hipY}>
           <ToonPart geometry={RIG_GEOMETRY.shorts} material={shorts} />
           <group ref={legLRef} position-x={RIG.hipX}>
-            <ToonPart geometry={leg} material={RIG_MATERIALS.legs} />
+            <ToonPart geometry={RIG_GEOMETRY.thigh} material={skin} />
+            <group ref={kneeLRef} position-y={RIG.kneeY}>
+              <ToonPart geometry={shin} material={RIG_MATERIALS.shins} />
+            </group>
           </group>
           <group ref={legRRef} position-x={-RIG.hipX}>
-            <ToonPart geometry={leg} material={RIG_MATERIALS.legs} />
+            <ToonPart geometry={RIG_GEOMETRY.thigh} material={skin} />
+            <group ref={kneeRRef} position-y={RIG.kneeY}>
+              <ToonPart geometry={shin} material={RIG_MATERIALS.shins} />
+            </group>
           </group>
           <group ref={torsoRef} position-y={RIG.torsoY}>
             <ToonPart geometry={RIG_GEOMETRY.torso} material={shirt} />

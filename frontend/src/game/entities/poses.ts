@@ -1,4 +1,4 @@
-import { DIVE_RECOVER_TIME, PlayerAction } from '@volleyio/shared';
+import { DIVE_RECOVER_TIME, PlayerAction, SPRINT_SPEED, WALK_SPEED } from '@volleyio/shared';
 
 import { clamp, lerp } from '@/utils/math';
 
@@ -13,6 +13,8 @@ interface RigPose {
   hipsPitch: number;
   torsoPitch: number;
   torsoTwist: number;
+  /** Sideways lean of the upper body (into lateral movement). */
+  torsoRoll: number;
   headPitch: number;
   armLX: number;
   armLZ: number;
@@ -24,6 +26,9 @@ interface RigPose {
   legLZ: number;
   legRX: number;
   legRZ: number;
+  /** Knee flexion (positive = shin swings back). The rig adds IK flexion on top for crouching. */
+  kneeL: number;
+  kneeR: number;
   /** Joint response (1/s) this frame: snappy for swings, softer for locomotion. */
   response: number;
 }
@@ -41,6 +46,13 @@ interface RigMotion {
   squashVelocity: number;
   blinkTimer: number;
   blinkTime: number;
+  /** Seconds alive (idle breathing). */
+  time: number;
+  /** Smoothed local-frame velocity (forward / toward the rig's left) and its acceleration lean. */
+  forward: number;
+  lateral: number;
+  leanForward: number;
+  leanSide: number;
 }
 
 export function createPose(): RigPose {
@@ -49,6 +61,7 @@ export function createPose(): RigPose {
     hipsPitch: 0,
     torsoPitch: 0,
     torsoTwist: 0,
+    torsoRoll: 0,
     headPitch: 0,
     armLX: 0,
     armLZ: 0,
@@ -60,6 +73,8 @@ export function createPose(): RigPose {
     legLZ: 0,
     legRX: 0,
     legRZ: 0,
+    kneeL: 0,
+    kneeR: 0,
     response: 18,
   };
 }
@@ -75,6 +90,11 @@ export function createMotion(): RigMotion {
     squashVelocity: 0,
     blinkTimer: 1 + Math.random() * 3,
     blinkTime: 0,
+    time: Math.random() * 10,
+    forward: 0,
+    lateral: 0,
+    leanForward: 0,
+    leanSide: 0,
   };
 }
 
@@ -120,31 +140,76 @@ export function computePose(p: RenderPlayer, m: RigMotion, out: RigPose): void {
   }
 }
 
+/**
+ * Ground movement, blended by direction relative to the facing: a run cycle forward (reversed
+ * when backpedaling) and a volleyball side shuffle for lateral steps. Knees flex in the swing
+ * phase, the hips bob at each footfall, the arms counter-swing, and the body leans into the
+ * movement and into accelerations. Standing still is a breathing ready stance.
+ */
 function locomotion(p: RenderPlayer, m: RigMotion, out: RigPose): void {
-  const stride = clamp(p.speed / 7, 0, 1);
-  const swing = Math.sin(m.runPhase);
-  const bounce = Math.abs(Math.cos(m.runPhase));
-  out.response = 16;
-  out.hipsDrop = -0.05 + stride * (bounce * 0.07 - 0.02);
+  const speed = p.speed;
+  const stride = clamp(speed / WALK_SPEED, 0, 1);
+  const sprint = clamp((speed - WALK_SPEED) / (SPRINT_SPEED - WALK_SPEED), 0, 1);
+  const moving = speed > 0.3;
+  const dirForward = moving ? m.forward / speed : 0;
+  const dirSide = moving ? m.lateral / speed : 0;
+  const runWeight = stride * dirForward * dirForward;
+  const shuffleWeight = stride * dirSide * dirSide;
+  const back = dirForward < 0 ? -1 : 1;
+
+  const phase = m.runPhase;
+  const swing = Math.sin(phase);
+  const lift = Math.cos(phase);
+  const breath = Math.sin(m.time * 2.2);
+
+  out.response = 18 + 10 * stride;
   out.hipsPitch = 0;
-  out.torsoPitch = 0.1 + stride * 0.16;
-  out.torsoTwist = -swing * 0.18 * stride;
-  out.headPitch = -0.06 - stride * 0.1;
-  // Volleyball ready stance when still, pumping arms when running.
-  out.armLX = lerp(-0.4, swing * 0.9, stride);
-  out.armRX = lerp(-0.4, -swing * 0.9, stride);
-  out.armLZ = 0.14;
-  out.armRZ = -0.14;
-  out.elbowL = lerp(-0.6, -1.25, stride);
+  // Footfalls (|lift| = 0) are the low points of the bob. The legs are short, so a few
+  // centimeters of drop already bend the knees a lot (IK): the ready crouch fades while running.
+  const stance = 1 - runWeight - shuffleWeight * 0.5;
+  out.hipsDrop =
+    -0.05 * stance +
+    breath * 0.006 -
+    runWeight * (0.012 + 0.025 * (1 - Math.abs(lift))) -
+    shuffleWeight * (0.02 + 0.03 * (1 - Math.abs(lift)));
+
+  // Legs: thighs swing (reversed when backpedaling), knees fold during the swing phase.
+  const thighAmp = (0.65 + 0.3 * sprint) * runWeight * back;
+  const kneeAmp = (0.95 + 0.55 * sprint) * runWeight;
+  out.legLX = -swing * thighAmp;
+  out.legRX = swing * thighAmp;
+  out.kneeL = kneeAmp * Math.max(0, lift) ** 1.3;
+  out.kneeR = kneeAmp * Math.max(0, -lift) ** 1.3;
+  // Shuffle: the legs open and close sideways together, knees alternating a small hop.
+  const open = 0.08 * (1 - stride) + 0.1 * shuffleWeight;
+  const sideStep = 0.32 * shuffleWeight * swing * Math.sign(dirSide || 1);
+  out.legLZ = open + sideStep;
+  out.legRZ = -open + sideStep;
+  out.kneeL += shuffleWeight * 0.35 * Math.max(0, lift);
+  out.kneeR += shuffleWeight * 0.35 * Math.max(0, -lift);
+
+  // Upper body: lean into the run (and into accelerations), roll into side steps, counter-twist.
+  out.torsoPitch =
+    0.1 + breath * 0.015 + runWeight * (back > 0 ? 0.16 + 0.14 * sprint : 0.04) + shuffleWeight * 0.12 + m.leanForward;
+  out.torsoRoll = -dirSide * stride * 0.16 - m.leanSide;
+  out.torsoTwist = -swing * 0.22 * runWeight;
+  out.headPitch = -0.06 - out.torsoPitch * 0.55;
+
+  // Arms: ready position when still or shuffling, pumping opposite the legs when running.
+  const armSwing = (0.75 + 0.35 * sprint) * runWeight * back;
+  const ready = -0.45 - 0.15 * shuffleWeight;
+  out.armLX = ready * (1 - runWeight) + swing * armSwing + breath * 0.03;
+  out.armRX = ready * (1 - runWeight) - swing * armSwing + breath * 0.03;
+  out.armLZ = 0.14 + shuffleWeight * 0.12;
+  out.armRZ = -0.14 - shuffleWeight * 0.12;
+  out.elbowL = -0.7 - 0.6 * runWeight - 0.3 * sprint;
   out.elbowR = out.elbowL;
-  out.legLX = -swing * 0.9 * stride;
-  out.legRX = swing * 0.9 * stride;
-  out.legLZ = 0.07 * (1 - stride);
-  out.legRZ = -0.07 * (1 - stride);
 }
 
 function airborne(m: RigMotion, out: RigPose): void {
   out.response = 22;
+  out.hipsDrop = 0;
+  out.torsoRoll = 0;
   if (!m.airSwingDone) {
     // Spike approach: hitting arm cocked behind the head, off-arm pointing at the ball, back arched.
     out.armRX = WINDUP.armRX;
@@ -156,8 +221,10 @@ function airborne(m: RigMotion, out: RigPose): void {
     out.torsoPitch = WINDUP.torsoPitch;
     out.torsoTwist = WINDUP.torsoTwist;
     out.headPitch = -0.2;
-    out.legLX = 0.45;
-    out.legRX = 0.15;
+    out.legLX = 0.35;
+    out.legRX = -0.1;
+    out.kneeL = 1.1;
+    out.kneeR = 0.5;
     return;
   }
   // Coming down after the swing: arms out for balance, legs reaching for the floor.
@@ -170,6 +237,8 @@ function airborne(m: RigMotion, out: RigPose): void {
   out.torsoPitch = 0.12;
   out.legLX = -0.25;
   out.legRX = 0.1;
+  out.kneeL = 0.35;
+  out.kneeR = 0.2;
 }
 
 /**
@@ -200,8 +269,12 @@ function overheadSwing(t: number, out: RigPose, inAir: boolean): void {
     out.torsoTwist = lerp(CONTACT.torsoTwist, FINISH.torsoTwist, f);
     out.headPitch = lerp(-0.2, 0.15, f);
   }
+  out.torsoRoll = 0;
   out.legLX = -0.3;
   out.legRX = inAir ? -0.05 : 0.3;
+  out.kneeL = inAir ? 0.6 : 0.15;
+  out.kneeR = inAir ? 0.9 : 0.25;
+  if (inAir) out.hipsDrop = 0;
 }
 
 /** Forearm pass: arms joined in a platform, knees bent, a small lift through the ball. */
@@ -222,6 +295,9 @@ function bump(t: number, out: RigPose): void {
   out.legRX = 0.25;
   out.legLZ = 0.16;
   out.legRZ = -0.16;
+  out.kneeL = 0.2;
+  out.kneeR = 0.2;
+  out.torsoRoll = 0;
 }
 
 function block(out: RigPose): void {
@@ -239,6 +315,10 @@ function block(out: RigPose): void {
   out.legRX = 0.12;
   out.legLZ = 0.04;
   out.legRZ = -0.04;
+  out.kneeL = 0.25;
+  out.kneeR = 0.25;
+  out.hipsDrop = 0;
+  out.torsoRoll = 0;
 }
 
 /** Full-length dive (amount 1) blending back to standing while recovering. */
@@ -256,6 +336,9 @@ function dive(out: RigPose, amount: number): void {
   out.elbowR = -0.1;
   out.legLX = 0.28 * amount;
   out.legRX = 0.12 * amount;
+  out.kneeL = 0.5 * amount;
+  out.kneeR = 0.2 * amount;
+  out.torsoRoll *= 1 - amount;
 }
 
 function serveReady(p: RenderPlayer, out: RigPose): void {
@@ -316,7 +399,24 @@ export function updateMotion(p: RenderPlayer, m: RigMotion, dt: number): void {
   m.squashVelocity += acceleration * springDt;
   m.squash = clamp(m.squash + m.squashVelocity * springDt, -0.35, 0.35);
 
-  m.runPhase += p.speed * dt * 2.4;
+  // Cadence rises with speed (short chibi legs take quick steps).
+  if (p.speed > 0.2) m.runPhase += (5 + p.speed * 1.45) * dt;
+  m.time += dt;
+  const sinYaw = Math.sin(p.yaw);
+  const cosYaw = Math.cos(p.yaw);
+  const forward = p.vx * sinYaw + p.vz * cosYaw;
+  const lateral = p.vx * cosYaw - p.vz * sinYaw;
+  if (dt > 0) {
+    const springDtLean = Math.min(dt, MAX_SPRING_DT);
+    // Leaning into acceleration (and back when braking), eased so it reads as weight shift.
+    const leanForwardTarget = clamp(((forward - m.forward) / springDtLean) * 0.012, -0.22, 0.25);
+    const leanSideTarget = clamp(((lateral - m.lateral) / springDtLean) * 0.01, -0.18, 0.18);
+    const k = 1 - Math.exp(-8 * dt);
+    m.leanForward += (leanForwardTarget - m.leanForward) * k;
+    m.leanSide += (leanSideTarget - m.leanSide) * k;
+  }
+  m.forward = forward;
+  m.lateral = lateral;
   m.blinkTimer -= dt;
   if (m.blinkTimer <= 0) {
     m.blinkTime = 0.13;

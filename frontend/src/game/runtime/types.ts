@@ -10,6 +10,9 @@ export interface RenderPlayer {
   actionTime: number;
   /** Smoothed horizontal speed in m/s (drives the run cycle). */
   speed: number;
+  /** Smoothed horizontal world velocity (drives directional run / shuffle / backpedal cycles). */
+  vx: number;
+  vz: number;
   grounded: boolean;
   holdingBall: boolean;
   /** This player is serving (holding or tossed, not hit yet): the ground swing is an overhand serve. */

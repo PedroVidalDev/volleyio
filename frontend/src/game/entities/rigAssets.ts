@@ -12,6 +12,9 @@ export const RIG = {
   shoulderX: 0.3,
   shoulderY: 0.47,
   elbowY: -0.33,
+  kneeY: -0.34,
+  /** Hip-to-sole length, used by the knee IK that keeps the feet planted when the hips drop. */
+  legLength: 0.73,
   neckY: 0.58,
   headCenterY: 0.33,
   eyeY: 0.366,
@@ -99,15 +102,16 @@ function buildHair(style: number): THREE.BufferGeometry {
   return merge(parts).scale(HEAD_SCALE, HEAD_SCALE, HEAD_SCALE).translate(0, RIG.headCenterY, 0);
 }
 
-function buildLeg(skin: string): THREE.BufferGeometry {
-  const leg = paintGeometry(capsule(0.085, 0.42, -0.3), skin);
+/** Shin with the sock and shoe baked in, hanging from the knee (per skin tone). */
+function buildShin(skin: string): THREE.BufferGeometry {
+  const shin = paintGeometry(capsule(0.08, 0.14, -0.12), skin);
   const sock = paintGeometry(
-    new THREE.CylinderGeometry(0.093, 0.093, 0.12, 14).translate(0, -0.53, 0).toNonIndexed(),
+    new THREE.CylinderGeometry(0.088, 0.088, 0.12, 14).translate(0, -0.2, 0).toNonIndexed(),
     '#ffffff',
   );
-  const shoe = paintGeometry(ellipsoid(0.1, 1.05, 0.7, 1.55, 14).translate(0, -0.65, 0.05), '#f4f1ea');
-  const sole = paintGeometry(ellipsoid(0.1, 1.08, 0.28, 1.6, 14).translate(0, -0.705, 0.05), '#e85d75');
-  return merge([leg, sock, shoe, sole]);
+  const shoe = paintGeometry(ellipsoid(0.1, 1.05, 0.7, 1.55, 14).translate(0, -0.31, 0.05), '#f4f1ea');
+  const sole = paintGeometry(ellipsoid(0.1, 1.08, 0.28, 1.6, 14).translate(0, -0.365, 0.05), '#e85d75');
+  return merge([shin, sock, shoe, sole]);
 }
 
 /** Round chest badge bent onto the torso ellipsoid so it never floats off the shirt. */
@@ -131,7 +135,7 @@ function buildForearm(): THREE.BufferGeometry {
   return merge([capsule(0.06, 0.2, -0.15), ellipsoid(0.08, 1, 1, 1, 12).translate(0, -0.33, 0.01)]);
 }
 
-/** Geometries shared by every rig (legs are per skin tone because socks/shoes are baked in). */
+/** Geometries shared by every rig (shins are per skin tone because socks/shoes are baked in). */
 export const RIG_GEOMETRY = {
   shorts: ellipsoid(0.25, 1.05, 0.62, 0.85),
   torso: ellipsoid(0.27, 1, 1.15, 0.82, 20).translate(0, 0.3, 0),
@@ -142,7 +146,8 @@ export const RIG_GEOMETRY = {
   hair: Array.from({ length: HAIR_STYLE_COUNT }, (_, style) => buildHair(style)),
   upperArm: capsule(0.068, 0.22, -0.17),
   forearm: buildForearm(),
-  legs: SKIN_TONES.map(buildLeg),
+  thigh: capsule(0.088, 0.2, -0.17),
+  shins: SKIN_TONES.map(buildShin),
   arrow: new THREE.ConeGeometry(0.13, 0.27, 12).rotateX(Math.PI),
 };
 
@@ -155,7 +160,7 @@ export const RIG_MATERIALS = {
   emblem: toonMaterial('#ffffff'),
   skin: SKIN_TONES.map((tone) => toonMaterial(tone)),
   hair: HAIR_COLORS.map((color) => toonMaterial(color)),
-  legs: toonMaterial('#ffffff', true),
+  shins: toonMaterial('#ffffff', true),
   face: faceMaterial,
   arrow: toonMaterial('#ffd21f'),
 };

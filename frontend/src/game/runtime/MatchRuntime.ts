@@ -34,6 +34,8 @@ import type { AimPoint, RenderPlayer, RosterEntry } from './types';
 const MAX_FRAME_DT = 0.25;
 const MAX_INPUTS_PER_MESSAGE = 16;
 const SPEED_SMOOTHING_RATE = 10;
+/** Above this a position change is a teleport (between points), not movement. */
+const MAX_RENDER_SPEED = 14;
 /** Display-only turn smoothing: the sim snaps yaw toward the aim, rigs turn quickly but visibly. */
 const YAW_SMOOTHING_RATE = 16;
 /** Held ball rests on the server's left palm (matches the chibi serve pose in entities/poses.ts). */
@@ -55,6 +57,8 @@ function createRenderPlayer(id: string): RenderPlayer {
     action: PlayerAction.None,
     actionTime: 0,
     speed: 0,
+    vx: 0,
+    vz: 0,
     grounded: true,
     holdingBall: false,
     serving: false,
@@ -310,8 +314,18 @@ export class MatchRuntime {
 
   private smoothSpeed(render: RenderPlayer, prevX: number, prevZ: number, dt: number): void {
     if (dt <= 0) return;
-    const instant = Math.min(Math.hypot(render.x - prevX, render.z - prevZ) / dt, 12);
-    render.speed += (instant - render.speed) * dampFactor(SPEED_SMOOTHING_RATE, dt);
+    let vx = (render.x - prevX) / dt;
+    let vz = (render.z - prevZ) / dt;
+    const instant = Math.hypot(vx, vz);
+    if (instant > MAX_RENDER_SPEED) {
+      // Repositioning between points is a teleport, not running.
+      vx = 0;
+      vz = 0;
+    }
+    const k = dampFactor(SPEED_SMOOTHING_RATE, dt);
+    render.vx += (vx - render.vx) * k;
+    render.vz += (vz - render.vz) * k;
+    render.speed = Math.hypot(render.vx, render.vz);
   }
 
   private updateBall(interpTime: number, serverNow: number, dt: number): void {
