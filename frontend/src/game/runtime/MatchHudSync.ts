@@ -25,6 +25,7 @@ export class MatchHudSync {
       winnerTeam: state.winnerTeam,
       localTeam: local?.team ?? 0,
       localIsServer: state.serverId === localId,
+      localIsHost: state.hostId === localId,
       localServeState,
     };
     const store = useHudStore.getState();

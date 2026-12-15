@@ -33,6 +33,10 @@ export interface PlayerCollectionView {
 
 export interface MatchStateView {
   readonly mode: string;
+  /** Private rooms: access code, host session id, and whether the host started the match. */
+  readonly code: string;
+  readonly hostId: string;
+  readonly started: boolean;
   readonly phase: number;
   readonly tick: number;
   readonly paused: boolean;

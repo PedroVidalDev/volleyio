@@ -1,6 +1,7 @@
-import { Room, type Client } from '@colyseus/core';
+import { Room, ServerError, type AuthContext, type Client } from '@colyseus/core';
 import {
   ClientMessage,
+  MatchPhase,
   RoomMode,
   SERVER_SLOT,
   ServerMessage,
@@ -14,10 +15,14 @@ import {
   type JoinOptions,
   type TouchEvent,
 } from '@volleyio/shared';
+import { container } from 'tsyringe';
 
+import type { AuthTokenPayload } from '../../auth/dtos/authToken.dto.js';
+import { AuthService } from '../../auth/services/auth.service.js';
 import { BallState, VolleyState } from '../schemas/VolleyState.js';
 import { MatchEngine } from '../simulation/MatchEngine.js';
 import type { EnginePlayer } from '../simulation/types.js';
+import { generateRoomCode } from '../utils/roomCode.js';
 import { createPlayerState, syncStateFromEngine } from '../utils/stateSync.js';
 
 /**
@@ -26,83 +31,205 @@ import { createPlayerState, syncStateFromEngine } from '../utils/stateSync.js';
  * ~15ms timer resolution), producing uneven patches that carry 1–4 ticks each.
  */
 const SEND_EVERY_TICKS = 2;
-const MAX_NAME_LENGTH = 16;
+const PRIVATE_MAX_CLIENTS = TEAM_SIZE * 2;
+const SHOWCASE_MAX_CLIENTS = 200;
+/** The lobby showcase starts a new match this long after one ends. */
+const SHOWCASE_RESTART_SECONDS = 6;
 const BOT_NAMES = ['Ace', 'Spike', 'Dig', 'Block', 'Libero', 'Smash', 'Tip', 'Pancake'];
+const ROOM_MODES: readonly string[] = Object.values(RoomMode);
 
-function sanitizeName(raw: unknown): string {
-  const name = typeof raw === 'string' ? raw.trim().slice(0, MAX_NAME_LENGTH) : '';
-  return name.length > 0 ? name : 'Você';
-}
+/** Access codes of the private rooms currently open (kept unique across rooms). */
+const codesInUse = new Set<string>();
 
 /**
- * Authoritative 4v4 room. Handles the Colyseus lifecycle and messages only; all game rules
- * live in MatchEngine (60Hz fixed step) and bot decisions in BotAI.
+ * Authoritative 4v4 room in one of three modes:
+ * - Training: one human + 3 bots vs 4 bots, starts at once, can be paused.
+ * - Private: joined by code; humans pick teams in a waiting phase until the host starts, then
+ *   bots fill the empty slots (and take over players who leave mid-match).
+ * - Showcase: bots only, watched by the lobby as a live background.
+ * Handles the Colyseus lifecycle and messages only: game rules live in MatchEngine and BotAI.
  */
 export class VolleyRoom extends Room<{ state: VolleyState }> {
   private readonly engine = new MatchEngine({ onTouch: (player, kind) => this.broadcastTouch(player, kind) });
   private readonly touchEvent: TouchEvent = { tick: 0, kind: 0, team: 0, x: 0, y: 0, z: 0 };
+  private mode: RoomMode = RoomMode.Training;
   private ticksSinceSend = 0;
+  private botCount = 0;
+
+  /** Every join must carry a valid session JWT; the player's name comes from it. */
+  static async onAuth(token: string, _options: unknown, _context: AuthContext): Promise<AuthTokenPayload> {
+    const payload = token ? container.resolve(AuthService).verifyToken(token) : undefined;
+    if (!payload) throw new ServerError(401, 'Sessão inválida ou expirada. Entre novamente.');
+    return payload;
+  }
 
   onCreate(options: JoinOptions): void {
-    if (options?.mode !== RoomMode.Training) throw new Error('Only training rooms are available for now.');
-    this.maxClients = 1;
+    const mode = options?.mode;
+    if (!ROOM_MODES.includes(mode)) throw new ServerError(400, 'Modo de sala inválido.');
+    this.mode = mode;
 
     const state = new VolleyState();
     state.ball = new BallState();
-    state.mode = options.mode;
+    state.mode = mode;
+    state.code = '';
+    state.hostId = '';
+    state.started = false;
     this.state = state;
 
-    this.onMessage(ClientMessage.Input, (client, payload: unknown) => {
-      if (isInputBatch(payload)) this.engine.enqueueInputs(client.sessionId, payload);
-    });
-    this.onMessage(ClientMessage.TrainingPause, (_client, paused: unknown) => {
-      this.engine.paused = paused === true;
-    });
-    this.onMessage(ClientMessage.TrainingResetPoint, () => this.engine.resetPoint());
-    this.onMessage(ClientMessage.TrainingRestart, () => this.engine.startMatch());
+    if (mode === RoomMode.Training) {
+      this.maxClients = 1;
+      void this.setPrivate(true);
+    } else if (mode === RoomMode.Private) {
+      this.maxClients = PRIVATE_MAX_CLIENTS;
+      state.code = generateRoomCode(codesInUse);
+      codesInUse.add(state.code);
+      // The code doubles as the room id, so friends join with client.joinById(code).
+      this.roomId = state.code;
+      void this.setPrivate(true);
+    } else {
+      this.maxClients = SHOWCASE_MAX_CLIENTS;
+      this.fillWithBots();
+      this.startMatch();
+    }
 
+    this.registerMessages();
     this.setFixedTimestep(() => this.update(), TICK_RATE);
     // Must come after setFixedTimestep: with a simulation loop running, null disables the patch timer.
     this.patchRate = null;
   }
 
-  onJoin(client: Client, options: JoinOptions): void {
-    const human = this.engine.addPlayer(client.sessionId, sanitizeName(options?.name), Team.A, false, SERVER_SLOT);
-    this.state.players.set(human.id, createPlayerState(human));
-    this.fillWithBots();
-    this.engine.startMatch();
-    syncStateFromEngine(this.state, this.engine);
+  onJoin(client: Client): void {
+    if (this.mode === RoomMode.Showcase) return;
+    const auth = client.auth as AuthTokenPayload;
+    const alreadyIn = this.clients.some((other) => other !== client && (other.auth as AuthTokenPayload)?.sub === auth.sub);
+    if (alreadyIn) throw new ServerError(409, 'Você já está nesta sala.');
+
+    if (this.mode === RoomMode.Training) {
+      this.addHuman(client.sessionId, auth.name, Team.A, SERVER_SLOT);
+      this.fillWithBots();
+      this.startMatch();
+      return;
+    }
+
+    const team = this.teamWithMoreRoom();
+    const slot = this.freeSlot(team);
+    if (this.state.started || slot === undefined) throw new ServerError(403, 'A partida já começou ou a sala está cheia.');
+    this.addHuman(client.sessionId, auth.name, team, slot);
+    if (!this.state.hostId) this.state.hostId = client.sessionId;
   }
 
   onLeave(client: Client): void {
-    this.state.players.delete(client.sessionId);
+    const id = client.sessionId;
+    if (this.mode !== RoomMode.Private) {
+      this.engine.removePlayer(id);
+      this.state.players.delete(id);
+      return;
+    }
+    if (this.state.started) {
+      // Mid-match: a bot takes over so the 4v4 keeps going.
+      const player = this.engine.getPlayer(id);
+      const view = this.state.players.get(id);
+      if (player) player.isBot = true;
+      if (view) view.isBot = true;
+    } else {
+      this.engine.removePlayer(id);
+      this.state.players.delete(id);
+    }
+    if (this.state.hostId === id) this.state.hostId = this.clients.find((other) => other.sessionId !== id)?.sessionId ?? '';
+  }
+
+  onDispose(): void {
+    codesInUse.delete(this.state.code);
+  }
+
+  private registerMessages(): void {
+    this.onMessage(ClientMessage.Input, (client, payload: unknown) => {
+      if (isInputBatch(payload)) this.engine.enqueueInputs(client.sessionId, payload);
+    });
+    this.onMessage(ClientMessage.TrainingPause, (_client, paused: unknown) => {
+      if (this.mode === RoomMode.Training) this.engine.paused = paused === true;
+    });
+    this.onMessage(ClientMessage.TrainingResetPoint, () => {
+      if (this.mode === RoomMode.Training) this.engine.resetPoint();
+    });
+    this.onMessage(ClientMessage.TrainingRestart, () => {
+      if (this.mode === RoomMode.Training) this.engine.startMatch();
+    });
+    this.onMessage(ClientMessage.RoomSwitchTeam, (client) => this.switchTeam(client.sessionId));
+    this.onMessage(ClientMessage.RoomStart, (client) => {
+      if (this.mode !== RoomMode.Private || client.sessionId !== this.state.hostId) return;
+      if (!this.state.started) {
+        this.fillWithBots();
+        this.startMatch();
+        void this.lock();
+      } else if (this.engine.phase === MatchPhase.MatchOver) {
+        this.engine.startMatch();
+      }
+    });
+  }
+
+  private switchTeam(id: string): void {
+    const player = this.engine.getPlayer(id);
+    if (this.mode !== RoomMode.Private || this.state.started || !player) return;
+    const team = player.team === Team.A ? Team.B : Team.A;
+    const slot = this.freeSlot(team);
+    if (slot === undefined) return;
+    this.engine.removePlayer(id);
+    this.state.players.delete(id);
+    this.addHuman(id, player.name, team, slot);
+  }
+
+  private addHuman(id: string, name: string, team: Team, slot: number): void {
+    const human = this.engine.addPlayer(id, name, team, false, slot);
+    this.state.players.set(id, createPlayerState(human));
+  }
+
+  private freeSlot(team: Team): number | undefined {
+    const used = new Set(this.engine.players.filter((p) => p.team === team).map((p) => p.slot));
+    // The serving slot first, so a lone human serves.
+    const order = [SERVER_SLOT, ...Array.from({ length: TEAM_SIZE }, (_, slot) => slot).filter((s) => s !== SERVER_SLOT)];
+    return order.find((slot) => !used.has(slot));
+  }
+
+  private teamWithMoreRoom(): Team {
+    const countA = this.engine.players.filter((p) => p.team === Team.A).length;
+    const countB = this.engine.players.length - countA;
+    return countB < countA ? Team.B : Team.A;
   }
 
   private fillWithBots(): void {
-    let botIndex = 0;
     for (const team of [Team.A, Team.B]) {
-      const usedSlots = new Set(this.engine.players.filter((p) => p.team === team).map((p) => p.slot));
-      for (let slot = 0; slot < TEAM_SIZE; slot++) {
-        if (usedSlots.has(slot)) continue;
-        const id = `bot-${botIndex}`;
-        const bot = this.engine.addPlayer(id, BOT_NAMES[botIndex % BOT_NAMES.length], team, true, slot);
+      for (let slot = this.freeSlot(team); slot !== undefined; slot = this.freeSlot(team)) {
+        const id = `bot-${this.botCount}`;
+        const bot = this.engine.addPlayer(id, BOT_NAMES[this.botCount % BOT_NAMES.length], team, true, slot);
         this.state.players.set(id, createPlayerState(bot));
-        botIndex++;
+        this.botCount++;
       }
     }
   }
 
-  private update(): void {
-    this.engine.step();
+  private startMatch(): void {
+    this.engine.startMatch();
+    this.state.started = true;
     syncStateFromEngine(this.state, this.engine);
+  }
+
+  private update(): void {
+    if (this.state.started) {
+      this.engine.step();
+      syncStateFromEngine(this.state, this.engine);
+      const showcaseOver = this.mode === RoomMode.Showcase && this.engine.phase === MatchPhase.MatchOver;
+      if (showcaseOver && this.engine.phaseTime >= SHOWCASE_RESTART_SECONDS) this.engine.startMatch();
+    }
 
     this.ticksSinceSend++;
     if (this.ticksSinceSend < SEND_EVERY_TICKS) return;
     this.ticksSinceSend = 0;
     this.broadcastPatch();
+    if (!this.state.started) return;
     for (const client of this.clients) {
       const player = this.engine.getPlayer(client.sessionId);
-      if (player) client.send(ServerMessage.SelfState, encodeSelfState(player.ack, player.sim));
+      if (player && !player.isBot) client.send(ServerMessage.SelfState, encodeSelfState(player.ack, player.sim));
     }
   }
 

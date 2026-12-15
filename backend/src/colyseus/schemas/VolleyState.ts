@@ -35,6 +35,9 @@ export type BallState = SchemaType<typeof BallState>;
 export const VolleyState = schema(
   {
     mode: t.string(),
+    code: t.string(),
+    hostId: t.string(),
+    started: t.boolean(),
     phase: t.uint8(),
     tick: t.uint32(),
     paused: t.boolean(),

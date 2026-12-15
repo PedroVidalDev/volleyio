@@ -108,6 +108,7 @@ export class MatchRuntime {
   private fpsFrames = 0;
   private fpsTime = 0;
   private pingTimer = 0;
+  private readonly handleState = (state: MatchStateView) => this.onState(state);
 
   constructor(
     private readonly room: MatchRoom,
@@ -115,7 +116,7 @@ export class MatchRuntime {
   ) {
     this.localId = room.sessionId;
     this.input = new InputController(element);
-    room.onStateChange((state) => this.onState(state));
+    room.onStateChange(this.handleState);
     this.unsubscribers.push(
       room.onMessage(ServerMessage.SelfState, (data: unknown) => {
         const serverNow = this.clock.serverNow(performance.now());
@@ -178,9 +179,14 @@ export class MatchRuntime {
     this.room.send(ClientMessage.TrainingRestart);
   }
 
+  /** Private rooms: the host starts another match once one is over. */
+  requestRematch(): void {
+    this.room.send(ClientMessage.RoomStart);
+  }
+
   dispose(): void {
     for (const unsubscribe of this.unsubscribers) unsubscribe();
-    this.room.onStateChange.clear();
+    this.room.onStateChange.remove(this.handleState);
     this.input.dispose();
   }
 

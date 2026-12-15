@@ -15,8 +15,37 @@ function getClient(): Client {
 
 export type MatchRoom = Room<unknown, MatchStateView>;
 
-/** Creates a private 4v4 training room (you + 3 bots vs 4 bots). */
-export async function createTrainingRoom(): Promise<MatchRoom> {
-  const options: JoinOptions = { mode: RoomMode.Training };
-  return (await getClient().create(ROOM_NAME, options)) as unknown as MatchRoom;
+function create(mode: RoomMode): Promise<MatchRoom> {
+  const options: JoinOptions = { mode };
+  return getClient().create(ROOM_NAME, options) as Promise<unknown> as Promise<MatchRoom>;
+}
+
+/** You + 3 bots vs 4 bots, just for you. */
+export function createTrainingRoom(): Promise<MatchRoom> {
+  return create(RoomMode.Training);
+}
+
+/** New private room; its access code is the room id. */
+export function createPrivateRoom(): Promise<MatchRoom> {
+  return create(RoomMode.Private);
+}
+
+export function joinPrivateRoom(code: string): Promise<MatchRoom> {
+  return getClient().joinById(code) as Promise<unknown> as Promise<MatchRoom>;
+}
+
+/** The bots-only match shown behind the lobby (one room shared by everyone in the lobby). */
+export function joinShowcaseRoom(): Promise<MatchRoom> {
+  const options: JoinOptions = { mode: RoomMode.Showcase };
+  return getClient().joinOrCreate(ROOM_NAME, options) as Promise<unknown> as Promise<MatchRoom>;
+}
+
+/** Friendly message for a failed create/join. */
+export function describeRoomError(reason: unknown): string {
+  const message = reason instanceof Error ? reason.message : '';
+  if (/not found/i.test(message)) return 'Sala não encontrada. Confira o código.';
+  if (/locked|full/i.test(message)) return 'A partida dessa sala já começou ou ela está cheia.';
+  if (/fetch|network|ECONNREFUSED/i.test(message) || message === '')
+    return 'Não foi possível conectar ao servidor. Verifique se o backend está rodando.';
+  return message;
 }

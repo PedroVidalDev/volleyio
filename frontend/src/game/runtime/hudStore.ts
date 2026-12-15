@@ -15,6 +15,8 @@ export interface MatchHudState {
   winnerTeam: number;
   localTeam: number;
   localIsServer: boolean;
+  /** Private rooms: the local player can start a rematch. */
+  localIsHost: boolean;
   localServeState: number;
 }
 
@@ -44,6 +46,7 @@ export const INITIAL_MATCH_HUD: MatchHudState = {
   winnerTeam: NO_TEAM,
   localTeam: 0,
   localIsServer: false,
+  localIsHost: false,
   localServeState: 0,
 };
 

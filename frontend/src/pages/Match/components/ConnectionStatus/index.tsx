@@ -3,7 +3,7 @@ import { Button } from '@/components/Button';
 import type { ConnectionStatusProps } from './types';
 
 /** Full-screen message while connecting, or when the connection failed / closed. */
-export const ConnectionStatus = ({ status, error, onExit }: ConnectionStatusProps) => {
+export const ConnectionStatus = ({ connectingLabel, status, error, onExit }: ConnectionStatusProps) => {
   if (status === 'ready') return null;
   const failed = status === 'error' || status === 'closed';
 
@@ -15,13 +15,11 @@ export const ConnectionStatus = ({ status, error, onExit }: ConnectionStatusProp
             <h2 className="text-2xl font-bold text-ink">
               {status === 'closed' ? 'Conexão encerrada' : 'Falha ao conectar'}
             </h2>
-            <p className="text-sm font-medium text-ink/70">
-              {error || 'O servidor não respondeu.'} Verifique se o backend está rodando (npm run dev na raiz).
-            </p>
+            <p className="text-sm font-medium text-ink/70">{error || 'O servidor encerrou a conexão.'}</p>
             <Button onClick={onExit}>Voltar ao lobby</Button>
           </>
         ) : (
-          <p className="animate-pulse text-xl font-bold text-ink">🏐 Criando sala de treino…</p>
+          <p className="animate-pulse text-xl font-bold text-ink">🏐 {connectingLabel}</p>
         )}
       </div>
     </div>

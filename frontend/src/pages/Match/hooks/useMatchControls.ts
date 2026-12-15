@@ -2,14 +2,18 @@ import { MatchPhase } from '@volleyio/shared';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { leaveHeldRoom } from '@/colyseus/roomSession';
 import { useHudStore } from '@/game/runtime/hudStore';
 import type { MatchRuntime } from '@/game/runtime/MatchRuntime';
 
-/** Pause menu / match-over flow: pointer lock in and out, training commands and navigation. */
-export function useMatchControls(runtime: MatchRuntime | null) {
+import type { MatchMode } from '../types';
+
+/** Pause menu / match-over flow: pointer lock in and out, training or rematch commands and navigation. */
+export function useMatchControls(runtime: MatchRuntime | null, mode: MatchMode) {
   const navigate = useNavigate();
   const paused = useHudStore((state) => state.paused);
   const matchOver = useHudStore((state) => state.match.phase === MatchPhase.MatchOver);
+  const isHost = useHudStore((state) => state.match.localIsHost);
   const [started, setStarted] = useState(false);
 
   useEffect(() => {
@@ -24,6 +28,7 @@ export function useMatchControls(runtime: MatchRuntime | null) {
   return {
     paused,
     matchOver,
+    canPlayAgain: mode === 'training' || isHost,
     firstTime: !started,
     resume,
     resetPoint: () => {
@@ -31,9 +36,13 @@ export function useMatchControls(runtime: MatchRuntime | null) {
       resume();
     },
     restart: () => {
-      runtime?.restartMatch();
+      if (mode === 'training') runtime?.restartMatch();
+      else runtime?.requestRematch();
       resume();
     },
-    exit: () => navigate('/'),
+    exit: () => {
+      if (mode === 'private') leaveHeldRoom();
+      navigate('/');
+    },
   };
 }

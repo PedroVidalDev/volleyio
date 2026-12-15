@@ -124,6 +124,13 @@ export class MatchEngine {
     return player;
   }
 
+  /** Only used before the match starts (waiting room team changes and departures). */
+  removePlayer(id: string): void {
+    const index = this.players.findIndex((p) => p.id === id);
+    if (index >= 0) this.players.splice(index, 1);
+    this.initialSlots.delete(id);
+  }
+
   getPlayer(id: string): EnginePlayer | undefined {
     return this.players.find((p) => p.id === id);
   }

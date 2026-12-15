@@ -2,6 +2,7 @@ import { Button } from '@/components/Button';
 import { ControlsList } from '@/components/ControlsList';
 import { ProfileModal } from '@/components/ProfileModal';
 
+import { PrivateRoomPanel } from './components/PrivateRoomPanel';
 import { useLobby } from './hooks/useLobby';
 
 export const Lobby = () => {
@@ -47,6 +48,7 @@ export const Lobby = () => {
               Você + 3 bots aliados contra 4 bots. Partida até 15 pontos.
             </p>
           </div>
+          <PrivateRoomPanel />
         </div>
         <aside className="cartoon-panel self-center p-5">
           <h2 className="mb-3 text-xs font-bold tracking-widest text-ink/60 uppercase">Controles</h2>

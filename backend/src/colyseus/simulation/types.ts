@@ -4,7 +4,8 @@ export interface EnginePlayer {
   readonly id: string;
   readonly name: string;
   readonly team: Team;
-  readonly isBot: boolean;
+  /** Humans who leave mid-match are handed over to the bot AI. */
+  isBot: boolean;
   /** Rotation slot (0 front-left, 1 front-right, 2 back-left, 3 back-right/server). */
   slot: number;
   readonly sim: PlayerSim;

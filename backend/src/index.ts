@@ -25,7 +25,7 @@ const server = new Server({
   },
 });
 
-server.define(ROOM_NAME, VolleyRoom);
+server.define(ROOM_NAME, VolleyRoom).filterBy(['mode']);
 
 await server.listen(env.port);
 console.log(`VolleyIO server listening on http://localhost:${env.port}`);

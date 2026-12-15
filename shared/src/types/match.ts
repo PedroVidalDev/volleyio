@@ -19,20 +19,33 @@ export const PointReason = {
 export type PointReason = (typeof PointReason)[keyof typeof PointReason];
 
 export const RoomMode = {
+  /** You + 3 bots vs 4 bots, single human, pausable. */
   Training: 'training',
+  /** Friends join by code before the host starts; bots fill the empty 4v4 slots. */
+  Private: 'private',
+  /** Bots-only match watched by everyone in the lobby (menu background). */
+  Showcase: 'showcase',
 } as const;
 export type RoomMode = (typeof RoomMode)[keyof typeof RoomMode];
 
+/** The player's name comes from the verified session token, never from join options. */
 export interface JoinOptions {
   mode: RoomMode;
-  name?: string;
 }
+
+/** Private room access codes: short, readable, no ambiguous characters (0/O, 1/I). */
+export const ROOM_CODE_LENGTH = 6;
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export const ClientMessage = {
   Input: 'input',
   TrainingPause: 'training:pause',
   TrainingResetPoint: 'training:resetPoint',
   TrainingRestart: 'training:restart',
+  /** Private room, before the start: move to the other team (if it has a free slot). */
+  RoomSwitchTeam: 'room:switchTeam',
+  /** Private room, host only: start the match (or play again once it is over). */
+  RoomStart: 'room:start',
 } as const;
 
 export const ServerMessage = {

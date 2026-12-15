@@ -1,4 +1,5 @@
 import { PointReason, Team } from '@volleyio/shared';
+import type { MatchMode } from './types';
 
 export const TEAM_LABEL: Record<number, string> = {
   [Team.A]: 'Azul',
@@ -23,3 +24,8 @@ export const POINT_REASON_LABEL: Record<number, string> = {
 export const CANVAS_CAMERA = { fov: 70, near: 0.1, far: 220, position: [0, 6, -16] as [number, number, number] };
 export const CANVAS_DPR: [number, number] = [1, 2];
 export const CANVAS_GL = { antialias: true, powerPreference: 'high-performance' as const };
+
+export const CONNECTING_LABEL: Record<MatchMode, string> = {
+  training: 'Criando sala de treino…',
+  private: 'Entrando na partida…',
+};

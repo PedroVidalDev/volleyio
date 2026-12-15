@@ -6,14 +6,15 @@ import { ConnectionStatus } from './components/ConnectionStatus';
 import { Hud } from './components/Hud';
 import { MatchOverOverlay } from './components/MatchOverOverlay';
 import { PauseMenu } from './components/PauseMenu';
-import { CANVAS_CAMERA, CANVAS_DPR, CANVAS_GL } from './consts';
+import { CANVAS_CAMERA, CANVAS_DPR, CANVAS_GL, CONNECTING_LABEL } from './consts';
 import { useMatchControls } from './hooks/useMatchControls';
 import { useMatchSession } from './hooks/useMatchSession';
+import type { MatchProps } from './types';
 
-/** Live 4v4 match view (currently the "Treino com Bots" training mode). */
-export const Match = () => {
-  const { hostRef, runtime, status, error } = useMatchSession();
-  const controls = useMatchControls(runtime);
+/** Live 4v4 match view: "Treino com Bots" or a private room started from the waiting room. */
+export const Match = ({ mode }: MatchProps) => {
+  const { hostRef, runtime, status, error } = useMatchSession(mode);
+  const controls = useMatchControls(runtime, mode);
 
   return (
     <div ref={hostRef} className="relative h-full w-full bg-sky">
@@ -24,10 +25,15 @@ export const Match = () => {
           </Canvas>
           <Hud runtime={runtime} />
           {controls.matchOver ? (
-            <MatchOverOverlay onPlayAgain={controls.restart} onExit={controls.exit} />
+            <MatchOverOverlay
+              canPlayAgain={controls.canPlayAgain}
+              onPlayAgain={controls.restart}
+              onExit={controls.exit}
+            />
           ) : (
             controls.paused && (
               <PauseMenu
+                mode={mode}
                 firstTime={controls.firstTime}
                 onResume={controls.resume}
                 onResetPoint={controls.resetPoint}
@@ -38,7 +44,7 @@ export const Match = () => {
           )}
         </>
       )}
-      <ConnectionStatus status={status} error={error} onExit={controls.exit} />
+      <ConnectionStatus connectingLabel={CONNECTING_LABEL[mode]} status={status} error={error} onExit={controls.exit} />
     </div>
   );
 };
