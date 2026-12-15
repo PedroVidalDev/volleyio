@@ -1,11 +1,15 @@
+import './container.js';
+
 import { Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { ROOM_NAME } from '@volleyio/shared';
 import cors from 'cors';
 import express from 'express';
 
+import { authRouter } from './auth/routers/auth.router.js';
 import { VolleyRoom } from './colyseus/rooms/VolleyRoom.js';
 import { env } from './config/env.js';
+import { userRouter } from './user/routers/user.router.js';
 
 const server = new Server({
   transport: new WebSocketTransport(),
@@ -16,6 +20,8 @@ const server = new Server({
     app.get('/health', (_req, res) => {
       res.json({ status: 'ok' });
     });
+    app.use('/auth', authRouter);
+    app.use('/users', userRouter);
   },
 });
 
