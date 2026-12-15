@@ -1,24 +1,53 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
-import type * as THREE from 'three';
+import * as THREE from 'three';
 
+import { dampFactor } from '@/utils/math';
+
+import { outlineMaterial } from '../materials/toon';
 import { RIG, RIG_GEOMETRY, RIG_MATERIALS } from './rigAssets';
 
-const BOB_AMPLITUDE = 0.09;
+const BOB_AMPLITUDE = 0.06;
 const BOB_SPEED = 4;
 const SPIN_SPEED = 2;
+/** Screen-space radius (NDC, aspect corrected) around the crosshair where the arrow turns see-through. */
+const CROSSHAIR_CLEARANCE = 0.22;
+const FADED_OPACITY = 0.18;
+const FADE_RATE = 12;
 
-/** Bobbing, spinning arrow above the local player's head ("this is you"). */
+const arrowMaterial = RIG_MATERIALS.arrow.clone();
+arrowMaterial.transparent = true;
+const arrowOutline = outlineMaterial().clone();
+arrowOutline.transparent = true;
+const projected = new THREE.Vector3();
+
+/**
+ * Bobbing, spinning arrow above the local player's head ("this is you"). The third-person camera
+ * looks right over the head, so the arrow fades out whenever it would cover the crosshair.
+ */
 export const LocalPlayerArrow = () => {
-  const ref = useRef<THREE.Mesh>(null);
+  const ref = useRef<THREE.Group>(null);
 
-  useFrame(({ clock }) => {
-    const mesh = ref.current;
-    if (!mesh) return;
+  useFrame(({ clock, camera, size }, dt) => {
+    const group = ref.current;
+    if (!group) return;
     const t = clock.elapsedTime;
-    mesh.position.y = RIG.arrowY + Math.sin(t * BOB_SPEED) * BOB_AMPLITUDE;
-    mesh.rotation.y = t * SPIN_SPEED;
+    group.position.y = RIG.arrowY + Math.sin(t * BOB_SPEED) * BOB_AMPLITUDE;
+    group.rotation.y = t * SPIN_SPEED;
+
+    projected.setFromMatrixPosition(group.matrixWorld).project(camera);
+    const aspect = size.width / Math.max(size.height, 1);
+    const nearCrosshair = Math.hypot(projected.x * aspect, projected.y) < CROSSHAIR_CLEARANCE;
+    const target = nearCrosshair ? FADED_OPACITY : 1;
+    const opacity = arrowMaterial.opacity + (target - arrowMaterial.opacity) * dampFactor(FADE_RATE, dt);
+    arrowMaterial.opacity = opacity;
+    arrowOutline.uniforms.opacity.value = opacity;
   });
 
-  return <mesh ref={ref} geometry={RIG_GEOMETRY.arrow} material={RIG_MATERIALS.arrow} rotation-x={Math.PI} />;
+  return (
+    <group ref={ref}>
+      <mesh geometry={RIG_GEOMETRY.arrow} material={arrowMaterial} renderOrder={4} />
+      <mesh geometry={RIG_GEOMETRY.arrow} material={arrowOutline} renderOrder={4} />
+    </group>
+  );
 };
