@@ -20,7 +20,7 @@ export const WaitingRoom = () => {
       <section className="my-auto flex w-full max-w-4xl flex-col gap-5">
         <header className="glass-panel flex animate-rise flex-wrap items-center justify-between gap-4 p-5">
           <div className="flex items-center gap-4">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-linear-to-br from-team-b to-[#ff5f6d] text-white">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-linear-to-br from-team-b-deep to-[#e11d48] text-white">
               <Users className="h-7 w-7" />
             </span>
             <div>
@@ -34,7 +34,7 @@ export const WaitingRoom = () => {
               </div>
             </div>
           </div>
-          <p className="max-w-56 text-sm text-ink/60">Mande o código para seus amigos entrarem pelo lobby.</p>
+          <p className="max-w-56 text-sm text-ink-muted">Mande o código para seus amigos entrarem pelo lobby.</p>
           <Button variant="ghost" onClick={leave}>
             <LogOut /> Sair da sala
           </Button>
@@ -54,7 +54,7 @@ export const WaitingRoom = () => {
             <div className="glass-panel flex animate-rise flex-wrap items-center justify-between gap-3 px-5 py-3.5 [animation-delay:60ms]">
               <div>
                 <p className="eyebrow">Formato</p>
-                <p className="text-sm text-ink/60">
+                <p className="text-sm text-ink-muted">
                   {view.isHost ? 'Escolha quantos jogadores por time.' : 'Só o host pode mudar o formato.'}
                 </p>
               </div>

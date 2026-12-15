@@ -18,14 +18,14 @@ export const MatchOverOverlay = ({ canPlayAgain, onPlayAgain, onExit }: MatchOve
           className={`flex h-20 w-20 items-center justify-center rounded-3xl ${
             won
               ? 'animate-float bg-linear-to-b from-accent-light to-accent text-ink shadow-[0_6px_0_var(--color-accent-deep)]'
-              : 'bg-ink/8 text-ink/55'
+              : 'bg-ink/8 text-ink-muted'
           }`}
         >
           {won ? <Trophy className="h-10 w-10" /> : <Flag className="h-10 w-10" />}
         </span>
         <div>
           <h2 className="font-display text-5xl font-bold text-ink">{won ? 'Vitória!' : 'Derrota'}</h2>
-          <p className={`mt-1 text-sm font-semibold ${TEAM_TEXT_CLASS[match.winnerTeam] ?? 'text-ink/60'}`}>
+          <p className={`mt-1 text-sm font-semibold ${TEAM_TEXT_CLASS[match.winnerTeam] ?? 'text-ink-muted'}`}>
             Vencedor: {teamName(match.winnerTeam, match.localTeam)}
           </p>
         </div>
@@ -39,7 +39,7 @@ export const MatchOverOverlay = ({ canPlayAgain, onPlayAgain, onExit }: MatchOve
             <RefreshCcw /> Jogar novamente
           </Button>
         ) : (
-          <p className="flex items-center gap-2 text-sm font-medium text-ink/60">
+          <p className="flex items-center gap-2 text-sm font-medium text-ink-muted">
             <LoaderCircle className="h-4 w-4 animate-spin" /> Aguardando o host iniciar outra partida…
           </p>
         )}

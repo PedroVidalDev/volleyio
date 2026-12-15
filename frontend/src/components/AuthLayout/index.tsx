@@ -27,7 +27,7 @@ export const AuthLayout = ({ title, subtitle, children, footer }: AuthLayoutProp
       <div className="glass-panel flex animate-pop flex-col gap-5 p-7 [animation-delay:80ms]">
         <div>
           <h2 className="font-display text-3xl font-semibold text-ink">{title}</h2>
-          <p className="mt-1 text-sm text-ink/60">{subtitle}</p>
+          <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>
         </div>
         {children}
         <p className="border-t border-ink/8 pt-4 text-center text-sm text-ink/70">{footer}</p>

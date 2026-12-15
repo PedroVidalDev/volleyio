@@ -18,7 +18,7 @@ export const ModeButton = ({ tone, icon: Icon, title, subtitle, onClick, disable
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-display text-lg leading-tight font-semibold">{title}</span>
-        <span className="block text-sm text-ink/65">{subtitle}</span>
+        <span className="block text-sm text-ink-muted">{subtitle}</span>
       </span>
       <ChevronRight className="h-5 w-5 shrink-0 opacity-50 transition group-hover:translate-x-1 group-hover:opacity-100" />
     </button>

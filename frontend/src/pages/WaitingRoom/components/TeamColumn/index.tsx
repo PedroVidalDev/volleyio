@@ -45,7 +45,7 @@ export const TeamColumn = ({ team, seats, teamSize, canJoin, onJoin }: TeamColum
         {Array.from({ length: free }, (_, index) => (
           <li
             key={`bot-${index}`}
-            className="flex items-center gap-3 rounded-xl border-2 border-dashed border-ink/12 px-3 py-2 text-ink/45"
+            className="flex items-center gap-3 rounded-xl border-2 border-dashed border-ink/12 px-3 py-2 text-ink-muted"
           >
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ink/5">
               <Bot className="h-5 w-5" />

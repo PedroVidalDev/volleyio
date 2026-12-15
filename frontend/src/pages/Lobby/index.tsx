@@ -52,12 +52,12 @@ export const Lobby = () => {
           className="glass-panel group flex cursor-pointer items-center gap-3 rounded-2xl py-1.5 pr-4 pl-1.5 transition hover:-translate-y-0.5"
           title="Editar perfil"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-team-a to-[#6c5cff] font-display text-lg font-semibold text-white">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-team-a-deep to-[#4f46e5] font-display text-lg font-semibold text-white">
             {user?.name.charAt(0).toUpperCase()}
           </span>
           <span className="text-left leading-tight">
             <span className="block font-display font-semibold text-ink">{user?.name}</span>
-            <span className="flex items-center gap-1 text-xs text-ink/55 group-hover:text-ink">
+            <span className="flex items-center gap-1 text-xs text-ink-muted group-hover:text-ink">
               <Pencil className="h-3 w-3" /> Editar perfil
             </span>
           </span>
@@ -103,7 +103,7 @@ export const Lobby = () => {
 
       {profileOpen && <ProfileModal onClose={closeProfile} />}
       {soundOpen && (
-        <Modal title="Som" onClose={closeSound}>
+        <Modal title="Som" onClose={closeSound} placement="top-right">
           <AudioSettingsPanel settings={audioSettings} onChange={updateAudioSettings} />
         </Modal>
       )}

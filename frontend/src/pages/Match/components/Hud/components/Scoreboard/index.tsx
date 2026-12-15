@@ -23,7 +23,7 @@ export const Scoreboard = () => {
             <span className={`h-3 w-3 rounded-full ${TEAM_BG_CLASS[team]}`} />
             <span className="text-sm font-semibold text-white/85">
               {TEAM_LABEL[team]}
-              {team === match.localTeam && <span className="ml-1 font-medium text-white/45">(você)</span>}
+              {team === match.localTeam && <span className="ml-1 font-medium text-white/70">(você)</span>}
             </span>
             <span
               className={`min-w-8 text-center font-display text-4xl font-bold tabular-nums ${TEAM_TEXT_CLASS[team]}`}

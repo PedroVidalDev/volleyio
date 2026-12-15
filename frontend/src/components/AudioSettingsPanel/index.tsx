@@ -21,7 +21,7 @@ export const AudioSettingsPanel = ({ settings, onChange }: AudioSettingsPanelPro
           className="flex-1 cursor-pointer accent-team-a disabled:cursor-not-allowed"
           disabled={settings.muted}
         />
-        <span className="w-10 text-right text-ink/55 tabular-nums">{Math.round(settings[key] * 100)}%</span>
+        <span className="w-10 text-right text-ink-muted tabular-nums">{Math.round(settings[key] * 100)}%</span>
       </label>
     ))}
     <button

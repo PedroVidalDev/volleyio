@@ -12,6 +12,6 @@ export const MODE_TONE_CLASS: Record<ModeButtonTone, { button: string; icon: str
     button:
       'bg-white ring-1 ring-ink/10 shadow-[0_3px_0_rgb(42_35_64/0.12),0_14px_24px_-16px_rgb(42_35_64/0.6)] ' +
       'hover:ring-ink/20 active:shadow-[0_1px_0_rgb(42_35_64/0.12)]',
-    icon: 'bg-linear-to-br from-team-b to-[#ff5f6d] text-white',
+    icon: 'bg-linear-to-br from-team-b-deep to-[#e11d48] text-white',
   },
 };

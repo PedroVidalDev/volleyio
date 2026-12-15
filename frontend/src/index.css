@@ -8,10 +8,15 @@
   --font-display: 'Fredoka Variable', 'Segoe UI', system-ui, sans-serif;
   --color-team-a: #3d8bff;
   --color-team-b: #ff8a3d;
+  /* Darker team shades for surfaces behind white text (both above 5:1). */
+  --color-team-a-deep: #2563eb;
+  --color-team-b-deep: #c2410c;
   --color-accent: #ffd21f;
   --color-accent-light: #ffe866;
   --color-accent-deep: #e8a200;
   --color-ink: #2a2340;
+  /* Secondary text: ink at ~72% on white as a solid color (5.9:1 on white, AA everywhere). */
+  --color-ink-muted: #666176;
   --color-cream: #fffaf0;
   --color-sky: #3aa3f0;
   --color-sky-light: #c9f1ff;
@@ -90,7 +95,7 @@ canvas {
 @layer components {
   /* Frosted card: translucent white over the sky or the live court, soft layered shadow. */
   .glass-panel {
-    background: rgb(255 255 255 / 0.78);
+    background: rgb(255 255 255 / 0.9);
     backdrop-filter: blur(20px) saturate(1.5);
     border: 1px solid rgb(255 255 255 / 0.75);
     border-radius: 1.75rem;
@@ -102,7 +107,7 @@ canvas {
 
   /* Dark frosted chip for the in-game HUD, readable over any part of the court. */
   .hud-panel {
-    background: rgb(42 35 64 / 0.72);
+    background: rgb(42 35 64 / 0.8);
     backdrop-filter: blur(12px) saturate(1.4);
     border: 1px solid rgb(255 255 255 / 0.14);
     color: white;
@@ -125,7 +130,7 @@ canvas {
     font-weight: 700;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: rgb(42 35 64 / 0.5);
+    color: var(--color-ink-muted);
   }
 
   .sky-background {

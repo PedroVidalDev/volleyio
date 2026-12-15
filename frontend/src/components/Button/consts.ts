@@ -21,5 +21,5 @@ export const BUTTON_VARIANT_CLASS: Record<ButtonVariant, string> = {
   secondary:
     'bg-white text-ink ring-1 ring-ink/10 shadow-[0_3px_0_rgb(42_35_64/0.12),0_12px_20px_-14px_rgb(42_35_64/0.6)] ' +
     'hover:-translate-y-0.5 hover:ring-ink/20 active:translate-y-0.5 active:shadow-[0_1px_0_rgb(42_35_64/0.12)]',
-  ghost: 'text-ink/60 hover:bg-ink/6 hover:text-ink active:bg-ink/10',
+  ghost: 'text-ink-muted hover:bg-ink/6 hover:text-ink active:bg-ink/10',
 };

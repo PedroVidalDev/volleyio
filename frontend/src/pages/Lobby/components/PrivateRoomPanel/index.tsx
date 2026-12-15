@@ -35,7 +35,7 @@ export const PrivateRoomPanel = ({ teamSize }: PrivateRoomPanelProps) => {
           value={code}
           maxLength={codeLength}
           onChange={(event) => changeCode(event.target.value)}
-          className="min-w-0 flex-1 rounded-xl bg-white px-4 py-2.5 text-center font-display text-xl font-semibold tracking-[0.3em] text-ink uppercase shadow-[inset_0_1px_2px_rgb(42_35_64/0.06)] ring-1 ring-ink/12 transition outline-none placeholder:text-base placeholder:tracking-[0.2em] placeholder:text-ink/30 hover:ring-ink/25 focus:ring-2 focus:ring-team-a"
+          className="min-w-0 flex-1 rounded-xl bg-white px-4 py-2.5 text-center font-display text-xl font-semibold tracking-[0.3em] text-ink uppercase shadow-[inset_0_1px_2px_rgb(42_35_64/0.06)] ring-1 ring-ink/12 transition outline-none placeholder:text-base placeholder:tracking-[0.2em] placeholder:text-ink-muted hover:ring-ink/25 focus:ring-2 focus:ring-team-a"
         />
         <Button type="submit" disabled={!canJoin}>
           Entrar <ArrowRight />

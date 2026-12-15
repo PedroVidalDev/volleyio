@@ -12,7 +12,7 @@ export const TextInput = ({ label, error, className = '', ...props }: TextInputP
       <input
         id={id}
         aria-invalid={error ? true : undefined}
-        className={`rounded-xl bg-white px-4 py-3 text-base font-medium text-ink shadow-[inset_0_1px_2px_rgb(42_35_64/0.06)] ring-1 transition outline-none placeholder:text-ink/35 focus:ring-2 ${
+        className={`rounded-xl bg-white px-4 py-3 text-base font-medium text-ink shadow-[inset_0_1px_2px_rgb(42_35_64/0.06)] ring-1 transition outline-none placeholder:text-ink-muted focus:ring-2 ${
           error ? 'ring-red-400 focus:ring-red-400' : 'ring-ink/12 hover:ring-ink/25 focus:ring-team-a'
         }`}
         {...props}

@@ -24,7 +24,7 @@ export const PauseMenu = ({
         <div className="flex flex-col gap-3">
           <p className="eyebrow">{firstTime ? 'Pronto?' : 'Menu'}</p>
           <h2 className="-mt-2 font-display text-4xl font-bold text-ink">{firstTime ? copy.title : 'Pausado'}</h2>
-          <p className="text-sm text-ink/65">{firstTime ? copy.intro : copy.paused}</p>
+          <p className="text-sm text-ink-muted">{firstTime ? copy.intro : copy.paused}</p>
           <Button size="lg" className="mt-2" onClick={onResume}>
             <Play className="fill-current" /> {firstTime ? 'Jogar' : 'Continuar'}
           </Button>

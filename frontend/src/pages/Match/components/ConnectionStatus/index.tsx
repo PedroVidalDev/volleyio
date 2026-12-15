@@ -20,7 +20,7 @@ export const ConnectionStatus = ({ connectingLabel, status, error, onExit }: Con
             <h2 className="font-display text-2xl font-semibold text-ink">
               {status === 'closed' ? 'Conexão encerrada' : 'Falha ao conectar'}
             </h2>
-            <p className="text-sm text-ink/65">{error || 'O servidor encerrou a conexão.'}</p>
+            <p className="text-sm text-ink-muted">{error || 'O servidor encerrou a conexão.'}</p>
             <Button onClick={onExit}>
               <ArrowLeft /> Voltar ao lobby
             </Button>
