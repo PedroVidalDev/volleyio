@@ -14,7 +14,7 @@ export const PerfStats = ({ runtime }: PerfStatsProps) => {
   }, [runtime]);
 
   return (
-    <div className="pointer-events-none absolute top-4 right-4 rounded-lg bg-black/40 px-3 py-1.5 font-mono text-xs text-white/70">
+    <div className="pointer-events-none absolute top-4 right-4 rounded-full border-2 border-ink bg-cream px-3 py-1 text-xs font-bold text-ink tabular-nums">
       {stats.fps} FPS · {stats.ping} ms
     </div>
   );

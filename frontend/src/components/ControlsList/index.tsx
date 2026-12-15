@@ -4,10 +4,10 @@ export const ControlsList = () => (
   <ul className="grid gap-1.5 text-sm">
     {CONTROLS.map(({ keys, action }) => (
       <li key={keys} className="flex items-baseline justify-between gap-4">
-        <kbd className="rounded-md bg-white/10 px-2 py-0.5 font-mono text-xs text-white/90 ring-1 ring-white/15">
+        <kbd className="rounded-lg border-2 border-ink bg-white px-2 py-0.5 font-sans text-xs font-bold text-ink shadow-[0_2px_0_var(--color-ink)]">
           {keys}
         </kbd>
-        <span className="text-right text-white/75">{action}</span>
+        <span className="text-right font-medium text-ink/75">{action}</span>
       </li>
     ))}
   </ul>

@@ -12,7 +12,7 @@ export const AppRoutes = () => (
     <Route
       path="/training"
       element={
-        <Suspense fallback={<div className="h-full bg-slate-950" />}>
+        <Suspense fallback={<div className="sky-background h-full" />}>
           <Match />
         </Suspense>
       }

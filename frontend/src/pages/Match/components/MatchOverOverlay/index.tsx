@@ -10,15 +10,15 @@ export const MatchOverOverlay = ({ onPlayAgain, onExit }: MatchOverOverlayProps)
   const won = match.winnerTeam === match.localTeam;
 
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm">
-      <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-3xl bg-slate-900/90 p-8 text-center ring-1 ring-white/10">
+    <div className="absolute inset-0 flex items-center justify-center bg-sky/45">
+      <div className="cartoon-panel flex w-full max-w-sm flex-col items-center gap-4 p-8 text-center">
         <p className="text-5xl">{won ? '🏆' : '😤'}</p>
-        <h2 className="text-4xl font-black">{won ? 'Vitória!' : 'Derrota'}</h2>
-        <p className={`text-lg font-semibold ${TEAM_TEXT_CLASS[match.winnerTeam] ?? ''}`}>
+        <h2 className="cartoon-title text-5xl">{won ? 'Vitória!' : 'Derrota'}</h2>
+        <p className={`cartoon-title text-xl ${TEAM_TEXT_CLASS[match.winnerTeam] ?? ''}`}>
           Vencedor: {teamName(match.winnerTeam, match.localTeam)}
         </p>
-        <p className="text-3xl font-black tabular-nums">
-          <span className="text-team-a">{match.scoreA}</span> <span className="text-white/40">x</span>{' '}
+        <p className="cartoon-title text-4xl tabular-nums">
+          <span className="text-team-a">{match.scoreA}</span> <span className="text-white">x</span>{' '}
           <span className="text-team-b">{match.scoreB}</span>
         </p>
         <Button className="w-full py-4" onClick={onPlayAgain}>

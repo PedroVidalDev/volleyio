@@ -16,7 +16,7 @@ export const Match = () => {
   const controls = useMatchControls(runtime);
 
   return (
-    <div ref={hostRef} className="relative h-full w-full bg-slate-950">
+    <div ref={hostRef} className="relative h-full w-full bg-sky">
       {runtime && (
         <>
           <Canvas shadows="percentage" dpr={CANVAS_DPR} gl={CANVAS_GL} camera={CANVAS_CAMERA}>

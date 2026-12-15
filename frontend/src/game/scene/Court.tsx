@@ -6,6 +6,8 @@ import {
   COURT_HALF_WIDTH,
 } from '@volleyio/shared';
 
+import { toonMaterial } from '../materials/toon';
+
 const LINE_WIDTH = 0.06;
 const LINE_HEIGHT = 0.012;
 const FREE_ZONE_MARGIN = 1;
@@ -13,9 +15,9 @@ const FREE_ZONE_MARGIN = 1;
 const COURT_Y = 0.01;
 const LINE_Y = 0.012;
 
-const COURT_COLOR = '#e3a35f';
-const FREE_ZONE_COLOR = '#2f7f8a';
-const LINE_COLOR = '#ffffff';
+const courtMaterial = toonMaterial('#ffa94d');
+const freeZoneMaterial = toonMaterial('#3cc8c0');
+const lineMaterial = toonMaterial('#ffffff');
 
 /** Court lines as thin boxes: [centerX, centerZ, sizeX, sizeZ]. */
 const LINES: ReadonlyArray<readonly [number, number, number, number]> = [
@@ -30,18 +32,15 @@ const LINES: ReadonlyArray<readonly [number, number, number, number]> = [
 
 export const Court = () => (
   <group>
-    <mesh rotation-x={-Math.PI / 2} receiveShadow>
+    <mesh rotation-x={-Math.PI / 2} material={freeZoneMaterial} receiveShadow>
       <planeGeometry args={[(ARENA_HALF_WIDTH + FREE_ZONE_MARGIN) * 2, (ARENA_HALF_LENGTH + FREE_ZONE_MARGIN) * 2]} />
-      <meshStandardMaterial color={FREE_ZONE_COLOR} roughness={0.85} />
     </mesh>
-    <mesh rotation-x={-Math.PI / 2} position-y={COURT_Y} receiveShadow>
+    <mesh rotation-x={-Math.PI / 2} position-y={COURT_Y} material={courtMaterial} receiveShadow>
       <planeGeometry args={[COURT_HALF_WIDTH * 2, COURT_HALF_LENGTH * 2]} />
-      <meshStandardMaterial color={COURT_COLOR} roughness={0.7} />
     </mesh>
     {LINES.map(([x, z, sx, sz]) => (
-      <mesh key={`${x}:${z}`} position={[x, LINE_Y + LINE_HEIGHT / 2, z]} receiveShadow>
+      <mesh key={`${x}:${z}`} position={[x, LINE_Y + LINE_HEIGHT / 2, z]} material={lineMaterial} receiveShadow>
         <boxGeometry args={[sx, LINE_HEIGHT, sz]} />
-        <meshStandardMaterial color={LINE_COLOR} roughness={0.5} />
       </mesh>
     ))}
   </group>

@@ -1,11 +1,13 @@
 const SHADOW_EXTENT = 16;
 
+/** Bright midday sun: a warm key light for the toon bands plus a soft sky/grass fill. */
 export const Lighting = () => (
   <>
-    <hemisphereLight args={['#e6f0ff', '#3a4256', 1.1]} />
+    <hemisphereLight args={['#ffffff', '#8fd18a', 1.15]} />
     <directionalLight
       position={[7, 18, 5]}
-      intensity={2.2}
+      intensity={2.1}
+      color="#fff3df"
       castShadow
       shadow-mapSize={[2048, 2048]}
       shadow-bias={-0.0004}
