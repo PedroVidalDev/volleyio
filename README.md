@@ -61,6 +61,7 @@ volleyio/
 │       └── types/                    # Contratos de input, ações, equipes e mensagens
 ├── backend/
 │   ├── prisma/                       # Schema SQLite e migrações
+│   ├── .env.example                  # PORT, CLIENT_ORIGIN, DATABASE_URL, JWT_SECRET
 │   └── src/
 │       ├── auth/                     # controllers/, dtos/, routers/, services/, container.ts
 │       ├── user/                     # controllers/, dtos/, entities/, repositories/, routers/, services/, container.ts
@@ -74,12 +75,12 @@ volleyio/
     └── src/
         ├── colyseus/                 # Cliente Colyseus e conexão com salas
         ├── components/               # Componentes UI reutilizáveis (pastas fractais em PascalCase)
-        ├── contexts/AuthContext/     # Sessão do usuário autenticado
+        ├── contexts/                 # AuthContext (sessão) e AudioSettingsContext (volumes)
         ├── game/                     # Cena 3D (quadra, bonecos 4x4, câmera, predição, bots do lobby e AudioManager)
         ├── guards/AuthGuard/         # Proteção de rotas autenticadas
         ├── pages/                    # Páginas (Login/, Register/, Lobby/, WaitingRoom/, Match/)
         ├── services/                 # Cliente HTTP e serviços tipados (auth, user)
-        ├── storage/                  # Persistência encapsulada do token no browser
+        ├── storage/                  # Persistência encapsulada no browser (token, volumes)
         ├── utils/                    # Utilitários puros compartilhados
         ├── App.tsx
         ├── Routes.tsx
@@ -90,8 +91,7 @@ volleyio/
 
 ## Como Executar Localmente
 
-> **Status atual:** está implementado o modo **Treino com Bots** (você + 3 bots vs 4 bots, servidor autoritativo em Colyseus).
-> Contas/Prisma, salas privadas, lobby com partida de fundo e áudio ainda serão feitos nas próximas etapas.
+> **Status atual:** jogo completo conforme o plano: contas (cadastro, login e perfil), **Treino com Bots**, **salas privadas** com código e sala de espera, lobby com **partida de bots ao vivo** ao fundo e **áudio** procedural. O progresso detalhado e os próximos passos estão em [`PROGRESS.md`](./PROGRESS.md).
 
 ### Pré-requisitos
 - Node.js 22+ e npm
@@ -103,17 +103,41 @@ npm install
 
 ### 2. Configurar variáveis de ambiente
 ```bash
-cp backend/.env.example backend/.env      # PORT=2567, CLIENT_ORIGIN=http://localhost:5173
+cp backend/.env.example backend/.env
 ```
+Troque `JWT_SECRET` por um valor aleatório longo (o próprio `.env.example` mostra um comando para gerar).
 Opcional: `frontend/.env` com `VITE_SERVER_URL` (padrão `http://localhost:2567`).
 
-### 3. Rodar backend + frontend em desenvolvimento
+### 3. Criar o banco SQLite
+```bash
+npm run db:setup --workspace=backend      # aplica as migrações em backend/prisma/dev.db
+```
+
+### 4. Rodar backend + frontend em desenvolvimento
 ```bash
 npm run dev
 ```
-Abra **http://localhost:5173**, digite seu nome e clique em **Treino com Bots**. Clique em **Jogar** para capturar o mouse; **ESC** pausa.
+Abra **http://localhost:5173** e crie sua conta. No lobby:
+- **Treino com Bots:** você + 3 bots contra 4 bots. Clique em **Jogar** para capturar o mouse; **ESC** pausa.
+- **Criar sala privada:** abre a sala de espera com o código para **Copiar**. Seus amigos entram digitando o código no lobby, escolhem o time e o host clica em **Iniciar partida** (vagas livres viram bots).
+- **🔊** ajusta volumes (geral, música, efeitos) ou silencia o jogo; os mesmos controles ficam no menu de pausa.
+
+Para testar com mais de um jogador na mesma máquina, use outra janela anônima (ou outro navegador) com outra conta.
 
 Dica: use **Shift** para correr (Ctrl também funciona, mas Ctrl+W fecha a aba do navegador).
+
+### API REST
+| Método | Rota | Descrição |
+| --- | --- | --- |
+| `POST` | `/users` | Cadastro (`name`, `email`, `password`) → `{ token, user }` |
+| `POST` | `/auth/login` | Login (`email`, `password`) → `{ token, user }` |
+| `GET` | `/users/me` | Perfil do usuário autenticado (Bearer token) |
+| `PATCH` | `/users/me` | Edita nome/e-mail/senha (e-mail e senha exigem `currentPassword`) → novo `{ token, user }` |
+
+As salas Colyseus exigem o mesmo token JWT (verificado em `onAuth`); o nome do jogador vem do token.
+
+### Sons personalizados
+Coloque arquivos `.ogg`/`.mp3` em `frontend/public/audio/` com os nomes listados em [`frontend/public/audio/README.md`](./frontend/public/audio/README.md) para substituir qualquer efeito ou a música do lobby.
 
 ---
 
@@ -126,3 +150,5 @@ Dica: use **Shift** para correr (Ctrl também funciona, mas Ctrl+W fecha a aba d
 | `npm run lint --workspace=frontend` | Executa o ESLint no frontend |
 | `npm run typecheck` | Valida tipagem TypeScript de todos os workspaces |
 | `npm test` | Testes (física compartilhada, motor de partida/bots e predição da bola no cliente) com Vitest |
+| `npm run db:setup --workspace=backend` | Aplica as migrações do Prisma e gera o client |
+| `npm run db:migrate --workspace=backend` | Cria uma nova migração a partir do `schema.prisma` (desenvolvimento) |
