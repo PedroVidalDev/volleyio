@@ -47,7 +47,7 @@ export const ProfileModal = ({ onClose }: ProfileModalProps) => {
             required
           />
         )}
-        <Button type="submit" className="mt-2 py-3" disabled={submitting}>
+        <Button type="submit" className="mt-2" disabled={submitting}>
           {submitting ? 'Salvando…' : 'Salvar'}
         </Button>
       </form>

@@ -15,9 +15,11 @@
   "dependencies": {
     "@colyseus/sdk": "^0.18.10",
     "@fontsource-variable/fredoka": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.2",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@volleyio/shared": "0.1.0",
+    "lucide-react": "^1.92.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^7.18.7",

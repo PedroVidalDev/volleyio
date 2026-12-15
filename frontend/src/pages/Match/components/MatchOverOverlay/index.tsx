@@ -1,3 +1,5 @@
+import { ArrowLeft, Flag, LoaderCircle, RefreshCcw, Trophy } from 'lucide-react';
+
 import { Button } from '@/components/Button';
 import { useHudStore } from '@/game/runtime/hudStore';
 
@@ -10,26 +12,39 @@ export const MatchOverOverlay = ({ canPlayAgain, onPlayAgain, onExit }: MatchOve
   const won = match.winnerTeam === match.localTeam;
 
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-sky/45">
-      <div className="cartoon-panel flex w-full max-w-sm flex-col items-center gap-4 p-8 text-center">
-        <p className="text-5xl">{won ? '🏆' : '😤'}</p>
-        <h2 className="cartoon-title text-5xl">{won ? 'Vitória!' : 'Derrota'}</h2>
-        <p className={`cartoon-title text-xl ${TEAM_TEXT_CLASS[match.winnerTeam] ?? ''}`}>
-          Vencedor: {teamName(match.winnerTeam, match.localTeam)}
-        </p>
-        <p className="cartoon-title text-4xl tabular-nums">
-          <span className="text-team-a">{match.scoreA}</span> <span className="text-white">x</span>{' '}
+    <div className="absolute inset-0 flex animate-fade items-center justify-center bg-ink/35 p-6 backdrop-blur-[3px]">
+      <div className="glass-panel flex w-full max-w-sm animate-pop flex-col items-center gap-5 p-8 text-center">
+        <span
+          className={`flex h-20 w-20 items-center justify-center rounded-3xl ${
+            won
+              ? 'animate-float bg-linear-to-b from-accent-light to-accent text-ink shadow-[0_6px_0_var(--color-accent-deep)]'
+              : 'bg-ink/8 text-ink/55'
+          }`}
+        >
+          {won ? <Trophy className="h-10 w-10" /> : <Flag className="h-10 w-10" />}
+        </span>
+        <div>
+          <h2 className="font-display text-5xl font-bold text-ink">{won ? 'Vitória!' : 'Derrota'}</h2>
+          <p className={`mt-1 text-sm font-semibold ${TEAM_TEXT_CLASS[match.winnerTeam] ?? 'text-ink/60'}`}>
+            Vencedor: {teamName(match.winnerTeam, match.localTeam)}
+          </p>
+        </div>
+        <p className="flex items-center gap-4 rounded-2xl bg-ink/5 px-7 py-3 font-display text-5xl font-bold tabular-nums">
+          <span className="text-team-a">{match.scoreA}</span>
+          <span className="text-2xl text-ink/25">×</span>
           <span className="text-team-b">{match.scoreB}</span>
         </p>
         {canPlayAgain ? (
-          <Button className="w-full py-4" onClick={onPlayAgain}>
-            Jogar novamente
+          <Button size="lg" className="w-full" onClick={onPlayAgain}>
+            <RefreshCcw /> Jogar novamente
           </Button>
         ) : (
-          <p className="animate-pulse font-bold text-ink/70">Aguardando o host iniciar outra partida…</p>
+          <p className="flex items-center gap-2 text-sm font-medium text-ink/60">
+            <LoaderCircle className="h-4 w-4 animate-spin" /> Aguardando o host iniciar outra partida…
+          </p>
         )}
         <Button variant="ghost" className="w-full" onClick={onExit}>
-          Voltar ao lobby
+          <ArrowLeft /> Voltar ao lobby
         </Button>
       </div>
     </div>

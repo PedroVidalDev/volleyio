@@ -1,3 +1,5 @@
+import { ArrowLeft, Volleyball, WifiOff } from 'lucide-react';
+
 import { Button } from '@/components/Button';
 
 import type { ConnectionStatusProps } from './types';
@@ -8,18 +10,26 @@ export const ConnectionStatus = ({ connectingLabel, status, error, onExit }: Con
   const failed = status === 'error' || status === 'closed';
 
   return (
-    <div className="sky-background absolute inset-0 flex items-center justify-center">
-      <div className="cartoon-panel flex max-w-md flex-col items-center gap-4 p-6 text-center">
+    <div className="sky-background absolute inset-0 flex items-center justify-center p-6">
+      <div className="glass-panel flex max-w-md animate-pop flex-col items-center gap-4 p-8 text-center">
         {failed ? (
           <>
-            <h2 className="text-2xl font-bold text-ink">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-red-100 text-red-600">
+              <WifiOff className="h-7 w-7" />
+            </span>
+            <h2 className="font-display text-2xl font-semibold text-ink">
               {status === 'closed' ? 'Conexão encerrada' : 'Falha ao conectar'}
             </h2>
-            <p className="text-sm font-medium text-ink/70">{error || 'O servidor encerrou a conexão.'}</p>
-            <Button onClick={onExit}>Voltar ao lobby</Button>
+            <p className="text-sm text-ink/65">{error || 'O servidor encerrou a conexão.'}</p>
+            <Button onClick={onExit}>
+              <ArrowLeft /> Voltar ao lobby
+            </Button>
           </>
         ) : (
-          <p className="animate-pulse text-xl font-bold text-ink">🏐 {connectingLabel}</p>
+          <>
+            <Volleyball className="h-12 w-12 animate-bounce text-ink" strokeWidth={2.2} />
+            <p className="font-display text-xl font-semibold text-ink">{connectingLabel}</p>
+          </>
         )}
       </div>
     </div>

@@ -13,10 +13,11 @@ export const Register = () => {
   return (
     <AuthLayout
       title="Criar conta"
+      subtitle="Escolha um nickname e entre em quadra em segundos."
       footer={
         <>
           Já tem conta?{' '}
-          <Link to="/login" className="text-team-a underline underline-offset-4">
+          <Link to="/login" className="font-semibold text-team-a underline-offset-4 hover:underline">
             Entrar
           </Link>
         </>
@@ -51,7 +52,7 @@ export const Register = () => {
           onChange={(event) => change('password', event.target.value)}
           required
         />
-        <Button type="submit" className="mt-2 py-4 text-lg" disabled={submitting}>
+        <Button type="submit" size="lg" className="mt-1" disabled={submitting}>
           {submitting ? 'Criando…' : 'Criar conta e jogar'}
         </Button>
       </form>

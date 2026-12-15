@@ -1,17 +1,25 @@
-import type { ButtonVariant } from './types';
+import type { ButtonSize, ButtonVariant } from './types';
 
 export const BUTTON_BASE_CLASS =
-  'inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 text-base font-bold tracking-wide transition ' +
-  'cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/70 ' +
-  'disabled:cursor-not-allowed disabled:opacity-50';
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl font-display font-semibold tracking-wide ' +
+  'cursor-pointer transition duration-150 focus:outline-none focus-visible:ring-4 focus-visible:ring-team-a/35 ' +
+  'disabled:pointer-events-none disabled:opacity-45 [&_svg]:h-[1.15em] [&_svg]:w-[1.15em] [&_svg]:shrink-0';
 
-/** Chunky toy buttons: ink outline + hard bottom shadow that "presses in" when clicked. */
+export const BUTTON_SIZE_CLASS: Record<ButtonSize, string> = {
+  md: 'px-5 py-2.5 text-base',
+  lg: 'px-6 py-3.5 text-lg',
+  icon: 'h-11 w-11 text-lg',
+};
+
+/** Glossy toy buttons: a coloured bottom edge that "presses in" when clicked. */
 export const BUTTON_VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary:
-    'border-[3px] border-ink bg-accent text-ink shadow-[0_5px_0_var(--color-ink)] hover:-translate-y-0.5 ' +
-    'hover:brightness-105 active:translate-y-1 active:shadow-[0_1px_0_var(--color-ink)]',
+    'bg-linear-to-b from-accent-light to-accent text-ink ' +
+    'shadow-[inset_0_1px_0_rgb(255_255_255/0.7),0_4px_0_var(--color-accent-deep),0_14px_24px_-12px_rgb(232_162_0/0.9)] ' +
+    'hover:-translate-y-0.5 hover:brightness-105 active:translate-y-[3px] ' +
+    'active:shadow-[inset_0_1px_0_rgb(255_255_255/0.7),0_1px_0_var(--color-accent-deep)]',
   secondary:
-    'border-[3px] border-ink bg-white text-ink shadow-[0_4px_0_var(--color-ink)] hover:-translate-y-0.5 ' +
-    'hover:bg-sky-light active:translate-y-1 active:shadow-[0_1px_0_var(--color-ink)]',
-  ghost: 'text-ink/70 underline-offset-4 hover:text-ink hover:underline',
+    'bg-white text-ink ring-1 ring-ink/10 shadow-[0_3px_0_rgb(42_35_64/0.12),0_12px_20px_-14px_rgb(42_35_64/0.6)] ' +
+    'hover:-translate-y-0.5 hover:ring-ink/20 active:translate-y-0.5 active:shadow-[0_1px_0_rgb(42_35_64/0.12)]',
+  ghost: 'text-ink/60 hover:bg-ink/6 hover:text-ink active:bg-ink/10',
 };

@@ -1,8 +1,11 @@
+import { X } from 'lucide-react';
 import { useEffect } from 'react';
+
+import { Button } from '@/components/Button';
 
 import type { ModalProps } from './types';
 
-/** Sticker-style dialog over a tinted backdrop; closes on Escape or backdrop click. */
+/** Frosted dialog over a blurred backdrop; closes on Escape or backdrop click. */
 export const Modal = ({ title, onClose, children }: ModalProps) => {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -13,24 +16,22 @@ export const Modal = ({ title, onClose, children }: ModalProps) => {
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-sky/50 p-6" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-20 flex animate-fade items-center justify-center bg-ink/35 p-6 backdrop-blur-sm"
+      onClick={onClose}
+    >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="cartoon-panel w-full max-w-md p-6"
+        className="glass-panel w-full max-w-md animate-pop p-6"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="cartoon-title text-3xl">{title}</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="cursor-pointer rounded-full border-[3px] border-ink bg-white px-2.5 text-lg font-bold text-ink"
-            aria-label="Fechar"
-          >
-            ✕
-          </button>
+        <div className="mb-5 flex items-center justify-between">
+          <h2 className="font-display text-2xl font-semibold text-ink">{title}</h2>
+          <Button variant="ghost" size="icon" className="-mr-2" onClick={onClose} aria-label="Fechar">
+            <X />
+          </Button>
         </div>
         {children}
       </div>

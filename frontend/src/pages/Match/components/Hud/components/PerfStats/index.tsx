@@ -14,7 +14,7 @@ export const PerfStats = ({ runtime }: PerfStatsProps) => {
   }, [runtime]);
 
   return (
-    <div className="pointer-events-none absolute top-4 right-4 rounded-full border-2 border-ink bg-cream px-3 py-1 text-xs font-bold text-ink tabular-nums">
+    <div className="hud-panel pointer-events-none absolute top-4 right-4 rounded-full px-3 py-1 text-xs font-semibold text-white/85 tabular-nums">
       {stats.fps} FPS · {stats.ping} ms
     </div>
   );
