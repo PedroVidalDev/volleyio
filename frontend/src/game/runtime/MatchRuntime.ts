@@ -72,6 +72,8 @@ export class MatchRuntime {
   readonly ball = new BallPredictor();
   readonly effects = new EffectsSystem();
   readonly aim: AimPoint = { x: 0, z: 5 };
+  /** Early warning of where an opposing spike is about to land (from the server's telegraph). */
+  readonly telegraph = { active: false, x: 0, z: 0 };
   readonly localRender = { x: 0, y: 0, z: 0 };
   readonly players = new Map<string, RenderPlayer>();
   readonly localId: string;
@@ -357,6 +359,10 @@ export class MatchRuntime {
       this.buffers.get(id)?.push(time, player.x, player.y, player.z, player.yaw, player.action);
     });
     this.ball.push(state.ball, state.tick);
+    const localTeam = state.players.get(this.localId)?.team;
+    this.telegraph.active = state.telegraphTeam >= 0 && state.telegraphTeam !== localTeam;
+    this.telegraph.x = state.telegraphX;
+    this.telegraph.z = state.telegraphZ;
     this.hud.syncMatch(state, this.localId, this.predictor.sim.serveState);
   }
 

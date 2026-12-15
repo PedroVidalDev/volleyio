@@ -26,6 +26,9 @@ export function syncStateFromEngine(state: VolleyState, engine: MatchEngine): vo
   state.touchCount = engine.touchCount;
   state.serveInProgress = engine.serveInProgress;
   state.lastToucherId = engine.lastToucherId;
+  state.telegraphTeam = engine.telegraph.team;
+  state.telegraphX = engine.telegraph.x;
+  state.telegraphZ = engine.telegraph.z;
   state.lastPointTeam = engine.lastPointTeam;
   state.pointReason = engine.pointReason;
   state.winnerTeam = engine.winnerTeam;

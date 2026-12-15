@@ -14,6 +14,7 @@ import { LandingIndicator } from './LandingIndicator';
 import { Lighting } from './Lighting';
 import { Net } from './Net';
 import { Sky } from './Sky';
+import { SpikeTelegraph } from './SpikeTelegraph';
 
 interface MatchSceneProps {
   runtime: MatchRuntime;
@@ -39,6 +40,7 @@ export const MatchScene = ({ runtime }: MatchSceneProps) => {
       <Ball ball={runtime.ball} effects={runtime.effects} />
       <HitBursts effects={runtime.effects} />
       <LandingIndicator ball={runtime.ball} />
+      <SpikeTelegraph telegraph={runtime.telegraph} />
       <AimReticle aim={runtime.aim} />
       <ThirdPersonCamera runtime={runtime} />
       {/* Compile every shader up front (hidden effects included): no hitch the first time one shows. */}

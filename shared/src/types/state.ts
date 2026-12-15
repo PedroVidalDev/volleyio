@@ -45,6 +45,13 @@ export interface MatchStateView {
   /** Serve tossed but not hit yet (only the server may touch the ball). */
   readonly serveInProgress: boolean;
   readonly lastToucherId: string;
+  /**
+   * Early spike warning: team of a player about to spike (-1 when none) and where that spike
+   * would land right now. Gives defenders a few hundred milliseconds to react.
+   */
+  readonly telegraphTeam: number;
+  readonly telegraphX: number;
+  readonly telegraphZ: number;
   readonly lastPointTeam: number;
   readonly pointReason: number;
   readonly winnerTeam: number;

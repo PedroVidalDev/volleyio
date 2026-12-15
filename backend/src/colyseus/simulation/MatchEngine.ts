@@ -9,10 +9,12 @@ import {
   NO_TEAM,
   POINTS_TO_WIN,
   POINT_PAUSE_SECONDS,
+  PlayerAction,
   PlayerEvent,
   PointReason,
   ROTATION_NEXT_SLOT,
   SERVER_SLOT,
+  SPIKE_ZONE,
   ServeState,
   TOSS_FORWARD_SPEED,
   TOSS_UP_SPEED,
@@ -20,6 +22,7 @@ import {
   WIN_BY,
   activeHitKind,
   applyHit,
+  copyBall,
   createBall,
   createPlayerSim,
   createTrajectory,
@@ -53,6 +56,8 @@ const BLOCK_NET_DISTANCE = 1.6;
 const OWN_SIDE_TOLERANCE = 0.3;
 const HELD_BALL_HEIGHT = 1.15;
 const TOSS_START_HEIGHT = 1.5;
+/** A spike counts as imminent once the ball is this close to an airborne attacker's spike zone. */
+const TELEGRAPH_RANGE = 2.6;
 
 function createInput(): PlayerInput {
   return { seq: 0, mx: 0, mz: 0, ax: 0, az: 0, buttons: 0 };
@@ -64,6 +69,10 @@ function createInput(): PlayerInput {
  */
 export class MatchEngine {
   readonly players: EnginePlayer[] = [];
+  /** Where an imminent spike would land (team NO_TEAM when no spike is coming). */
+  readonly telegraph = { team: NO_TEAM as number, x: 0, z: 0 };
+  private readonly telegraphBall = createBall();
+  private readonly telegraphTrajectory = createTrajectory();
   readonly ball = createBall();
   readonly trajectory = createTrajectory();
 
@@ -167,6 +176,7 @@ export class MatchEngine {
 
     if (this.phase === MatchPhase.Rally && this.ball.mode === BallMode.Flight) this.resolveTouches();
     predictTrajectory(this.ball, this.trajectory);
+    this.updateTelegraph();
   }
 
   private updatePhase(): void {
@@ -302,6 +312,43 @@ export class MatchEngine {
       }
     }
     if (best) this.applyTouch(best, bestKind, bestOverlap);
+  }
+
+  /**
+   * Finds an airborne attacker about to spike (ball approaching their spike zone) and simulates
+   * that spike with the shared physics, so clients can show where it will land before contact.
+   */
+  private updateTelegraph(): void {
+    const telegraph = this.telegraph;
+    telegraph.team = NO_TEAM;
+    if (this.phase !== MatchPhase.Rally || this.ball.mode !== BallMode.Flight || this.serveInProgress) return;
+    const b = this.ball;
+    let attacker: EnginePlayer | undefined;
+    let bestDistance = TELEGRAPH_RANGE;
+    for (const player of this.players) {
+      const sim = player.sim;
+      if (sim.grounded || sim.actionHit || sim.action === PlayerAction.Block) continue;
+      if (player.id === this.lastToucherId) continue;
+      if (this.touchTeam === player.team && this.touchCount >= MAX_TOUCHES) continue;
+      if (!this.canTouch(player, HitKind.Spike)) continue;
+      const cx = sim.x + Math.sin(sim.yaw) * SPIKE_ZONE.forward;
+      const cz = sim.z + Math.cos(sim.yaw) * SPIKE_ZONE.forward;
+      const distance = Math.hypot(b.x - cx, b.y - (sim.y + SPIKE_ZONE.up), b.z - cz);
+      // Only while the ball is still coming in: once it moves away, the spike is no longer a threat.
+      const closing = (cx - b.x) * b.vx + (cz - b.z) * b.vz + (sim.y + SPIKE_ZONE.up - b.y) * b.vy > 0;
+      if (distance < bestDistance && (closing || distance < SPIKE_ZONE.radius)) {
+        bestDistance = distance;
+        attacker = player;
+      }
+    }
+    if (!attacker) return;
+    const ball = copyBall(b, this.telegraphBall);
+    applyHit(ball, attacker.sim, HitKind.Spike, false, 0);
+    const trajectory = predictTrajectory(ball, this.telegraphTrajectory);
+    if (!trajectory.landed || sideOfZ(trajectory.landZ) === attacker.sim.side) return;
+    telegraph.team = attacker.team;
+    telegraph.x = trajectory.landX;
+    telegraph.z = trajectory.landZ;
   }
 
   private canTouch(player: EnginePlayer, kind: HitKind): boolean {
