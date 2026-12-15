@@ -25,7 +25,7 @@ import {
   type Point2,
 } from '@volleyio/shared';
 
-import { aimNoise, chooseOpenSpot, isClearlyOut } from './botTactics.js';
+import { aimNoise, chooseOpenSpot, isClearlyOut, pushAimOut, shankAim } from './botTactics.js';
 import type { MatchEngine } from './MatchEngine.js';
 import type { EnginePlayer } from './types.js';
 
@@ -52,7 +52,21 @@ const SETTER_SPOT = { x: 0.8, depth: 1.9 } as const;
 const SET_DEPTH = 0.9;
 const ATTACK_X = 2.6;
 const ATTACK_APPROACH_DEPTH = 3.2;
-const HUMAN_DISTANCE_WEIGHT = 0.8;
+/** A human teammate "calls" a ball only when already this close to where it will be played. */
+const HUMAN_CLAIM_RADIUS = 1.6;
+/** Backup bot waits this far behind the human's contact point, ready to save a miss. */
+const BACKUP_OFFSET = 0.8;
+/** The backup only plays balls that dropped below this height (the human clearly missed). */
+const BACKUP_SAVE_HEIGHT = 0.85;
+/** Bots keep their current facing while the ball is this close horizontally (no snap-turns). */
+const LOOK_STABLE_RADIUS = 2.2;
+/** Teammates closer than this push each other apart while positioning. */
+const TEAMMATE_SPACING = 1.1;
+/** Positioning bots turn like people (rad/s); hitters keep exact aim since aim decides the shot. */
+const POSITIONING_TURN_RATE = 10;
+const TOUCHER_TURN_RATE = 20;
+/** Inside this window before contact the toucher's aim must be exact (it decides the shot). */
+const EXACT_AIM_WINDOW = 0.3;
 const PREFERRED_ATTACKER_BONUS = 3;
 const REACTION_MIN_TICKS = 7;
 const REACTION_RANDOM_TICKS = 7;
@@ -60,11 +74,18 @@ const SPRINT_STAMINA_RESERVE = 25;
 /** Hard-driven balls (spikes, jump serves) are read later and sometimes misread. */
 const HARD_BALL_SPEED = 12;
 const HARD_BALL_EXTRA_REACTION_TICKS = 10;
-const MISREAD_CHANCE = 0.35;
-const MISREAD_MIN_OFFSET = 1.6;
-const MISREAD_RANDOM_OFFSET = 1;
+const MISREAD_CHANCE = 0.2;
+const MISREAD_MIN_OFFSET = 0.8;
+const MISREAD_RANDOM_OFFSET = 0.8;
+/** A misread is noticed and corrected after this many ticks (+ random): late, but not dumb. */
+const REREAD_MIN_TICKS = 10;
+const REREAD_RANDOM_TICKS = 10;
 const HARD_BALL_AIM_NOISE_PER_SPEED = 0.15;
 const AIM_NOISE = { receive: 0.7, set: 0.4, attack: 0.7, serve: 0.8 } as const;
+/** Unforced errors keep rallies human: attacks/serves sailing out and shanked receptions. */
+const ATTACK_ERROR_CHANCE = 0.12;
+const SERVE_ERROR_CHANCE = 0.08;
+const SHANK_CHANCE = 0.15;
 
 type TouchStyle = 'bump' | 'spike';
 
@@ -73,11 +94,17 @@ interface TeamPlan {
   phase: MatchPhase;
   readyTick: number;
   toucherId: string;
+  /** Bot covering a ball the human teammate called. */
+  backupId: string;
   style: TouchStyle;
   contactTick: number;
   contactX: number;
   contactY: number;
   contactZ: number;
+  trueContactX: number;
+  trueContactZ: number;
+  /** Tick at which a misread contact point gets corrected (-1 = no misread). */
+  rereadTick: number;
   aimX: number;
   aimZ: number;
   blockerId: string;
@@ -104,11 +131,15 @@ function createPlan(): TeamPlan {
     phase: MatchPhase.Waiting,
     readyTick: 0,
     toucherId: '',
+    backupId: '',
     style: 'bump',
     contactTick: 0,
     contactX: 0,
     contactY: 0,
     contactZ: 0,
+    trueContactX: 0,
+    trueContactZ: 0,
+    rereadTick: -1,
     aimX: 0,
     aimZ: 0,
     blockerId: '',
@@ -132,7 +163,10 @@ export class BotAI {
   constructor(private readonly engine: MatchEngine) {}
 
   update(dt: number): void {
-    for (const team of TEAMS) this.refreshPlan(team);
+    for (const team of TEAMS) {
+      this.refreshPlan(team);
+      this.monitorPlan(team);
+    }
     for (const bot of this.engine.players) {
       if (bot.isBot) this.driveBot(bot, dt);
     }
@@ -147,7 +181,9 @@ export class BotAI {
     plan.version = e.ballVersion;
     plan.phase = e.phase;
     plan.toucherId = '';
+    plan.backupId = '';
     plan.blockerId = '';
+    plan.rereadTick = -1;
     plan.readyTick = e.tick + REACTION_MIN_TICKS + Math.floor(Math.random() * REACTION_RANDOM_TICKS);
     if (e.phase !== MatchPhase.Rally || e.ball.mode !== BallMode.Flight || e.serveInProgress) return;
     if (!e.trajectory.landed) return;
@@ -189,6 +225,8 @@ export class BotAI {
     let cx = traj.xs[index];
     const cy = traj.ys[index];
     let cz = traj.zs[index];
+    plan.trueContactX = cx;
+    plan.trueContactZ = cz;
     const incomingSpeed = Math.hypot(e.ball.vx, e.ball.vz);
     const hardBall = !ownPossession && incomingSpeed > HARD_BALL_SPEED;
     if (hardBall) {
@@ -198,13 +236,17 @@ export class BotAI {
         const offset = MISREAD_MIN_OFFSET + Math.random() * MISREAD_RANDOM_OFFSET;
         cx += Math.cos(angle) * offset;
         cz += Math.sin(angle) * offset;
+        plan.rereadTick = plan.readyTick + REREAD_MIN_TICKS + Math.floor(Math.random() * REREAD_RANDOM_TICKS);
       }
     }
     const preferred = style === 'spike' ? plan.attackerId : '';
-    const toucher = this.chooseToucher(team, cx, cz, excludeId, preferred);
+    const bot = this.chooseToucher(team, cx, cz, excludeId, preferred);
+    const human = this.humanClaim(team, plan.trueContactX, plan.trueContactZ, excludeId, bot);
+    const toucher = human ?? bot;
     if (!toucher) return;
 
     plan.toucherId = toucher.id;
+    plan.backupId = human && bot ? bot.id : '';
     plan.style = style;
     plan.contactTick = e.tick + index + 1;
     plan.contactX = cx;
@@ -216,6 +258,13 @@ export class BotAI {
         AIM_NOISE.receive + (hardBall ? (incomingSpeed - HARD_BALL_SPEED) * HARD_BALL_AIM_NOISE_PER_SPEED : 0);
       plan.aimX = SETTER_SPOT.x * side + aimNoise(noise);
       plan.aimZ = SETTER_SPOT.depth * side + aimNoise(noise);
+      if (hardBall && Math.random() < SHANK_CHANCE) {
+        this.spot.x = plan.aimX;
+        this.spot.z = plan.aimZ;
+        shankAim(side, this.spot);
+        plan.aimX = this.spot.x;
+        plan.aimZ = this.spot.z;
+      }
     } else if (nextTouch === 2) {
       const attacker = this.chooseAttacker(team, toucher.id);
       plan.attackerId = attacker?.id ?? '';
@@ -228,6 +277,16 @@ export class BotAI {
   }
 
   private chooseAttackTarget(plan: TeamPlan, side: CourtSide): void {
+    this.pickAttackTarget(plan, side);
+    if (Math.random() >= ATTACK_ERROR_CHANCE) return;
+    this.spot.x = plan.aimX;
+    this.spot.z = plan.aimZ;
+    pushAimOut(-side as CourtSide, this.spot);
+    plan.aimX = this.spot.x;
+    plan.aimZ = this.spot.z;
+  }
+
+  private pickAttackTarget(plan: TeamPlan, side: CourtSide): void {
     const defendingSide = -side as CourtSide;
     const players = this.engine.players;
     if (plan.style === 'spike') {
@@ -312,8 +371,8 @@ export class BotAI {
     let best: EnginePlayer | undefined;
     let bestCost = Number.POSITIVE_INFINITY;
     for (const p of this.engine.players) {
-      if (p.team !== team || p.id === excludeId) continue;
-      let cost = Math.hypot(p.sim.x - x, p.sim.z - z) * (p.isBot ? 1 : HUMAN_DISTANCE_WEIGHT);
+      if (p.team !== team || p.id === excludeId || !p.isBot) continue;
+      let cost = Math.hypot(p.sim.x - x, p.sim.z - z);
       if (p.id === preferredId) cost -= PREFERRED_ATTACKER_BONUS;
       if (cost < bestCost) {
         bestCost = cost;
@@ -321,6 +380,56 @@ export class BotAI {
       }
     }
     return best;
+  }
+
+  /**
+   * A human teammate gets the ball only when they are already near where it will be played (and
+   * nearer than the best bot); otherwise the bots play it, exactly like a team calling "mine!".
+   */
+  private humanClaim(
+    team: Team,
+    x: number,
+    z: number,
+    excludeId: string,
+    bestBot: EnginePlayer | undefined,
+  ): EnginePlayer | undefined {
+    const botDistance = bestBot ? Math.hypot(bestBot.sim.x - x, bestBot.sim.z - z) : Number.POSITIVE_INFINITY;
+    for (const p of this.engine.players) {
+      if (p.team !== team || p.isBot || p.id === excludeId) continue;
+      const distance = Math.hypot(p.sim.x - x, p.sim.z - z);
+      if (distance <= HUMAN_CLAIM_RADIUS && distance < botDistance) return p;
+    }
+    return undefined;
+  }
+
+  /** Mid-play corrections: fix misreads, and take over a ball the human called but walked away from. */
+  private monitorPlan(team: Team): void {
+    const e = this.engine;
+    const plan = this.plans[team];
+    if (!plan.toucherId || e.tick < plan.readyTick) return;
+
+    if (plan.rereadTick >= 0 && e.tick >= plan.rereadTick) {
+      plan.rereadTick = -1;
+      plan.contactX = plan.trueContactX;
+      plan.contactZ = plan.trueContactZ;
+      const current = e.getPlayer(plan.toucherId);
+      const best = this.chooseToucher(team, plan.contactX, plan.contactZ, current?.isBot ? '' : plan.toucherId, '');
+      if (current?.isBot && best && best !== current) {
+        const currentDist = Math.hypot(current.sim.x - plan.contactX, current.sim.z - plan.contactZ);
+        const bestDist = Math.hypot(best.sim.x - plan.contactX, best.sim.z - plan.contactZ);
+        if (currentDist - bestDist > 1.5) plan.toucherId = best.id;
+      }
+    }
+
+    const toucher = e.getPlayer(plan.toucherId);
+    if (!toucher || toucher.isBot || !plan.backupId) return;
+    const timeLeft = (plan.contactTick - e.tick) * FIXED_DT;
+    const distance = Math.hypot(toucher.sim.x - plan.trueContactX, toucher.sim.z - plan.trueContactZ);
+    const reachable = Math.max(HUMAN_CLAIM_RADIUS, WALK_SPEED * Math.max(timeLeft, 0) + 0.6);
+    if (distance > reachable) {
+      plan.toucherId = plan.backupId;
+      plan.backupId = '';
+    }
   }
 
   private chooseAttacker(team: Team, setterId: string): EnginePlayer | undefined {
@@ -359,8 +468,7 @@ export class BotAI {
     const input = bot.botInput;
     const mem = this.memoryOf(bot);
     input.buttons = 0;
-    input.ax = e.ball.x;
-    input.az = e.ball.z;
+    this.lookAtBall(bot);
     if (bot.sim.serveState === ServeState.None) mem.servePrepared = false;
 
     const isServer = bot.id === e.serverId;
@@ -370,13 +478,25 @@ export class BotAI {
     }
     if (e.phase !== MatchPhase.Rally) {
       this.moveToHome(bot);
+      this.limitTurn(bot, dt, POSITIONING_TURN_RATE);
       return;
     }
     const plan = this.plans[bot.team];
-    if (e.tick < plan.readyTick) return; // still "reading" the play: keep the previous movement
-    if (plan.toucherId === bot.id) this.driveTouch(bot, plan, mem);
+    if (e.tick < plan.readyTick) {
+      // Still "reading" the play: keep the previous movement, turn toward the ball naturally.
+      this.limitTurn(bot, dt, POSITIONING_TURN_RATE);
+      return;
+    }
+    if (plan.toucherId === bot.id) {
+      this.driveTouch(bot, plan, mem);
+      if ((plan.contactTick - e.tick) * FIXED_DT > EXACT_AIM_WINDOW) this.limitTurn(bot, dt, TOUCHER_TURN_RATE);
+    }
+    else if (plan.backupId === bot.id) this.driveBackup(bot, plan, mem);
     else if (plan.blockerId === bot.id) this.driveBlock(bot, plan);
-    else this.driveCover(bot, plan);
+    else {
+      this.driveCover(bot, plan);
+      this.limitTurn(bot, dt, POSITIONING_TURN_RATE);
+    }
   }
 
   private driveServe(bot: EnginePlayer, mem: BotMemory, dt: number): void {
@@ -430,6 +550,7 @@ export class BotAI {
       mem.serveJump = chooseOpenSpot(defendingSide, this.engine.players, this.spot, this.drive);
     }
     if (!mem.serveJump) chooseOpenSpot(defendingSide, this.engine.players, this.spot);
+    if (Math.random() < SERVE_ERROR_CHANCE) pushAimOut(defendingSide, this.spot);
     mem.serveAimX = this.spot.x + aimNoise(AIM_NOISE.serve);
     mem.serveAimZ = this.spot.z + aimNoise(AIM_NOISE.serve);
   }
@@ -481,6 +602,57 @@ export class BotAI {
     return true;
   }
 
+  /** Covers a ball the human called: waits behind the contact and only saves a clear miss. */
+  private driveBackup(bot: EnginePlayer, plan: TeamPlan, mem: BotMemory): void {
+    const e = this.engine;
+    const sim = bot.sim;
+    const input = bot.botInput;
+    // Stand so the contact point lies between the bot and its pass target: facing the target
+    // (which is also how the hit zone is oriented) then means facing the falling ball.
+    let dirX = plan.aimX - plan.trueContactX;
+    let dirZ = plan.aimZ - plan.trueContactZ;
+    const length = Math.hypot(dirX, dirZ) || 1;
+    dirX /= length;
+    dirZ /= length;
+    this.moveTo(bot, plan.trueContactX - dirX * BACKUP_OFFSET, plan.trueContactZ - dirZ * BACKUP_OFFSET, true);
+    input.ax = plan.aimX;
+    input.az = plan.aimZ;
+    if (!sim.grounded || e.ball.y > BACKUP_SAVE_HEIGHT || e.ball.vy > 0) return;
+    if (this.bumpReady(bot, mem)) input.buttons |= Buttons.PrimaryPressed;
+  }
+
+  /** Rotates the aim point toward its target at a human turn rate instead of snapping. */
+  private limitTurn(bot: EnginePlayer, dt: number, rate: number): void {
+    const input = bot.botInput;
+    const sim = bot.sim;
+    const dx = input.ax - sim.x;
+    const dz = input.az - sim.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance < 0.3) return;
+    let delta = Math.atan2(dx, dz) - sim.yaw;
+    delta = Math.atan2(Math.sin(delta), Math.cos(delta));
+    const maxStep = rate * dt;
+    if (Math.abs(delta) <= maxStep) return;
+    const yaw = sim.yaw + Math.sign(delta) * maxStep;
+    const reach = Math.max(distance, 3);
+    input.ax = sim.x + Math.sin(yaw) * reach;
+    input.az = sim.z + Math.cos(yaw) * reach;
+  }
+
+  /** Face the ball, but keep the current facing while it passes close by (no 180° snap-turns). */
+  private lookAtBall(bot: EnginePlayer): void {
+    const input = bot.botInput;
+    const sim = bot.sim;
+    const ball = this.engine.ball;
+    if (Math.hypot(ball.x - sim.x, ball.z - sim.z) > LOOK_STABLE_RADIUS) {
+      input.ax = ball.x;
+      input.az = ball.z;
+      return;
+    }
+    input.ax = sim.x + Math.sin(sim.yaw) * 4;
+    input.az = sim.z + Math.cos(sim.yaw) * 4;
+  }
+
   private driveBlock(bot: EnginePlayer, plan: TeamPlan): void {
     const e = this.engine;
     const sim = bot.sim;
@@ -512,7 +684,24 @@ export class BotAI {
     }
     const home = formationPosition(side, bot.slot, this.spot);
     const shiftX = Math.max(-1.5, Math.min(1.5, (e.ball.x - home.x) * 0.25));
-    this.moveTo(bot, home.x + shiftX, home.z, false);
+    this.moveSpaced(bot, home.x + shiftX, home.z);
+  }
+
+  /** Non-urgent positioning that keeps a little room from teammates. */
+  private moveSpaced(bot: EnginePlayer, x: number, z: number): void {
+    let tx = x;
+    let tz = z;
+    for (const p of this.engine.players) {
+      if (p === bot || p.team !== bot.team) continue;
+      const dx = tx - p.sim.x;
+      const dz = tz - p.sim.z;
+      const d = Math.hypot(dx, dz);
+      if (d >= TEAMMATE_SPACING || d < 1e-3) continue;
+      const push = (TEAMMATE_SPACING - d) / d;
+      tx += dx * push;
+      tz += dz * push;
+    }
+    this.moveTo(bot, tx, tz, false);
   }
 
   private moveToHome(bot: EnginePlayer): void {

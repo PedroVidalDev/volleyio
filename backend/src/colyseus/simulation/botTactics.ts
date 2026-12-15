@@ -89,3 +89,21 @@ export function chooseOpenSpot(
   }
   return bestScore > Number.NEGATIVE_INFINITY;
 }
+
+/**
+ * Unforced error: moves an aim point out of bounds on the defending side (long or wide), the way
+ * a real attack or serve sometimes sails out.
+ */
+export function pushAimOut(defendingSide: CourtSide, out: Point2): void {
+  if (Math.random() < 0.5) {
+    out.z = defendingSide * (COURT_HALF_LENGTH + 0.6 + Math.random() * 1.6);
+  } else {
+    out.x = (Math.random() < 0.5 ? -1 : 1) * (COURT_HALF_WIDTH + 0.5 + Math.random() * 1.4);
+  }
+}
+
+/** A shanked reception: the ball flies off the platform somewhere wide of the own court. */
+export function shankAim(ownSide: CourtSide, out: Point2): void {
+  out.x = (Math.random() < 0.5 ? -1 : 1) * (COURT_HALF_WIDTH + 1 + Math.random() * 3);
+  out.z = ownSide * (2 + Math.random() * 6);
+}
