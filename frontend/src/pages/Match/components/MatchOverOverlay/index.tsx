@@ -31,7 +31,7 @@ export const MatchOverOverlay = ({ rematch, onPlayAgain, onExit }: MatchOverOver
         </div>
         <p className="flex items-center gap-4 rounded-2xl bg-ink/5 px-7 py-3 font-display text-5xl font-bold tabular-nums">
           <span className="text-team-a">{match.scoreA}</span>
-          <span className="text-2xl text-ink/25">×</span>
+          <span className="text-2xl text-ink-muted">×</span>
           <span className="text-team-b">{match.scoreB}</span>
         </p>
         {rematch === 'available' && (

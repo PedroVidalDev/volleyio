@@ -23,7 +23,7 @@ export const SegmentedControl = <T extends string | number>({
           className={`flex-1 cursor-pointer rounded-xl px-3 py-1.5 font-display text-sm font-semibold transition duration-150 disabled:cursor-not-allowed ${
             selected
               ? 'bg-white text-ink shadow-[0_1px_2px_rgb(42_35_64/0.15),0_6px_12px_-6px_rgb(42_35_64/0.4)]'
-              : 'text-ink-muted hover:text-ink disabled:opacity-50'
+              : `text-ink-muted enabled:hover:text-ink ${option.disabled ? 'line-through decoration-2' : ''}`
           }`}
         >
           {option.label}

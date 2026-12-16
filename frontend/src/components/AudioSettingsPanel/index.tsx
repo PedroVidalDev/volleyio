@@ -9,7 +9,7 @@ export const AudioSettingsPanel = ({ settings, onChange }: AudioSettingsPanelPro
     {VOLUME_SLIDERS.map(({ key, label }) => (
       <label
         key={key}
-        className={`flex items-center gap-3 text-sm font-semibold text-ink transition ${settings.muted ? 'opacity-45' : ''}`}
+        className={`flex items-center gap-3 text-sm font-semibold transition ${settings.muted ? 'text-ink-muted' : 'text-ink'}`}
       >
         <span className="w-16">{label}</span>
         <input

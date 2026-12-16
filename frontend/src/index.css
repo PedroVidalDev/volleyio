@@ -18,6 +18,8 @@
   /* Secondary text: ink at ~72% on white as a solid color (5.9:1 on white, AA everywhere). */
   --color-ink-muted: #666176;
   --color-cream: #fffaf0;
+  /* Light blue-grey: page surface behind white cards, and the fill of text fields inside them. */
+  --color-mist: #eef1f8;
   --color-sky: #3aa3f0;
 
   --animate-rise: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;

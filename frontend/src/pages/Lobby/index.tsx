@@ -50,7 +50,7 @@ export const Lobby = () => {
       {/* Soft shade behind the menu column so the cards read well over the live court. */}
       <div className="pointer-events-none absolute inset-y-0 left-0 w-full max-w-2xl bg-linear-to-r from-ink/30 via-ink/10 to-transparent" />
 
-      <header className="absolute top-4 right-4 z-10 flex animate-fade items-center gap-2">
+      <header className="absolute top-4 right-4 z-20 flex animate-fade items-center gap-2">
         <button
           type="button"
           onClick={openProfile}

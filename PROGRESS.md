@@ -81,7 +81,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - Arquibancada em anel com cantos arredondados (`ExtrudeGeometry` com bevel e normais suavizadas, um único mesh com cores por vértice), azul/laranja por lado e amarela na rede.
   - Torcida instanciada (~1.300 torcedores) animada no shader: pulo e "ola", sem atualizar matrizes por frame.
   - Placas de LED rolando, torres de refletores, sol no céu, nuvens lisas e colinas ao fundo.
-- **UI:** cartões brancos sólidos (`.card-panel`, a quadra atrás não tinge mais o cartão), fundo de arena noturna (`.arena-background`) nas telas sem 3D, HUD escuro translúcido (`.hud-panel`), Inter no texto e Fredoka nos títulos, ícones `lucide-react`, animações curtas de entrada (respeitam `prefers-reduced-motion`). Componentes novos: `Logo`, `SegmentedControl`; `Button` ganhou `size`.
+- **UI:** cartões brancos sólidos (`.card-panel`, a quadra atrás não tinge mais o cartão), fundo de arena noturna (`.arena-background`) nas telas sem 3D, campos preenchidos com `mist` (visíveis sobre cartões brancos), botões desabilitados em cinza neutro com texto legível (nada de opacidade sobre o amarelo), HUD escuro translúcido (`.hud-panel`), Inter no texto e Fredoka nos títulos, ícones `lucide-react`, animações curtas de entrada (respeitam `prefers-reduced-motion`). Componentes novos: `Logo`, `SegmentedControl`; `Button` ganhou `size`.
 - **Áudio** (`game/audio/`): `AudioManager` com SFX procedurais e música do lobby.
   - SFX: manchete, corte, bloqueio, defesa, peixinho, pulo, saque, rede, chão, apitos, jingles de ponto, vitória/derrota e estamina.
   - Override por arquivo em `public/audio/<nome>.ogg|.mp3`.
@@ -110,6 +110,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - frontend: typecheck + lint + 4 testes + build
 - **REST via curl:** cadastro, duplicado (409), validação (400), login errado (401), perfil, edição sem senha atual (403).
 - **Salas via SDK em Node:** sem token é recusado (401); entrada dupla é recusada; troca de time funciona; só o host inicia; a sala trava ao iniciar; um bot assume quem sai; a vitrine é compartilhada; não é possível entrar numa sala de treino.
+  - Contraste (script no navegador que mede cada texto contra o fundo efetivo, em login, cadastro, lobby, busca, perfil, som, som mudo, treino, sala e erro de conexão): nenhum texto abaixo de 4,5:1 (3:1 para texto grande) fora dos textos sobre a cena 3D. Os botões do topo do lobby voltaram a receber clique (a coluna de amigos ficava por cima deles).
   - Deslogado: assiste à vitrine (também com token vencido); é recusado ao criar treino, ao entrar na sala social e ao entrar numa sala privada pelo código fingindo ser vitrine; a 4ª vitrine aberta é recusada (503) e o limite volta quando elas fecham.
 - **Navegador (Chrome headless com GPU):** cadastro, login, perfil e novo login; dois navegadores na mesma sala privada até a partida; o fundo do lobby; o treino; o áudio (osciladores criados no lobby e na partida).
   - Formatos: treino 2x2; sala criada em 3x3, trocada para 2x2 pelo host (o convidado vê a troca e não consegue mudar) e partida 2x2 com 2 por lado.

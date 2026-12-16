@@ -19,7 +19,7 @@ export const AddFriendForm = ({ onAdded }: AddFriendFormProps) => {
           value={code}
           maxLength={codeLength}
           onChange={(event) => changeCode(event.target.value)}
-          className="min-w-0 flex-1 rounded-xl bg-white px-3.5 py-2 font-display text-lg font-semibold tracking-[0.2em] text-ink tabular-nums ring-1 ring-ink/12 transition outline-none placeholder:font-sans placeholder:text-sm placeholder:font-medium placeholder:tracking-normal placeholder:text-ink-muted hover:ring-ink/25 focus:ring-2 focus:ring-team-a"
+          className="min-w-0 flex-1 rounded-xl bg-mist px-3.5 py-2 font-display text-lg font-semibold tracking-[0.2em] text-ink tabular-nums ring-1 ring-ink/20 transition outline-none placeholder:font-sans placeholder:text-sm placeholder:font-medium placeholder:tracking-normal placeholder:text-ink-muted hover:ring-ink/35 focus:bg-white focus:ring-2 focus:ring-team-a"
         />
         <Button type="submit" size="sm" disabled={!canSubmit}>
           <UserPlus /> Adicionar

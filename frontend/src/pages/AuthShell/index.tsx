@@ -12,7 +12,7 @@ export const AuthShell = () => {
   const wide = useWideScreen();
 
   return (
-    <main className="flex h-full bg-white">
+    <main className="flex h-full bg-mist">
       {wide && <GamePreview />}
       <div className="flex flex-1 overflow-y-auto px-6 py-10">
         <Outlet />

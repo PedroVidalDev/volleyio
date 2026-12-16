@@ -1,9 +1,11 @@
 import type { ButtonSize, ButtonVariant } from './types';
 
+/** Disabled buttons turn a flat grey with readable text (fading them made yellow-on-white illegible). */
 export const BUTTON_BASE_CLASS =
   'inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl font-display font-semibold tracking-wide ' +
   'cursor-pointer transition duration-150 focus:outline-none focus-visible:ring-4 focus-visible:ring-team-a/35 ' +
-  'disabled:pointer-events-none disabled:opacity-45 [&_svg]:h-[1.15em] [&_svg]:w-[1.15em] [&_svg]:shrink-0';
+  'disabled:pointer-events-none disabled:bg-none disabled:bg-ink/8 disabled:text-ink-muted disabled:shadow-none ' +
+  'disabled:ring-0 [&_svg]:h-[1.15em] [&_svg]:w-[1.15em] [&_svg]:shrink-0';
 
 export const BUTTON_SIZE_CLASS: Record<ButtonSize, string> = {
   sm: 'px-3.5 py-1.5 text-sm',
