@@ -36,6 +36,8 @@ import { createPlayerState, syncStateFromEngine } from '../utils/stateSync.js';
 const SEND_EVERY_TICKS = 2;
 const PRIVATE_MAX_CLIENTS = MAX_TEAM_SIZE * 2;
 const SHOWCASE_MAX_CLIENTS = 200;
+/** Each showcase runs a full bots match and anyone may open one: cap them so nobody can spawn them without limit. */
+const MAX_SHOWCASE_ROOMS = 4;
 /** The lobby showcase starts a new match this long after one ends. */
 const SHOWCASE_RESTART_SECONDS = 6;
 /** Quick match: players who have not joined by then are replaced by bots. */
@@ -51,6 +53,16 @@ export interface PublicSeat {
 
 /** Access codes of the private rooms currently open (kept unique across rooms). */
 const codesInUse = new Set<string>();
+let showcaseRooms = 0;
+
+/** Logged-out visitors may only watch the showcase (the login page shows it as a live preview). */
+const SPECTATOR_AUTH = { spectator: true } as const;
+type RoomAuth = AuthTokenPayload | typeof SPECTATOR_AUTH;
+const INVALID_SESSION_MESSAGE = 'Sessão inválida ou expirada. Entre novamente.';
+
+function isShowcaseRequest(options: unknown): boolean {
+  return typeof options === 'object' && options !== null && (options as JoinOptions).mode === RoomMode.Showcase;
+}
 
 /**
  * Authoritative 2v2/3v3/4v4 room in one of four modes:
@@ -59,7 +71,7 @@ const codesInUse = new Set<string>();
  *   bots fill the empty slots (and take over players who leave mid-match).
  * - Public (quick match): created by the matchmaker for the players it found; only they can join,
  *   on the team they were given. Starts when all of them joined (or after a timeout, with bots).
- * - Showcase: bots only, watched by the lobby as a live background.
+ * - Showcase: bots only, watched by the lobby and the login page (logged out too) as a live background.
  * Handles the Colyseus lifecycle and messages only: game rules live in MatchEngine and BotAI.
  */
 export class VolleyRoom extends Room<{ state: VolleyState }> {
@@ -69,12 +81,18 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
   private ticksSinceSend = 0;
   private botCount = 0;
   private readonly expectedSeats = new Map<string, Team>();
+  private countedAsShowcase = false;
 
-  /** Every join must carry a valid session JWT; the player's name comes from it. */
-  static async onAuth(token: string, _options: unknown, _context: AuthContext): Promise<AuthTokenPayload> {
+  /**
+   * Every join must carry a valid session JWT (the player's name comes from it), except a
+   * spectator asking for the showcase. Join options are client-controlled, so onJoin turns
+   * spectators away from every other mode.
+   */
+  static async onAuth(token: string, options: unknown, _context: AuthContext): Promise<RoomAuth> {
     const payload = token ? await container.resolve(AuthService).verifySession(token) : undefined;
-    if (!payload) throw new ServerError(401, 'Sessão inválida ou expirada. Entre novamente.');
-    return payload;
+    if (payload) return payload;
+    if (isShowcaseRequest(options)) return SPECTATOR_AUTH;
+    throw new ServerError(401, INVALID_SESSION_MESSAGE);
   }
 
   onCreate(options: JoinOptions): void {
@@ -110,6 +128,9 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
       this.maxClients = teamSize * 2;
       void this.setPrivate(true);
     } else {
+      if (showcaseRooms >= MAX_SHOWCASE_ROOMS) throw new ServerError(503, 'Muitas partidas de vitrine abertas.');
+      showcaseRooms++;
+      this.countedAsShowcase = true;
       this.maxClients = SHOWCASE_MAX_CLIENTS;
       this.fillWithBots();
       this.startMatch();
@@ -123,7 +144,8 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
 
   onJoin(client: Client): void {
     if (this.mode === RoomMode.Showcase) return;
-    const auth = client.auth as AuthTokenPayload;
+    const auth = client.auth as RoomAuth;
+    if (!('sub' in auth)) throw new ServerError(401, INVALID_SESSION_MESSAGE);
     const alreadyIn = this.clients.some(
       (other) => other !== client && (other.auth as AuthTokenPayload)?.sub === auth.sub,
     );
@@ -179,6 +201,7 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
 
   onDispose(): void {
     codesInUse.delete(this.state.code);
+    if (this.countedAsShowcase) showcaseRooms--;
   }
 
   /** Called by the social room (matchMaker.remoteRoomCall) right after creating a quick match. */
