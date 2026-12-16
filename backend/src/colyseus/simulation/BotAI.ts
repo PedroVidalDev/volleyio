@@ -60,9 +60,11 @@ const BACKUP_OFFSET = 1.6;
 /** The backup only plays balls that dropped below this height (the human clearly missed). */
 const BACKUP_SAVE_HEIGHT = 0.85;
 /**
- * Teams with a human feed them the attack: the setter sets in front of the human along the net,
- * and the human keeps that ball while a sprint can still get them there.
+ * Teams with a human share the attack: about half the sets go to the human (in front of them,
+ * along the net), the rest to a front-row bot. Back-row bots never attack.
+ * The human keeps a set made for them while a sprint can still get them there.
  */
+const HUMAN_SET_SHARE = 0.5;
 const HUMAN_SET_MAX_X = 3.4;
 const HUMAN_SET_NOISE = 0.25;
 const HUMAN_ATTACK_REACH_MARGIN = 1.5;
@@ -222,7 +224,7 @@ export class BotAI {
     plan.readyTick = this.engine.tick;
   }
 
-  private planReceive(team: Team, plan: TeamPlan, side: CourtSide): void {
+  private planReceive(team: Team, plan: TeamPlan, side: CourtSide, allowSpike = true): void {
     const e = this.engine;
     const traj = e.trajectory;
     const ownPossession = e.touchTeam === team;
@@ -236,7 +238,7 @@ export class BotAI {
 
     let style: TouchStyle = 'bump';
     let index = -1;
-    if (nextTouch === MAX_TOUCHES) {
+    if (nextTouch === MAX_TOUCHES && allowSpike) {
       index = this.findAttackSample(side);
       if (index >= 0) style = 'spike';
     }
@@ -263,10 +265,14 @@ export class BotAI {
     const attacker =
       nextTouch === MAX_TOUCHES ? this.humanAttacker(team, plan, excludeId, (index + 1) * FIXED_DT) : undefined;
     const preferred = style === 'spike' ? plan.attackerId : '';
-    const bot = this.chooseToucher(team, cx, cz, excludeId, preferred);
+    const bot = this.chooseToucher(team, cx, cz, excludeId, preferred, style === 'spike');
     const human = attacker ?? this.humanClaim(team, plan.trueContactX, plan.trueContactZ, excludeId, bot);
     const toucher = human ?? bot;
-    if (!toucher) return;
+    if (!toucher) {
+      // No front-row bot can attack it: play it over with a bump like any other ball.
+      if (style === 'spike') this.planReceive(team, plan, side, false);
+      return;
+    }
 
     plan.toucherId = toucher.id;
     plan.backupId = human && bot ? bot.id : '';
@@ -399,11 +405,13 @@ export class BotAI {
     z: number,
     excludeId: string,
     preferredId: string,
+    frontRowOnly = false,
   ): EnginePlayer | undefined {
     let best: EnginePlayer | undefined;
     let bestCost = Number.POSITIVE_INFINITY;
     for (const p of this.engine.players) {
       if (p.team !== team || p.id === excludeId || !p.isBot) continue;
+      if (frontRowOnly && !this.engine.layout.frontRow.includes(p.slot)) continue;
       let cost = Math.hypot(p.sim.x - x, p.sim.z - z);
       if (p.id === preferredId) cost -= PREFERRED_ATTACKER_BONUS;
       if (cost < bestCost) {
@@ -467,6 +475,10 @@ export class BotAI {
     }
 
     const toucher = e.getPlayer(plan.toucherId);
+    if (toucher?.isBot && plan.style === 'spike') {
+      this.yieldAttackToHuman(toucher, plan);
+      return;
+    }
     if (!toucher || toucher.isBot || !plan.backupId || plan.humanAttack) return;
     const timeLeft = (plan.contactTick - e.tick) * FIXED_DT;
     const distance = Math.hypot(toucher.sim.x - plan.trueContactX, toucher.sim.z - plan.trueContactZ);
@@ -477,19 +489,39 @@ export class BotAI {
     }
   }
 
-  /** A human teammate always gets the set (closest to the net first); otherwise a front-row bot. */
+  /**
+   * A human who gets under a set meant for a bot takes the attack: the bot (still on the ground)
+   * backs off and covers instead of jumping into them.
+   */
+  private yieldAttackToHuman(bot: EnginePlayer, plan: TeamPlan): void {
+    if (!bot.sim.grounded) return;
+    const e = this.engine;
+    const excludeId = e.lastTouchWasBlock ? '' : e.lastToucherId;
+    for (const p of e.players) {
+      if (p.team !== bot.team || p.isBot || p.id === excludeId) continue;
+      if (Math.hypot(p.sim.x - plan.trueContactX, p.sim.z - plan.trueContactZ) > HUMAN_CLAIM_RADIUS) continue;
+      plan.toucherId = p.id;
+      plan.backupId = bot.id;
+      plan.humanAttack = true;
+      return;
+    }
+  }
+
+  /**
+   * The set goes to a human teammate (closest to the net) about half the time, otherwise to a
+   * front-row bot. Back-row bots are never set.
+   */
   private chooseAttacker(team: Team, setterId: string): EnginePlayer | undefined {
     const front: EnginePlayer[] = [];
-    let fallback: EnginePlayer | undefined;
     let human: EnginePlayer | undefined;
     for (const p of this.engine.players) {
       if (p.team !== team || p.id === setterId) continue;
-      if (!p.isBot && (!human || Math.abs(p.sim.z) < Math.abs(human.sim.z))) human = p;
-      fallback ??= p;
-      if (this.engine.layout.frontRow.includes(p.slot)) front.push(p);
+      if (!p.isBot) {
+        if (!human || Math.abs(p.sim.z) < Math.abs(human.sim.z)) human = p;
+      } else if (this.engine.layout.frontRow.includes(p.slot)) front.push(p);
     }
-    if (human) return human;
-    if (front.length === 0) return fallback;
+    if (human && (front.length === 0 || Math.random() < HUMAN_SET_SHARE)) return human;
+    if (front.length === 0) return undefined;
     return front[Math.floor(Math.random() * front.length)];
   }
 
