@@ -1,33 +1,37 @@
+import * as THREE from 'three';
+
 import { toonMaterial } from '../materials/toon';
-import { Stands } from './Stands';
-import { Trees } from './Trees';
+import { Hills } from './Hills';
+import { Bowl } from './stadium/Bowl';
+import { BOARD_INSET, FLOOR_COLOR, GROUND_COLOR } from './stadium/consts';
+import { Crowd } from './stadium/Crowd';
+import { FloodLights } from './stadium/FloodLights';
+import { LedBoards } from './stadium/LedBoards';
+import { bowlPath } from './stadium/path';
 
-const GRASS_SIZE = 360;
-/** Sits below the court/free zone layers to avoid z-fighting. */
-const FLOOR_Y = -0.05;
-const STAND_LENGTH = 30;
-const STAND_DISTANCE = 11.5;
-const END_STAND_LENGTH = 18;
-const END_STAND_DISTANCE = 19;
+const GROUND_SIZE = 360;
+/** Below the court/free zone layers to avoid z-fighting. */
+const FLOOR_Y = -0.03;
+const GROUND_Y = -0.06;
 
-const grassMaterial = toonMaterial('#7ed957');
+const groundMaterial = toonMaterial(GROUND_COLOR);
+const floorMaterial = toonMaterial(FLOOR_COLOR);
+/** The arena floor fills the bowl up to the LED boards. */
+const floorGeometry = new THREE.ShapeGeometry(
+  new THREE.Shape(bowlPath(-BOARD_INSET).map((point) => new THREE.Vector2(point.x, -point.z))),
+).rotateX(-Math.PI / 2);
 
-/** Sunny park surroundings: grass, colorful bleachers full of fans and round trees. */
+/** Open-air stadium: arena floor, tiered bowl full of fans, LED boards, floodlights and far hills. */
 export const Arena = () => (
   <group>
-    <mesh rotation-x={-Math.PI / 2} position-y={FLOOR_Y} material={grassMaterial} receiveShadow>
-      <planeGeometry args={[GRASS_SIZE, GRASS_SIZE]} />
+    <mesh rotation-x={-Math.PI / 2} position-y={GROUND_Y} material={groundMaterial}>
+      <planeGeometry args={[GROUND_SIZE, GROUND_SIZE]} />
     </mesh>
-    {[-1, 1].map((sign) => (
-      <group key={`side-${sign}`} position-x={sign * STAND_DISTANCE} rotation-y={sign > 0 ? -Math.PI / 2 : Math.PI / 2}>
-        <Stands length={STAND_LENGTH} />
-      </group>
-    ))}
-    {[-1, 1].map((sign) => (
-      <group key={`end-${sign}`} position-z={sign * END_STAND_DISTANCE} rotation-y={sign > 0 ? Math.PI : 0}>
-        <Stands length={END_STAND_LENGTH} />
-      </group>
-    ))}
-    <Trees />
+    <mesh geometry={floorGeometry} material={floorMaterial} position-y={FLOOR_Y} receiveShadow />
+    <Bowl />
+    <Crowd />
+    <LedBoards />
+    <FloodLights />
+    <Hills />
   </group>
 );

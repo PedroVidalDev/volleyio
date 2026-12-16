@@ -1,11 +1,13 @@
+import { SUN_DIRECTION } from './consts';
+
 const SHADOW_EXTENT = 16;
 
-/** Bright midday sun: a warm key light for the toon bands plus a soft sky/grass fill. */
+/** Bright midday sun: a warm key light for the toon bands plus a soft sky/floor fill. */
 export const Lighting = () => (
   <>
-    <hemisphereLight args={['#ffffff', '#8fd18a', 1.15]} />
+    <hemisphereLight args={['#ffffff', '#a9bddc', 1.15]} />
     <directionalLight
-      position={[7, 18, 5]}
+      position={SUN_DIRECTION}
       intensity={2.1}
       color="#fff3df"
       castShadow

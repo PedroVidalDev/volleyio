@@ -12,6 +12,7 @@ function createCanvas(width: number, height: number): [HTMLCanvasElement, Canvas
 let netTexture: THREE.CanvasTexture | undefined;
 let ballTexture: THREE.CanvasTexture | undefined;
 let antennaTexture: THREE.CanvasTexture | undefined;
+let ledBoardTexture: THREE.CanvasTexture | undefined;
 
 /** Square mesh cell, repeated across the net band. Created once and shared. */
 export function getNetTexture(): THREE.CanvasTexture {
@@ -64,4 +65,59 @@ export function getAntennaTexture(): THREE.CanvasTexture {
   antennaTexture = new THREE.CanvasTexture(canvas);
   antennaTexture.colorSpace = THREE.SRGBColorSpace;
   return antennaTexture;
+}
+
+const LED_WIDTH = 1024;
+const LED_HEIGHT = 64;
+const LED_FONT_FACE = "'Fredoka Variable', 'Segoe UI', system-ui, sans-serif";
+const LED_FONT = `600 40px ${LED_FONT_FACE}`;
+/** Each message is a list of [text, colour] runs, spread evenly along the board. */
+const LED_MESSAGES: ReadonlyArray<ReadonlyArray<readonly [string, string]>> = [
+  [
+    ['VOLLEY', '#ffffff'],
+    ['IO', '#ffd23f'],
+  ],
+  [['SPIKE IT!', '#ff9a52']],
+  [['2×2 · 3×3 · 4×4', '#8cc8ff']],
+];
+
+function drawLedBoard(ctx: CanvasRenderingContext2D): void {
+  const gradient = ctx.createLinearGradient(0, 0, 0, LED_HEIGHT);
+  gradient.addColorStop(0, '#262d68');
+  gradient.addColorStop(1, '#141940');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, LED_WIDTH, LED_HEIGHT);
+  ctx.font = LED_FONT;
+  ctx.textBaseline = 'middle';
+  const segment = LED_WIDTH / LED_MESSAGES.length;
+  LED_MESSAGES.forEach((runs, i) => {
+    const total = runs.reduce((sum, [text]) => sum + ctx.measureText(text).width, 0);
+    let x = segment * i + (segment - total) / 2;
+    for (const [text, color] of runs) {
+      ctx.fillStyle = color;
+      ctx.fillText(text, x, LED_HEIGHT / 2 + 2);
+      x += ctx.measureText(text).width;
+    }
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+    ctx.beginPath();
+    ctx.arc(segment * (i + 1), LED_HEIGHT / 2, 5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+/** Scrolling stadium board strip (16:1), repeated along the boards. Redrawn once the display font loads. */
+export function getLedBoardTexture(): THREE.CanvasTexture {
+  if (ledBoardTexture) return ledBoardTexture;
+  const [canvas, ctx] = createCanvas(LED_WIDTH, LED_HEIGHT);
+  drawLedBoard(ctx);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.anisotropy = 8;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  ledBoardTexture = texture;
+  void document.fonts?.load(LED_FONT).then(() => {
+    drawLedBoard(ctx);
+    texture.needsUpdate = true;
+  });
+  return texture;
 }
