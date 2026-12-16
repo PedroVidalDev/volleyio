@@ -1,5 +1,6 @@
 import { Team } from '@volleyio/shared';
 import { Check, Copy, Crown, LoaderCircle, LogOut, Play, Users } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
@@ -10,15 +11,25 @@ import { TeamColumn } from './components/TeamColumn';
 import { formatOptions } from './helpers';
 import { useWaitingRoom } from './hooks/useWaitingRoom';
 
+/** The live court behind the room pulls in three.js, so it loads after the room is usable. */
+const ShowcaseView = lazy(() =>
+  import('@/game/showcase/ShowcaseView').then((module) => ({ default: module.ShowcaseView })),
+);
+
 /** Private room lobby: access code to share, format, team slots, team switching and the host's start button. */
 export const WaitingRoom = () => {
   const { code = '' } = useParams();
   const { view, error, copied, copyCode, switchTeam, start, setTeamSize, leave } = useWaitingRoom(code);
 
   return (
-    <main className="sky-background flex h-full justify-center overflow-y-auto p-6">
-      <section className="my-auto flex w-full max-w-4xl flex-col gap-5">
-        <header className="glass-panel flex animate-rise flex-wrap items-center justify-between gap-4 p-5">
+    <main className="arena-background relative flex h-full justify-center overflow-y-auto p-6">
+      <Suspense fallback={null}>
+        <ShowcaseView className="absolute inset-0" />
+      </Suspense>
+      {/* Dims the live court so the room cards stand out. */}
+      <div className="pointer-events-none absolute inset-0 bg-ink/45" />
+      <section className="relative z-10 my-auto flex w-full max-w-4xl flex-col gap-5">
+        <header className="card-panel flex animate-rise flex-wrap items-center justify-between gap-4 p-5">
           <div className="flex items-center gap-4">
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-linear-to-br from-team-b-deep to-[#e11d48] text-white">
               <Users className="h-7 w-7" />
@@ -41,17 +52,17 @@ export const WaitingRoom = () => {
         </header>
 
         {error ? (
-          <div className="glass-panel flex animate-pop flex-col items-start gap-4 p-6">
+          <div className="card-panel flex animate-pop flex-col items-start gap-4 p-6">
             <ErrorBanner message={error} />
             <Button onClick={leave}>Voltar ao lobby</Button>
           </div>
         ) : !view ? (
-          <p className="flex items-center gap-3 self-center font-display text-xl font-semibold text-ink">
+          <p className="flex items-center gap-3 self-center font-display text-xl font-semibold text-white">
             <LoaderCircle className="h-6 w-6 animate-spin" /> Entrando na sala…
           </p>
         ) : (
           <>
-            <div className="glass-panel flex animate-rise flex-wrap items-center justify-between gap-3 px-5 py-3.5 [animation-delay:60ms]">
+            <div className="card-panel flex animate-rise flex-wrap items-center justify-between gap-3 px-5 py-3.5 [animation-delay:60ms]">
               <div>
                 <p className="eyebrow">Formato</p>
                 <p className="text-sm text-ink-muted">
@@ -79,7 +90,7 @@ export const WaitingRoom = () => {
                 />
               ))}
             </div>
-            <footer className="glass-panel flex flex-wrap items-center justify-between gap-4 py-4 pr-4 pl-6">
+            <footer className="card-panel flex flex-wrap items-center justify-between gap-4 py-4 pr-4 pl-6">
               <p className="flex items-center gap-2 text-sm font-medium text-ink/70">
                 {view.isHost ? (
                   <>

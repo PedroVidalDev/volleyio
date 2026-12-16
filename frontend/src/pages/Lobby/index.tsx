@@ -16,12 +16,13 @@ import { PrivateRoomPanel } from './components/PrivateRoomPanel';
 import { QuickMatchPanel } from './components/QuickMatchPanel';
 import { SocialPanel } from './components/SocialPanel';
 import { SocialToasts } from './components/SocialToasts';
+import { BACKGROUND_FRAME_SHIFT } from './consts';
 import { trainingSubtitle } from './helpers';
 import { useLobby } from './hooks/useLobby';
 
 /** The live 3D background pulls in three.js, so it loads after the menus are already usable. */
-const LobbyBackground = lazy(() =>
-  import('./components/LobbyBackground').then((module) => ({ default: module.LobbyBackground })),
+const ShowcaseView = lazy(() =>
+  import('@/game/showcase/ShowcaseView').then((module) => ({ default: module.ShowcaseView })),
 );
 
 export const Lobby = () => {
@@ -42,9 +43,9 @@ export const Lobby = () => {
   } = useLobby();
 
   return (
-    <main className="sky-background relative flex h-full gap-6 overflow-y-auto p-6 md:pl-16">
+    <main className="arena-background relative flex h-full gap-6 overflow-y-auto p-6 md:pl-16">
       <Suspense fallback={null}>
-        <LobbyBackground />
+        <ShowcaseView frameShift={BACKGROUND_FRAME_SHIFT} className="absolute inset-0" />
       </Suspense>
       {/* Soft shade behind the menu column so the cards read well over the live court. */}
       <div className="pointer-events-none absolute inset-y-0 left-0 w-full max-w-2xl bg-linear-to-r from-ink/30 via-ink/10 to-transparent" />
@@ -53,7 +54,7 @@ export const Lobby = () => {
         <button
           type="button"
           onClick={openProfile}
-          className="glass-panel group flex cursor-pointer items-center gap-3 rounded-2xl py-1.5 pr-4 pl-1.5 transition hover:-translate-y-0.5"
+          className="card-panel group flex cursor-pointer items-center gap-3 rounded-2xl py-1.5 pr-4 pl-1.5 transition hover:-translate-y-0.5"
           title="Editar perfil"
         >
           <Avatar name={user?.name ?? ''} />
@@ -81,7 +82,7 @@ export const Lobby = () => {
           </p>
         </div>
 
-        <div className="glass-panel flex animate-rise flex-col gap-4 p-5 [animation-delay:90ms]">
+        <div className="card-panel flex animate-rise flex-col gap-4 p-5 [animation-delay:90ms]">
           <div className="flex items-center justify-between gap-4">
             <span className="eyebrow">Formato</span>
             <SegmentedControl<TeamSize>

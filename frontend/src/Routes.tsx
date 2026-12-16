@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 
 import { AuthGuard } from '@/guards/AuthGuard';
+import { AuthShell } from '@/pages/AuthShell';
 import { ForgotPassword } from '@/pages/ForgotPassword';
 import { Lobby } from '@/pages/Lobby';
 import { Login } from '@/pages/Login';
@@ -12,14 +13,16 @@ import { WaitingRoom } from '@/pages/WaitingRoom';
 /** The 3D match (three.js + R3F) is loaded on demand so the menus open instantly. */
 const Match = lazy(() => import('@/pages/Match').then((module) => ({ default: module.Match })));
 
-const matchFallback = <div className="sky-background h-full" />;
+const matchFallback = <div className="arena-background h-full" />;
 
 export const AppRoutes = () => (
   <Routes>
-    <Route path="/login" element={<Login />} />
-    <Route path="/register" element={<Register />} />
-    <Route path="/forgot-password" element={<ForgotPassword />} />
-    <Route path="/reset-password" element={<ResetPassword />} />
+    <Route element={<AuthShell />}>
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+    </Route>
     <Route
       path="/"
       element={

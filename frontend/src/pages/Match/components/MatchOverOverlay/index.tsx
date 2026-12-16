@@ -13,7 +13,7 @@ export const MatchOverOverlay = ({ rematch, onPlayAgain, onExit }: MatchOverOver
 
   return (
     <div className="absolute inset-0 flex animate-fade items-center justify-center bg-ink/35 p-6 backdrop-blur-[3px]">
-      <div className="glass-panel flex w-full max-w-sm animate-pop flex-col items-center gap-5 p-8 text-center">
+      <div className="card-panel flex w-full max-w-sm animate-pop flex-col items-center gap-5 p-8 text-center">
         <span
           className={`flex h-20 w-20 items-center justify-center rounded-3xl ${
             won

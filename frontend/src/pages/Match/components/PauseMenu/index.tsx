@@ -19,8 +19,8 @@ export const PauseMenu = ({
 }: PauseMenuProps) => {
   const copy = PAUSE_COPY[mode];
   return (
-    <div className="absolute inset-0 flex animate-fade items-center justify-center bg-ink/30 p-6 backdrop-blur-[3px]">
-      <div className="glass-panel grid w-full max-w-3xl animate-pop gap-8 p-7 md:grid-cols-[1fr_1.15fr]">
+    <div className="absolute inset-0 flex animate-fade items-center justify-center bg-ink/40 p-6 backdrop-blur-[3px]">
+      <div className="card-panel grid w-full max-w-3xl animate-pop gap-8 p-7 md:grid-cols-[1fr_1.15fr]">
         <div className="flex flex-col gap-3">
           <p className="eyebrow">{firstTime ? 'Pronto?' : 'Menu'}</p>
           <h2 className="-mt-2 font-display text-4xl font-bold text-ink">{firstTime ? copy.title : 'Pausado'}</h2>

@@ -16,15 +16,15 @@ const LOOK_HEIGHT = 0.6;
 /** How much the camera drifts toward the ball, and how quickly. */
 const BALL_FOLLOW = 0.4;
 const FOLLOW_RATE = 1.2;
-/** Aim this far to the left of the court so it sits right of the lobby menus. */
-const FRAME_SHIFT = 4.5;
 
 interface CinematicCameraProps {
   ball: BallPredictor;
+  /** Aim this far to the left of the action so the court sits right of a menu (0 = centered). */
+  frameShift: number;
 }
 
-/** Slow broadcast-style orbit around the court that softly tracks the ball (lobby background). */
-export const CinematicCamera = ({ ball }: CinematicCameraProps) => {
+/** Slow broadcast-style orbit around the court that softly tracks the ball (background views). */
+export const CinematicCamera = ({ ball, frameShift }: CinematicCameraProps) => {
   const camera = useThree((state) => state.camera);
   const target = useMemo(() => new THREE.Vector3(), []);
   const orbit = useRef({ angle: 0.9, lookX: 0, lookZ: 0 });
@@ -42,9 +42,9 @@ export const CinematicCamera = ({ ball }: CinematicCameraProps) => {
     );
     // Camera right vector is (cos, 0, -sin) of the orbit angle: look left of the action.
     target.set(
-      state.lookX - Math.cos(state.angle) * FRAME_SHIFT,
+      state.lookX - Math.cos(state.angle) * frameShift,
       LOOK_HEIGHT,
-      state.lookZ + Math.sin(state.angle) * FRAME_SHIFT,
+      state.lookZ + Math.sin(state.angle) * frameShift,
     );
     camera.lookAt(target);
   });

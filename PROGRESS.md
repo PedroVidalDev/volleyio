@@ -62,13 +62,15 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 - **Contas:**
   - `services/` (cliente HTTP com Bearer, auth, user) e `storage/authToken.ts` (`volleyio@token`).
   - `AuthContext`, `AuthGuard` e páginas `Login/` e `Register/`.
+  - `AuthShell/`: rota de layout das páginas de conta (login, cadastro, esqueci a senha, nova senha). Em telas `lg+`, a partida de bots ao vivo fica à esquerda com o texto de apresentação embaixo, e o formulário à direita; a prévia continua montada ao trocar de página e nem é carregada em telas estreitas.
+  - A vitrine aceita espectadores deslogados (só ela: o `onJoin` recusa quem não tem sessão em qualquer outro modo) e tem no máximo 4 salas abertas, para ninguém criar partidas de bots sem limite.
   - `ProfileModal`, aberto pelo card de perfil no lobby.
 - **Salas:**
   - `colyseus/client.ts` cobre criar treino ou privada, entrar por código, vitrine e mensagens de erro amigáveis.
   - `colyseus/roomSession.ts` mantém a sala privada entre a sala de espera e a partida; ela é deixada pelo lobby ou pelo botão "Sair".
   - Página `WaitingRoom/` (`/room/:code`): código grande, Copiar, formato (só o host muda), slots do formato, trocar time, Iniciar (host).
   - `Match` (`/training` e `/room/:code/play`) com variações de menu por modo.
-- **Lobby:** partida de bots ao vivo ao fundo (`MatchRuntime` em modo espectador + `CinematicCamera` orbitando). O menu é uma coluna compacta com seletor de formato, e a cena 3D é carregada sob demanda.
+- **Lobby:** partida de bots ao vivo ao fundo (`game/showcase/ShowcaseView`: `MatchRuntime` em modo espectador + `CinematicCamera` orbitando). O menu é uma coluna compacta com seletor de formato, e a cena 3D é carregada sob demanda. A mesma vista fica atrás da sala de espera (escurecida) e no login.
   - **Partida rápida**, com status da busca ao vivo e o botão Cancelar.
   - Painel **Amigos** (desktop, `lg+`): código com Copiar, adicionar por código, pedidos recebidos e enviados, online/offline, Convidar e remover em dois cliques.
   - Card da **party**, com coroa no líder, remover membro e sair.
@@ -79,7 +81,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - Arquibancada em anel com cantos arredondados (`ExtrudeGeometry` com bevel e normais suavizadas, um único mesh com cores por vértice), azul/laranja por lado e amarela na rede.
   - Torcida instanciada (~1.300 torcedores) animada no shader: pulo e "ola", sem atualizar matrizes por frame.
   - Placas de LED rolando, torres de refletores, sol no céu, nuvens lisas e colinas ao fundo.
-- **UI:** painéis de vidro (`.glass-panel`), HUD escuro translúcido (`.hud-panel`), Inter no texto e Fredoka nos títulos, ícones `lucide-react`, animações curtas de entrada (respeitam `prefers-reduced-motion`). Componentes novos: `Logo`, `SegmentedControl`; `Button` ganhou `size`.
+- **UI:** cartões brancos sólidos (`.card-panel`, a quadra atrás não tinge mais o cartão), fundo de arena noturna (`.arena-background`) nas telas sem 3D, HUD escuro translúcido (`.hud-panel`), Inter no texto e Fredoka nos títulos, ícones `lucide-react`, animações curtas de entrada (respeitam `prefers-reduced-motion`). Componentes novos: `Logo`, `SegmentedControl`; `Button` ganhou `size`.
 - **Áudio** (`game/audio/`): `AudioManager` com SFX procedurais e música do lobby.
   - SFX: manchete, corte, bloqueio, defesa, peixinho, pulo, saque, rede, chão, apitos, jingles de ponto, vitória/derrota e estamina.
   - Override por arquivo em `public/audio/<nome>.ogg|.mp3`.
@@ -108,6 +110,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - frontend: typecheck + lint + 4 testes + build
 - **REST via curl:** cadastro, duplicado (409), validação (400), login errado (401), perfil, edição sem senha atual (403).
 - **Salas via SDK em Node:** sem token é recusado (401); entrada dupla é recusada; troca de time funciona; só o host inicia; a sala trava ao iniciar; um bot assume quem sai; a vitrine é compartilhada; não é possível entrar numa sala de treino.
+  - Deslogado: assiste à vitrine (também com token vencido); é recusado ao criar treino, ao entrar na sala social e ao entrar numa sala privada pelo código fingindo ser vitrine; a 4ª vitrine aberta é recusada (503) e o limite volta quando elas fecham.
 - **Navegador (Chrome headless com GPU):** cadastro, login, perfil e novo login; dois navegadores na mesma sala privada até a partida; o fundo do lobby; o treino; o áudio (osciladores criados no lobby e na partida).
   - Formatos: treino 2x2; sala criada em 3x3, trocada para 2x2 pelo host (o convidado vê a troca e não consegue mudar) e partida 2x2 com 2 por lado.
 - **Bots em volta do humano** (simulação headless de 10 min com um humano parado na rede): levantadas para o humano 9/55 → 49/56; cortes de bot no 3º toque 29 → 3; bot mais próximo do humano durante o ataque dele: 1,52 m.

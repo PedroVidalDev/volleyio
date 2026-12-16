@@ -19,15 +19,17 @@ import { SpikeTelegraph } from './SpikeTelegraph';
 
 interface MatchSceneProps {
   runtime: MatchRuntime;
-  /** Lobby background: orbiting broadcast camera instead of the player's camera and aim. */
+  /** Background views: orbiting broadcast camera instead of the player's camera and aim. */
   showcase?: boolean;
+  /** Showcase only: aims this far left of the action so the court sits right of a menu. */
+  frameShift?: number;
 }
 
 /** Runs before every other frame subscriber so all components read this frame's state. */
 const RUNTIME_FRAME_PRIORITY = -1;
 
 /** Full 3D match scene. Mounted once; everything dynamic updates imperatively in useFrame. */
-export const MatchScene = ({ runtime, showcase = false }: MatchSceneProps) => {
+export const MatchScene = ({ runtime, showcase = false, frameShift = 0 }: MatchSceneProps) => {
   useFrame((_, dt) => runtime.update(dt), RUNTIME_FRAME_PRIORITY);
 
   return (
@@ -45,7 +47,7 @@ export const MatchScene = ({ runtime, showcase = false }: MatchSceneProps) => {
       <LandingIndicator ball={runtime.ball} />
       <SpikeTelegraph telegraph={runtime.telegraph} />
       {showcase ? (
-        <CinematicCamera ball={runtime.ball} />
+        <CinematicCamera ball={runtime.ball} frameShift={frameShift} />
       ) : (
         <>
           <AimReticle aim={runtime.aim} />

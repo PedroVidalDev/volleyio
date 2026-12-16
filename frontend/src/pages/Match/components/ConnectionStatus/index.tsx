@@ -10,8 +10,8 @@ export const ConnectionStatus = ({ connectingLabel, status, error, onExit }: Con
   const failed = status === 'error' || status === 'closed';
 
   return (
-    <div className="sky-background absolute inset-0 flex items-center justify-center p-6">
-      <div className="glass-panel flex max-w-md animate-pop flex-col items-center gap-4 p-8 text-center">
+    <div className="arena-background absolute inset-0 flex items-center justify-center p-6">
+      <div className="card-panel flex max-w-md animate-pop flex-col items-center gap-4 p-8 text-center">
         {failed ? (
           <>
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-red-100 text-red-600">

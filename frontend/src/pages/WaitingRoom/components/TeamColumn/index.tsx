@@ -11,7 +11,7 @@ export const TeamColumn = ({ team, seats, teamSize, canJoin, onJoin }: TeamColum
   const free = Math.max(0, teamSize - seats.length);
 
   return (
-    <div className="glass-panel flex animate-rise flex-col overflow-hidden [animation-delay:120ms]">
+    <div className="card-panel flex animate-rise flex-col overflow-hidden [animation-delay:120ms]">
       <div className={`flex items-center justify-between px-5 py-3.5 text-white ${style.header}`}>
         <h2 className="font-display text-xl font-semibold">{style.label}</h2>
         <span className="rounded-full bg-white/25 px-2.5 py-0.5 text-xs font-bold tabular-nums">

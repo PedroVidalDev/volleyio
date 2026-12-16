@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { joinShowcaseRoom, type MatchRoom } from '@/colyseus/client';
-import { MatchRuntime } from '@/game/runtime/MatchRuntime';
+import { MatchRuntime } from '../runtime/MatchRuntime';
 
-/** Watches the shared bots-only showcase match as a spectator; leaves it on unmount. */
+/** Watches the shared bots-only showcase match as a spectator (logged out too); leaves it on unmount. */
 export function useShowcaseRuntime() {
   const hostRef = useRef<HTMLDivElement>(null);
   const [runtime, setRuntime] = useState<MatchRuntime | null>(null);
@@ -25,7 +25,7 @@ export function useShowcaseRuntime() {
         setRuntime(created);
       })
       .catch(() => {
-        // No server: the lobby simply keeps its plain sky background.
+        // No server: the page simply keeps its plain background.
       });
 
     return () => {

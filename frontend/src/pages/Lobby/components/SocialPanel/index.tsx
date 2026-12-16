@@ -18,7 +18,7 @@ export const SocialPanel = () => {
   const { overview, loaded, error, busyId, reload, accept, removeRequest, remove } = friends;
 
   return (
-    <aside className="glass-panel relative z-10 flex max-h-full w-80 shrink-0 animate-rise flex-col gap-4 overflow-y-auto p-4 [animation-delay:140ms]">
+    <aside className="card-panel relative z-10 flex max-h-full w-80 shrink-0 animate-rise flex-col gap-4 overflow-y-auto p-4 [animation-delay:140ms]">
       <h2 className="flex items-center gap-2 px-1 font-display text-xl font-semibold text-ink">
         <UsersRound className="h-5 w-5 text-team-a-deep" /> Amigos
       </h2>

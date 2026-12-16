@@ -13,6 +13,7 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
   - **Leitura Espacial em 3D:** indicador dinâmico do ponto de queda da bola no chão + sombra projetada + seta flutuante sobre a cabeça do jogador local.
 - **Lobby estilo Minecraft:**
   - Cena 3D ativa ao fundo exibindo uma **partida 4x4 em tempo real entre bots** enquanto você navega pelos menus.
+  - A mesma partida ao vivo aparece atrás da sala privada e na **tela de login/cadastro**: prévia do jogo à esquerda, com um texto de apresentação embaixo, e o formulário à direita (antes de entrar, só dá para assistir).
 - **Estádio a céu aberto:**
   - Arquibancada curva e lisa nas cores dos times: azul atrás do time azul, laranja atrás do laranja e amarelo na linha da rede.
   - Torcida instanciada que pula e faz "ola", placas de LED rolando, torres de refletores, sol suave e colinas ao longe.
@@ -96,7 +97,7 @@ volleyio/
         ├── contexts/                 # AuthContext (sessão) e AudioSettingsContext (volumes)
         ├── game/                     # Cena 3D (quadra, bonecos, câmera, predição, bots do lobby e AudioManager)
         ├── guards/AuthGuard/         # Proteção de rotas autenticadas
-        ├── pages/                    # Login/, Register/, ForgotPassword/, ResetPassword/, Lobby/, WaitingRoom/, Match/
+        ├── pages/                    # AuthShell/ (moldura do login), Login/, Register/, ForgotPassword/, ResetPassword/, Lobby/, WaitingRoom/, Match/
         ├── services/                 # Cliente HTTP e serviços tipados (auth, user, friends)
         ├── storage/                  # Persistência encapsulada no browser (token, volumes)
         ├── utils/                    # Utilitários puros compartilhados
