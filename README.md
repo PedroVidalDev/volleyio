@@ -24,7 +24,7 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
   - Convide amigos online para a sua **party** (até 4). O líder busca partida rápida ou cria uma sala privada, e a party entra junto.
 - **Modo de Treino com Bots (Teste Local Imediato):**
   - Escolha o formato (**2x2**, **3x3** ou **4x4**) e entre com 1 clique: você + bots aliados contra um time de bots, para treinar sem precisar de outros jogadores online.
-  - Os bots têm funções definidas em volta de você: o levantador levanta para você atacar, a cobertura fica atrás e ninguém invade o seu espaço.
+  - Os bots têm funções definidas em volta de você: o levantador divide as bolas entre você e os bots da rede, os bots do fundo nunca atacam, a cobertura fica atrás e ninguém invade o seu espaço (se você chegar numa bola levantada para um bot, ele cede).
 - **Salas Privadas com Código de Acesso:**
   - Crie uma sala no formato escolhido, copie o código curto e convide amigos. O host pode trocar o formato na sala de espera; vagas vazias são preenchidas automaticamente por bots.
 - **Contas e Perfil Simples:**
@@ -69,6 +69,7 @@ volleyio/
 ├── AGENTS.md                         # Diretrizes de arquitetura e padrões de código
 ├── PROMPT.md                         # Especificação completa e plano de implementação
 ├── package.json                      # Workspaces e script unificado de dev local
+├── .env.example                      # Todas as variáveis a definir antes do deploy
 ├── shared/
 │   └── src/
 │       ├── constants/                # Dimensões da quadra, estamina e formações 2x2/3x3/4x4
@@ -146,6 +147,8 @@ Opcional: `frontend/.env` com `VITE_SERVER_URL` (padrão `http://localhost:2567`
 - `MAIL_FROM`, o remetente.
 
 Qualquer provedor SMTP serve (Gmail com senha de app, Brevo, Mailgun, SES…). O link aponta para `CLIENT_ORIGIN`.
+
+**Deploy:** o [`.env.example`](./.env.example) da raiz lista todas as variáveis de produção (backend em tempo de execução, `VITE_SERVER_URL` no build do frontend), com o que cada uma faz.
 
 ### 3. Criar o banco SQLite
 

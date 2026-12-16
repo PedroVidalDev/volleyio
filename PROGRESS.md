@@ -30,7 +30,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
     - Quem sai no meio da partida vira bot; o host pede revanche ao fim.
   - **Vitrine:** partida só de bots compartilhada (`filterBy(['mode'])` + `joinOrCreate`), reinicia sozinha. Treino e Privada são `setPrivate(true)`.
 - `MatchEngine` a 60 Hz e telegraph de corte. Formação, linha de frente, sacador e rodízio vêm de `TEAM_LAYOUTS[teamSize]` (`shared/constants/match.ts`).
-- `BotAI` com funções definidas em volta de um humano: o levantador sempre levanta para ele, a cobertura fica ~3 m atrás e só salva bola longe dele, e bots mantêm 2,2 m de distância. Em 2x2/3x3 os bots bloqueiam menos e erram mais bola forte, para os rallies não ficarem infinitos.
+- `BotAI` com funções definidas em volta de um humano: o levantador divide as levantadas entre ele (~metade) e os bots da rede; bots do fundo nunca atacam; se o humano chega embaixo de uma bola levantada para um bot, o bot cede e cobre. A cobertura fica ~3 m atrás e só salva bola longe dele, e bots mantêm 2,2 m de distância. Em 2x2/3x3 os bots bloqueiam menos e erram mais bola forte, para os rallies não ficarem infinitos.
 
 ### 2.1 Recuperação de conta, amigos, party e partida rápida
 
@@ -111,6 +111,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 - **Navegador (Chrome headless com GPU):** cadastro, login, perfil e novo login; dois navegadores na mesma sala privada até a partida; o fundo do lobby; o treino; o áudio (osciladores criados no lobby e na partida).
   - Formatos: treino 2x2; sala criada em 3x3, trocada para 2x2 pelo host (o convidado vê a troca e não consegue mudar) e partida 2x2 com 2 por lado.
 - **Bots em volta do humano** (simulação headless de 10 min com um humano parado na rede): levantadas para o humano 9/55 → 49/56; cortes de bot no 3º toque 29 → 3; bot mais próximo do humano durante o ataque dele: 1,52 m.
+- **Ataque dos bots aliados** (simulação headless de 10 min, 4x4, humano parado): cortes de bots da rede 3 → 20 em 57 levantadas; cortes de bots do fundo 4 → 0. Com um humano que corre para toda levantada (3 rodadas de 10 min em 4x4 e em 3x3): cortes de bot a menos de 1,6 m dele 27 → 0.
 
 ## Não concluído / próximos passos sugeridos
 
