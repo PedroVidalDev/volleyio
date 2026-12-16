@@ -60,11 +60,13 @@ const BACKUP_OFFSET = 1.6;
 /** The backup only plays balls that dropped below this height (the human clearly missed). */
 const BACKUP_SAVE_HEIGHT = 0.85;
 /**
- * Teams with a human share the attack: about half the sets go to the human (in front of them,
- * along the net), the rest to a front-row bot. Back-row bots never attack.
- * The human keeps a set made for them while a sprint can still get them there.
+ * Teams with a human share the attack: when the human is near the net, about half the sets go to
+ * them (in front of them, along the net), the rest to a front-row bot. A human playing in the back
+ * is not set (they receive). Back-row bots never attack. The human keeps a set made for them while
+ * a sprint can still get them there; once it cannot, a front-row bot attacks it instead.
  */
 const HUMAN_SET_SHARE = 0.5;
+const HUMAN_ATTACK_MAX_DEPTH = 4.6;
 const HUMAN_SET_MAX_X = 3.4;
 const HUMAN_SET_NOISE = 0.25;
 const HUMAN_ATTACK_REACH_MARGIN = 1.5;
@@ -479,9 +481,17 @@ export class BotAI {
       this.yieldAttackToHuman(toucher, plan);
       return;
     }
-    if (!toucher || toucher.isBot || !plan.backupId || plan.humanAttack) return;
+    if (!toucher || toucher.isBot || !plan.backupId) return;
     const timeLeft = (plan.contactTick - e.tick) * FIXED_DT;
     const distance = Math.hypot(toucher.sim.x - plan.trueContactX, toucher.sim.z - plan.trueContactZ);
+    if (plan.humanAttack) {
+      // The human the set was made for can no longer get there, even sprinting: a bot plays it.
+      if (distance > SPRINT_SPEED * Math.max(timeLeft, 0) + HUMAN_ATTACK_REACH_MARGIN) {
+        plan.attackerId = '';
+        this.replanNow(team);
+      }
+      return;
+    }
     const reachable = Math.max(HUMAN_CLAIM_RADIUS, WALK_SPEED * Math.max(timeLeft, 0) + 0.6);
     if (distance > reachable) {
       plan.toucherId = plan.backupId;
@@ -508,8 +518,8 @@ export class BotAI {
   }
 
   /**
-   * The set goes to a human teammate (closest to the net) about half the time, otherwise to a
-   * front-row bot. Back-row bots are never set.
+   * A human teammate near the net (the closest one) gets about half the sets; a human playing in
+   * the back is left to receive. The other sets go to a front-row bot; back-row bots are never set.
    */
   private chooseAttacker(team: Team, setterId: string): EnginePlayer | undefined {
     const front: EnginePlayer[] = [];
@@ -520,8 +530,9 @@ export class BotAI {
         if (!human || Math.abs(p.sim.z) < Math.abs(human.sim.z)) human = p;
       } else if (this.engine.layout.frontRow.includes(p.slot)) front.push(p);
     }
-    if (human && (front.length === 0 || Math.random() < HUMAN_SET_SHARE)) return human;
-    if (front.length === 0) return undefined;
+    if (front.length === 0) return human;
+    const humanAtNet = human !== undefined && Math.abs(human.sim.z) <= HUMAN_ATTACK_MAX_DEPTH;
+    if (humanAtNet && Math.random() < HUMAN_SET_SHARE) return human;
     return front[Math.floor(Math.random() * front.length)];
   }
 
