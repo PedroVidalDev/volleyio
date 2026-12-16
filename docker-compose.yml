@@ -1,0 +1,42 @@
+# Everything VolleyIO's API needs, on one machine. There is no Postgres or Redis: the database is
+# a SQLite file inside the `volleyio-data` volume. The only extra service is Mailpit, a local
+# SMTP server that catches the password-recovery e-mails (inbox at http://localhost:8025).
+#
+#   cp .env.example .env    # set at least JWT_SECRET (and CLIENT_ORIGIN for your frontend)
+#   docker compose up -d --build
+#
+# API: http://localhost:2567 (REST + WebSocket). Run the frontend with `npm run dev` or any
+# static host built with VITE_SERVER_URL=http://localhost:2567.
+name: volleyio
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: volleyio-api
+    init: true
+    restart: unless-stopped
+    ports:
+      - '${PORT:-2567}:2567'
+    environment:
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:5173}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (see .env.example)}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_SECURE: 'false'
+      MAIL_FROM: ${MAIL_FROM:-VolleyIO <no-reply@volleyio.local>}
+    volumes:
+      - volleyio-data:/data
+    depends_on:
+      - mailpit
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - '8025:8025'
+
+volumes:
+  volleyio-data:

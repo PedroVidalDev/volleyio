@@ -71,12 +71,15 @@ volleyio/
 ├── PROMPT.md                         # Especificação completa e plano de implementação
 ├── package.json                      # Workspaces e script unificado de dev local
 ├── .env.example                      # Todas as variáveis a definir antes do deploy
+├── docker-compose.yml                # API + Mailpit (SMTP local) para rodar tudo numa máquina
+├── docker-compose.prod.yml           # Só a API, para a VM de produção
 ├── shared/
 │   └── src/
 │       ├── constants/                # Dimensões da quadra, estamina e formações 2x2/3x3/4x4
 │       ├── physics/                  # Física determinística da bola, rede e movimentação
 │       └── types/                    # Contratos de input, ações, equipes e mensagens
 ├── backend/
+│   ├── Dockerfile                    # Imagem da API (build a partir da raiz do repositório)
 │   ├── prisma/                       # Schema SQLite e migrações
 │   ├── .env.example                  # PORT, CLIENT_ORIGIN, DATABASE_URL, JWT_SECRET, SMTP_*
 │   └── src/
@@ -194,6 +197,24 @@ Dica: use **Shift** para correr (Ctrl também funciona, mas Ctrl+W fecha a aba d
 
 As salas Colyseus exigem o mesmo token JWT (verificado em `onAuth`); o nome do jogador vem do token.
 A sala `social` (uma conexão por jogador durante toda a sessão) cuida da presença dos amigos, da party, dos convites e da fila da partida rápida.
+
+### Docker (API)
+
+A API não depende de Postgres, Redis nem outro serviço de banco ou cache. As contas ficam num arquivo **SQLite** no volume `volleyio-data`, e o Colyseus roda num único processo. O único serviço externo é um **SMTP** para o e-mail de recuperação de senha.
+
+- `docker-compose.yml`: tudo numa máquina, a API e o **Mailpit** (SMTP local que captura os e-mails; caixa de entrada em http://localhost:8025).
+- `docker-compose.prod.yml`: **só a API**, para a VM. O e-mail sai pelo provedor SMTP configurado no `.env`.
+
+```bash
+cp .env.example .env    # preencha JWT_SECRET, CLIENT_ORIGIN e (em produção) SMTP_*
+docker compose up -d --build                              # local: API + Mailpit
+docker compose -f docker-compose.prod.yml up -d --build   # VM: só a API
+```
+
+- **Na subida:** a imagem aplica as migrações (`prisma migrate deploy`) e inicia o servidor na porta 2567 (REST + WebSocket). A porta do host é `PORT`, e o `/health` serve de healthcheck.
+- **HTTPS:** coloque um proxy reverso (Caddy, Nginx) na frente, com upgrade de WebSocket. Gere o frontend com `VITE_SERVER_URL` apontando para esse endereço.
+- **Frontend:** é estático (`npm run build --workspace=frontend` gera `frontend/dist`) e pode ficar em qualquer hospedagem estática.
+- **Backup:** faça backup do volume `volleyio-data`.
 
 ### Sons personalizados
 

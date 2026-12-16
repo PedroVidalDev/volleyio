@@ -1,0 +1,17 @@
+# Only what the API image needs is sent to the Docker build.
+.git
+.github
+.claude
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+**/*.db
+**/*.db-journal
+**/coverage
+# The frontend is not part of the API image: only its manifest is needed (npm workspaces).
+frontend/*
+!frontend/package.json
+*.md

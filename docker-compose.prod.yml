@@ -1,0 +1,41 @@
+# Only the API, for the production VM. No database or cache containers are needed: accounts live
+# in a SQLite file on the `volleyio-data` volume (back it up), and e-mail goes through the SMTP
+# provider set in .env. Values come from the .env file next to this one (see .env.example).
+#
+#   cp .env.example .env    # fill CLIENT_ORIGIN, JWT_SECRET and the SMTP_* values
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Put an HTTPS reverse proxy (Caddy, Nginx, ...) in front of port 2567, with WebSocket upgrades
+# enabled, and build the frontend with VITE_SERVER_URL set to that https address.
+name: volleyio
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: volleyio-api
+    init: true
+    restart: unless-stopped
+    ports:
+      - '${PORT:-2567}:2567'
+    environment:
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:?set CLIENT_ORIGIN in .env (public URL of the frontend)}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (see .env.example)}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-VolleyIO <no-reply@volleyio.local>}
+    volumes:
+      - volleyio-data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+volumes:
+  volleyio-data:
