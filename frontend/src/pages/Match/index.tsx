@@ -11,7 +11,7 @@ import { useMatchControls } from './hooks/useMatchControls';
 import { useMatchSession } from './hooks/useMatchSession';
 import type { MatchProps } from './types';
 
-/** Live match view (2v2, 3v3 or 4v4): "Treino com Bots", a private room started from the waiting room or a quick match. */
+/** Live match view (2v2, 3v3 or 4v4): "Treino com Bots", a private room started from its lobby card or a quick match. */
 export const Match = ({ mode }: MatchProps) => {
   const { hostRef, runtime, status, error } = useMatchSession(mode);
   const controls = useMatchControls(runtime, mode);

@@ -2,8 +2,8 @@ import { Keyboard, LogOut, Play, RefreshCcw, RotateCcw, Volume2 } from 'lucide-r
 
 import { AudioSettingsPanel } from '@/components/AudioSettingsPanel';
 import { Button } from '@/components/Button';
+import { ControlsList } from '@/components/ControlsList';
 
-import { ControlsList } from './components/ControlsList';
 import { PAUSE_COPY } from './consts';
 import type { PauseMenuProps } from './types';
 

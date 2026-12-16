@@ -3,22 +3,22 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { describeRoomError, type MatchRoom } from '@/colyseus/client';
-import { connectToRoom, leaveHeldRoom } from '@/colyseus/roomSession';
-import { useAudioSettingsContext } from '@/contexts/AudioSettingsContext';
-import { useGameAudio } from '@/game/audio/useGameAudio';
+import { connectToRoom } from '@/colyseus/roomSession';
 
 import { COPIED_FEEDBACK_MS } from '../consts';
-import { buildWaitingRoomView } from '../helpers';
-import type { WaitingRoomView } from '../types';
+import { buildRoomView } from '../helpers';
+import type { RoomView } from '../types';
 
-/** Joins (or reuses) the private room, mirrors its slots and follows everyone into the match. */
-export function useWaitingRoom(code: string) {
+/**
+ * Joins (or reuses) the private room, mirrors its slots and follows everyone into the match.
+ * The room is left by the lobby once the URL is no longer /room/:code ("Voltar" or browser back).
+ */
+export function useRoomPanel(code: string) {
   const navigate = useNavigate();
   const roomRef = useRef<MatchRoom | null>(null);
-  const [view, setView] = useState<WaitingRoomView | null>(null);
+  const [view, setView] = useState<RoomView | null>(null);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
-  useGameAudio(useAudioSettingsContext().settings, true);
 
   useEffect(() => {
     let cancelled = false;
@@ -26,7 +26,7 @@ export function useWaitingRoom(code: string) {
     const onState = (state: MatchStateView) => {
       if (!room || !state.players) return; // the first full state has not arrived yet
       if (state.started) navigate(`/room/${code}/play`, { replace: true });
-      else setView(buildWaitingRoomView(state, room.sessionId));
+      else setView(buildRoomView(state, room.sessionId));
     };
     const onLeave = () => {
       if (!cancelled) setError('A conexão com a sala foi encerrada.');
@@ -67,9 +67,5 @@ export function useWaitingRoom(code: string) {
     switchTeam: () => roomRef.current?.send(ClientMessage.RoomSwitchTeam),
     start: () => roomRef.current?.send(ClientMessage.RoomStart),
     setTeamSize: (size: TeamSize) => roomRef.current?.send(ClientMessage.RoomSetTeamSize, size),
-    leave: () => {
-      leaveHeldRoom();
-      navigate('/');
-    },
   };
 }

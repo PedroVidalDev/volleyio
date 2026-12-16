@@ -21,7 +21,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - Trocar e-mail ou senha exige a senha atual; toda edição devolve um token novo.
   - `UserEntity.toDto()` nunca expõe o hash.
 - **`VolleyRoom`** (Colyseus): `static onAuth` valida o JWT em toda entrada, e o nome do jogador vem do token.
-  - **Formatos 2x2, 3x3 e 4x4:** `JoinOptions.teamSize` na criação; o host troca o formato na sala de espera (`room:setTeamSize`) se todos os times couberem. A vitrine é sempre 4x4.
+  - **Formatos 2x2, 3x3 e 4x4:** `JoinOptions.teamSize` na criação; o host troca o formato na sala (`room:setTeamSize`) se todos os times couberem. A vitrine é sempre 4x4.
   - **Treino:** 1 humano + bots contra um time de bots, pausável.
   - **Privada:**
     - O código de 6 caracteres é o próprio `roomId` (`joinById`).
@@ -67,10 +67,11 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - `ProfileModal`, aberto pelo card de perfil no lobby.
 - **Salas:**
   - `colyseus/client.ts` cobre criar treino ou privada, entrar por código, vitrine e mensagens de erro amigáveis.
-  - `colyseus/roomSession.ts` mantém a sala privada entre a sala de espera e a partida; ela é deixada pelo lobby ou pelo botão "Sair".
-  - Página `WaitingRoom/` (`/room/:code`): código grande, Copiar, formato (só o host muda), slots do formato, trocar time, Iniciar (host).
+  - `colyseus/roomSession.ts` mantém a sala privada entre o card da sala e a partida; ela é deixada quando o lobby sai de `/room/:code` (Voltar ou o voltar do navegador) ou pelo botão "Sair".
+  - Sala privada como etapa do card do lobby (`Lobby/components/RoomPanel`, rota `/room/:code` renderizando o mesmo `Lobby`, que fica montado): Voltar, código grande, Copiar, formato (só o host muda), slots do formato, trocar time, Iniciar (host).
+  - Treino também é etapa do card (`TrainingPanel`: formato, controles, Jogar). O clique em Jogar segue para `/training` com `AUTO_START_STATE`, e a partida captura o mouse na hora; se o navegador recusar, o menu "Pronto?" aparece como antes.
   - `Match` (`/training` e `/room/:code/play`) com variações de menu por modo.
-- **Lobby:** partida de bots ao vivo ao fundo (`game/showcase/ShowcaseView`: `MatchRuntime` em modo espectador + `CinematicCamera` orbitando). O menu é uma coluna compacta com seletor de formato, e a cena 3D é carregada sob demanda. A mesma vista fica atrás da sala de espera (escurecida) e no login.
+- **Lobby:** partida de bots ao vivo ao fundo (`game/showcase/ShowcaseView`: `MatchRuntime` em modo espectador + `CinematicCamera` orbitando). O menu é uma coluna compacta com seletor de formato, e a cena 3D é carregada sob demanda. A mesma vista fica no login; treino e sala privada substituem o card de modos (com Voltar), sem trocar de tela.
   - **Partida rápida**, com status da busca ao vivo e o botão Cancelar.
   - Painel **Amigos** (desktop, `lg+`): código com Copiar, adicionar por código, pedidos recebidos e enviados, online/offline, Convidar e remover em dois cliques.
   - Card da **party**, com coroa no líder, remover membro e sair.
@@ -131,7 +132,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
    - O painel de amigos só aparece em telas `lg+`; em telas menores falta um botão para abri-lo.
 3. **Jogador entrando numa partida em andamento:** hoje a sala trava ao iniciar. Uma opção é substituir um bot do time com menos humanos.
 4. **Som de rede** é uma heurística no cliente (a bola desacelera ou inverte na rede). Para precisão, o servidor pode transmitir um evento `NetHit`; `MatchEngine` já detecta via `BallEvent.NetHit`.
-5. **Música da partida** e ambiente de torcida (hoje só há música no lobby e na sala de espera).
+5. **Música da partida** e ambiente de torcida (hoje só há música no lobby, inclusive com a sala privada aberta).
 6. **Segurança:**
    - Rate limit em `/auth/login` e `/users`.
    - Política de senha mais forte para produção.

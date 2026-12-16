@@ -1,6 +1,6 @@
 import { DEFAULT_TEAM_SIZE, type TeamSize } from '@volleyio/shared';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useMatch, useNavigate } from 'react-router';
 
 import { leaveHeldRoom } from '@/colyseus/roomSession';
 import { clearDestination, connectSocial, disconnectSocial } from '@/colyseus/social';
@@ -8,9 +8,11 @@ import { useSocialStore } from '@/colyseus/socialStore';
 import { useAudioSettingsContext } from '@/contexts/AudioSettingsContext';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { useGameAudio } from '@/game/audio/useGameAudio';
+import { AUTO_START_STATE } from '@/utils/matchStart';
 
 import { DESTINATION_TTL_MS } from '../consts';
 import { destinationPath } from '../helpers';
+import type { LobbyStep } from '../types';
 
 export function useLobby() {
   const navigate = useNavigate();
@@ -19,11 +21,17 @@ export function useLobby() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [soundOpen, setSoundOpen] = useState(false);
   const [teamSize, setTeamSize] = useState<TeamSize>(DEFAULT_TEAM_SIZE);
+  const [trainingOpen, setTrainingOpen] = useState(false);
+  // A private room is a step of the lobby card, kept in the URL so friends and parties can be sent to it.
+  const roomCode = useMatch('/room/:code')?.params.code;
+  const step: LobbyStep = roomCode ? 'room' : trainingOpen ? 'training' : 'modes';
   const destination = useSocialStore((state) => state.destination);
   useGameAudio(audioSettings, true);
 
-  // Back in the lobby: any private room still held (waiting room or match) is left.
-  useEffect(() => leaveHeldRoom(), []);
+  // Outside a room (lobby opened, "Voltar" or the browser back button): a private room still held is left.
+  useEffect(() => {
+    if (!roomCode) leaveHeldRoom();
+  }, [roomCode]);
   // Friends presence, parties and quick match: the connection then stays open until logout.
   useEffect(() => connectSocial(), []);
 
@@ -50,6 +58,11 @@ export function useLobby() {
     updateAudioSettings,
     teamSize,
     setTeamSize,
-    startTraining: () => navigate(`/training?size=${teamSize}`),
+    step,
+    roomCode,
+    openTraining: () => setTrainingOpen(true),
+    closeTraining: () => setTrainingOpen(false),
+    startTraining: () => navigate(`/training?size=${teamSize}`, { state: AUTO_START_STATE }),
+    closeRoom: () => navigate('/', { replace: true }),
   };
 }

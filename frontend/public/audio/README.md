@@ -6,7 +6,7 @@ Ele é carregado automaticamente; os sons sem arquivo continuam procedurais.
 
 | Arquivo | Quando toca |
 | --- | --- |
-| `music` | Música do lobby e da sala de espera (em loop) |
+| `music` | Música do lobby, inclusive com a sala privada aberta (em loop) |
 | `bump` | Manchete / levantamento |
 | `spike` | Cortada (e saque viagem) |
 | `block` | Bloqueio |

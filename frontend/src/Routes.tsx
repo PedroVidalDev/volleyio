@@ -8,7 +8,6 @@ import { Lobby } from '@/pages/Lobby';
 import { Login } from '@/pages/Login';
 import { Register } from '@/pages/Register';
 import { ResetPassword } from '@/pages/ResetPassword';
-import { WaitingRoom } from '@/pages/WaitingRoom';
 
 /** The 3D match (three.js + R3F) is loaded on demand so the menus open instantly. */
 const Match = lazy(() => import('@/pages/Match').then((module) => ({ default: module.Match })));
@@ -23,14 +22,17 @@ export const AppRoutes = () => (
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
     </Route>
+    {/* The lobby stays mounted between its modes and a private room: the room replaces its card. */}
     <Route
-      path="/"
       element={
         <AuthGuard>
           <Lobby />
         </AuthGuard>
       }
-    />
+    >
+      <Route path="/" element={null} />
+      <Route path="/room/:code" element={null} />
+    </Route>
     <Route
       path="/training"
       element={
@@ -38,14 +40,6 @@ export const AppRoutes = () => (
           <Suspense fallback={matchFallback}>
             <Match mode="training" />
           </Suspense>
-        </AuthGuard>
-      }
-    />
-    <Route
-      path="/room/:code"
-      element={
-        <AuthGuard>
-          <WaitingRoom />
         </AuthGuard>
       }
     />

@@ -2,10 +2,10 @@ import { DEFAULT_TEAM_SIZE, Team, isTeamSize, type MatchStateView } from '@volle
 
 import { TEAM_SIZE_OPTIONS } from '@/utils/teamSize';
 
-import type { WaitingRoomView } from './types';
+import type { RoomView } from './types';
 
-export function buildWaitingRoomView(state: MatchStateView, localId: string): WaitingRoomView {
-  const teams: WaitingRoomView['teams'] = [[], []];
+export function buildRoomView(state: MatchStateView, localId: string): RoomView {
+  const teams: RoomView['teams'] = [[], []];
   state.players.forEach((player, id) => {
     teams[player.team]?.push({ id, name: player.name, isLocal: id === localId, isHost: id === state.hostId });
   });

@@ -18,7 +18,7 @@ const RECONNECT_DELAY_MS = 5000;
 const NOTICE_DURATION_MS = 4500;
 
 /**
- * The social room connection lives for the whole session (lobby, waiting room, match), so party
+ * The social room connection lives for the whole session (lobby, private room, match), so party
  * and queue survive navigation. Connected from the lobby, closed on logout.
  */
 let room: Room | undefined;

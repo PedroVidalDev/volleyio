@@ -14,8 +14,10 @@ import { Avatar } from './components/Avatar';
 import { ModeButton } from './components/ModeButton';
 import { PrivateRoomPanel } from './components/PrivateRoomPanel';
 import { QuickMatchPanel } from './components/QuickMatchPanel';
+import { RoomPanel } from './components/RoomPanel';
 import { SocialPanel } from './components/SocialPanel';
 import { SocialToasts } from './components/SocialToasts';
+import { TrainingPanel } from './components/TrainingPanel';
 import { BACKGROUND_FRAME_SHIFT } from './consts';
 import { trainingSubtitle } from './helpers';
 import { useLobby } from './hooks/useLobby';
@@ -39,7 +41,12 @@ export const Lobby = () => {
     updateAudioSettings,
     teamSize,
     setTeamSize,
+    step,
+    roomCode,
+    openTraining,
+    closeTraining,
     startTraining,
+    closeRoom,
   } = useLobby();
 
   return (
@@ -73,7 +80,9 @@ export const Lobby = () => {
         </Button>
       </header>
 
-      <section className="relative z-10 my-auto flex w-full max-w-md flex-col gap-5">
+      <section
+        className={`relative z-10 my-auto flex w-full flex-col gap-5 transition-[max-width] duration-300 ${step === 'room' ? 'max-w-xl' : 'max-w-md'}`}
+      >
         <div className="animate-rise">
           <Logo className="text-7xl" />
           <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-1.5 text-sm font-semibold text-ink shadow-sm backdrop-blur">
@@ -82,26 +91,40 @@ export const Lobby = () => {
           </p>
         </div>
 
-        <div className="card-panel flex animate-rise flex-col gap-4 p-5 [animation-delay:90ms]">
-          <div className="flex items-center justify-between gap-4">
-            <span className="eyebrow">Formato</span>
-            <SegmentedControl<TeamSize>
-              label="Formato da partida"
-              options={TEAM_SIZE_OPTIONS}
-              value={teamSize}
-              onChange={setTeamSize}
-              className="w-56"
+        {/* One card, three steps: the modes, then training or a private room in its place (with "Voltar"). */}
+        <div key={step} className="card-panel flex animate-rise flex-col gap-4 p-5 [animation-delay:90ms]">
+          {step === 'modes' && (
+            <>
+              <div className="flex items-center justify-between gap-4">
+                <span className="eyebrow">Formato</span>
+                <SegmentedControl<TeamSize>
+                  label="Formato da partida"
+                  options={TEAM_SIZE_OPTIONS}
+                  value={teamSize}
+                  onChange={setTeamSize}
+                  className="w-56"
+                />
+              </div>
+              <QuickMatchPanel teamSize={teamSize} />
+              <ModeButton
+                tone="tertiary"
+                icon={Bot}
+                title="Treino com Bots"
+                subtitle={trainingSubtitle(teamSize)}
+                onClick={openTraining}
+              />
+              <PrivateRoomPanel teamSize={teamSize} />
+            </>
+          )}
+          {step === 'training' && (
+            <TrainingPanel
+              teamSize={teamSize}
+              onTeamSizeChange={setTeamSize}
+              onBack={closeTraining}
+              onPlay={startTraining}
             />
-          </div>
-          <QuickMatchPanel teamSize={teamSize} />
-          <ModeButton
-            tone="tertiary"
-            icon={Bot}
-            title="Treino com Bots"
-            subtitle={trainingSubtitle(teamSize)}
-            onClick={startTraining}
-          />
-          <PrivateRoomPanel teamSize={teamSize} />
+          )}
+          {roomCode && <RoomPanel key={roomCode} code={roomCode} onBack={closeRoom} />}
         </div>
       </section>
 

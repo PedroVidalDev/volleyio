@@ -5,7 +5,7 @@ import { joinRoomById, type MatchRoom } from './client';
 const ignore = () => {};
 
 /**
- * Private rooms and quick matches outlive route changes (waiting room → match), so they are held
+ * Private rooms and quick matches outlive route changes (room card in the lobby → match), so they are held
  * here instead of inside a page. They are left explicitly: from the lobby, or when the player picks "Sair".
  */
 let held: MatchRoom | undefined;

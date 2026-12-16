@@ -27,7 +27,7 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
   - Escolha o formato (**2x2**, **3x3** ou **4x4**) e entre com 1 clique: você + bots aliados contra um time de bots, para treinar sem precisar de outros jogadores online.
   - Os bots têm funções definidas em volta de você: o levantador divide as bolas entre você (quando você está na rede) e os bots da rede, os bots do fundo nunca atacam, a cobertura fica atrás e ninguém invade o seu espaço (se você chegar numa bola levantada para um bot, ele cede).
 - **Salas Privadas com Código de Acesso:**
-  - Crie uma sala no formato escolhido, copie o código curto e convide amigos. O host pode trocar o formato na sala de espera; vagas vazias são preenchidas automaticamente por bots.
+  - Crie uma sala no formato escolhido, copie o código curto e convide amigos. Tudo acontece no próprio card do lobby: o host pode trocar o formato na sala; vagas vazias são preenchidas automaticamente por bots.
 - **Contas e Perfil Simples:**
   - Cadastro e login com **nome, e-mail e senha** (persistidos em SQLite local), editáveis diretamente ao clicar no perfil no lobby.
   - Trocar e-mail ou senha exige a senha atual. Trocar a senha encerra as outras sessões abertas.
@@ -97,7 +97,7 @@ volleyio/
         ├── contexts/                 # AuthContext (sessão) e AudioSettingsContext (volumes)
         ├── game/                     # Cena 3D (quadra, bonecos, câmera, predição, bots do lobby e AudioManager)
         ├── guards/AuthGuard/         # Proteção de rotas autenticadas
-        ├── pages/                    # AuthShell/ (moldura do login), Login/, Register/, ForgotPassword/, ResetPassword/, Lobby/, WaitingRoom/, Match/
+        ├── pages/                    # AuthShell/ (moldura do login), Login/, Register/, ForgotPassword/, ResetPassword/, Lobby/ (modos, treino e sala privada no mesmo card), Match/
         ├── services/                 # Cliente HTTP e serviços tipados (auth, user, friends)
         ├── storage/                  # Persistência encapsulada no browser (token, volumes)
         ├── utils/                    # Utilitários puros compartilhados
@@ -168,8 +168,8 @@ Abra **http://localhost:5173** e crie sua conta. No lobby:
 - **Formato:** escolha **2x2**, **3x3** ou **4x4** no topo do card; vale para a partida rápida, o treino e a sala que você criar.
 - **Partida rápida:** entra na fila do formato escolhido; o card mostra o tempo de espera, quantos estão na fila e o botão **Cancelar**.
 - **Amigos** (painel à direita): copie seu código, adicione o de um amigo e aceite pedidos. Com o amigo online, clique em **Convidar** para chamá-lo para a party; ele aceita pelo aviso no topo da tela.
-- **Treino com Bots:** você + bots aliados contra um time de bots. Clique em **Jogar** para capturar o mouse; **ESC** pausa.
-- **Criar sala privada:** abre a sala de espera com o código para **Copiar**. Seus amigos entram digitando o código no lobby, escolhem o time, o host ajusta o formato e clica em **Iniciar partida** (vagas livres viram bots).
+- **Treino com Bots:** o card do lobby mostra o formato e os controles (com **Voltar**); **Jogar** já abre a partida com o mouse capturado. Você + bots aliados contra um time de bots; **ESC** pausa.
+- **Criar sala privada:** o card do lobby vira a sala (`/room/:código`), com o código para **Copiar** e **Voltar** para sair dela. Seus amigos entram digitando o código no lobby, escolhem o time, o host ajusta o formato e clica em **Iniciar partida** (vagas livres viram bots).
 - O botão de **som** ajusta volumes (geral, música, efeitos) ou silencia o jogo; os mesmos controles ficam no menu de pausa.
 
 Para testar com mais de um jogador na mesma máquina, use outra janela anônima (ou outro navegador) com outra conta.

@@ -141,8 +141,7 @@ frontend/
     ├── pages/                           # Full-page modules (PascalCase fractal folders — NEVER screens/)
     │   ├── Login/
     │   ├── Register/
-    │   ├── Lobby/                       # Minecraft-style live 4v4 bot match background + UI overlay + profile modal
-    │   ├── WaitingRoom/                 # Private room lobby with host access code & 4v4 team slots
+    │   ├── Lobby/                       # Live bot match background + modes card (training & private room /room/:code steps) + profile modal
     │   └── Match/                       # Live 4v4 match & Training with Bots view + HUD + Pause menu
     ├── components/                      # Reusable UI primitives & cross-page components (PascalCase fractal folders)
     │   ├── Button/
@@ -180,7 +179,7 @@ frontend/
 ### 5.1 Responsibility of Each Top-Level Folder
 
 - **`Routes.tsx`**: thin route definitions binding URLs to `pages/` wrapped with `guards/` when authentication is required.
-- **`pages/`**: full-page modules in `PascalCase` folders (`Login/`, `Register/`, `Lobby/`, `WaitingRoom/`, `Match/`), following the fractal structure in Section 6. Always use `src/pages/` (never `src/screens/`).
+- **`pages/`**: full-page modules in `PascalCase` folders (`Login/`, `Register/`, `Lobby/`, `Match/`), following the fractal structure in Section 6. Always use `src/pages/` (never `src/screens/`).
 - **`components/`**: reusable UI primitives and components shared across two or more pages. Shared components must never import from `pages/`.
 - **`game/`**: houses all React Three Fiber 3D scene components, imperative render-loop logic, camera rigs, prediction/interpolation stores, and `AudioManager`. Keeps 60fps imperative 3D code cleanly separated from React UI state.
 - **`colyseus/`**: centralizes the Colyseus WebSocket client, room join/create/training helpers, and schema-to-client synchronization.
