@@ -31,7 +31,7 @@ export const TeamColumn = ({ team, seats, teamSize, canJoin, onJoin }: TeamColum
             </span>
             <span className="font-semibold text-ink">{seat.name}</span>
             {seat.isLocal && (
-              <span className="rounded-full bg-accent/35 px-2 py-0.5 text-[11px] font-bold tracking-wide text-ink/75">
+              <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold tracking-wide text-ink">
                 VOCÊ
               </span>
             )}

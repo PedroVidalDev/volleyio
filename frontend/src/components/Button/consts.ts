@@ -15,13 +15,16 @@ export const BUTTON_SIZE_CLASS: Record<ButtonSize, string> = {
   'icon-sm': 'h-8 w-8 text-sm',
 };
 
-/** Glossy toy buttons: a coloured bottom edge that "presses in" when clicked. */
+/**
+ * Glossy toy buttons: a coloured bottom edge that "presses in" when clicked. The primary one is deep
+ * blue with white text (at least 5:1): text on the bright yellow it used to be was tiring to read.
+ */
 export const BUTTON_VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary:
-    'bg-linear-to-b from-accent-light to-accent text-ink ' +
-    'shadow-[inset_0_1px_0_rgb(255_255_255/0.7),0_4px_0_var(--color-accent-deep),0_14px_24px_-12px_rgb(232_162_0/0.9)] ' +
-    'hover:-translate-y-0.5 hover:brightness-105 active:translate-y-[3px] ' +
-    'active:shadow-[inset_0_1px_0_rgb(255_255_255/0.7),0_1px_0_var(--color-accent-deep)]',
+    'bg-linear-to-b from-team-a-deep to-[#1d4ed8] text-white ' +
+    'shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_4px_0_#1e3a8a,0_14px_24px_-12px_rgb(37_99_235/0.8)] ' +
+    'hover:-translate-y-0.5 hover:brightness-110 active:translate-y-[3px] ' +
+    'active:shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_1px_0_#1e3a8a]',
   secondary:
     'bg-white text-ink ring-1 ring-ink/10 shadow-[0_3px_0_rgb(42_35_64/0.12),0_12px_20px_-14px_rgb(42_35_64/0.6)] ' +
     'hover:-translate-y-0.5 hover:ring-ink/20 active:translate-y-0.5 active:shadow-[0_1px_0_rgb(42_35_64/0.12)]',

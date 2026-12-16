@@ -11,7 +11,7 @@ export const ModeButton = ({ tone, icon: Icon, title, subtitle, onClick, disable
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`group flex w-full cursor-pointer items-center gap-4 rounded-2xl p-3 pr-4 text-left text-ink transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-team-a/35 active:translate-y-[3px] disabled:pointer-events-none disabled:bg-none disabled:bg-ink/8 disabled:shadow-none disabled:ring-0 ${style.button}`}
+      className={`group flex w-full cursor-pointer items-center gap-4 rounded-2xl p-3 pr-4 text-left transition duration-150 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-team-a/35 active:translate-y-[3px] disabled:pointer-events-none disabled:bg-none disabled:bg-ink/8 disabled:text-ink disabled:shadow-none disabled:ring-0 ${style.button}`}
     >
       <span
         className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl group-disabled:grayscale ${style.icon}`}
