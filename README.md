@@ -13,6 +13,15 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
   - **Leitura Espacial em 3D:** indicador dinâmico do ponto de queda da bola no chão + sombra projetada + seta flutuante sobre a cabeça do jogador local.
 - **Lobby estilo Minecraft:**
   - Cena 3D ativa ao fundo exibindo uma **partida 4x4 em tempo real entre bots** enquanto você navega pelos menus.
+- **Estádio a céu aberto:**
+  - Arquibancada curva e lisa nas cores dos times: azul atrás do time azul, laranja atrás do laranja e amarelo na linha da rede.
+  - Torcida instanciada que pula e faz "ola", placas de LED rolando, torres de refletores, sol suave e colinas ao longe.
+- **Partida rápida (matchmaking):**
+  - Busque uma partida no formato escolhido com quem estiver online; sua party joga sempre no mesmo time.
+  - Começa na hora quando os dois times enchem. Se houver gente dos dois lados, bots completam as vagas após 20 s; sozinho, após 1 minuto.
+- **Amigos e party:**
+  - Cada conta tem um **código de amigo de 6 dígitos**: adicione pelo código, aceite pedidos e veja quem está online.
+  - Convide amigos online para a sua **party** (até 4). O líder busca partida rápida ou cria uma sala privada, e a party entra junto.
 - **Modo de Treino com Bots (Teste Local Imediato):**
   - Escolha o formato (**2x2**, **3x3** ou **4x4**) e entre com 1 clique: você + bots aliados contra um time de bots, para treinar sem precisar de outros jogadores online.
   - Os bots têm funções definidas em volta de você: o levantador levanta para você atacar, a cobertura fica atrás e ninguém invade o seu espaço.
@@ -20,6 +29,8 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
   - Crie uma sala no formato escolhido, copie o código curto e convide amigos. O host pode trocar o formato na sala de espera; vagas vazias são preenchidas automaticamente por bots.
 - **Contas e Perfil Simples:**
   - Cadastro e login com **nome, e-mail e senha** (persistidos em SQLite local), editáveis diretamente ao clicar no perfil no lobby.
+  - Trocar e-mail ou senha exige a senha atual. Trocar a senha encerra as outras sessões abertas.
+  - **Recuperação de conta por e-mail:** "Esqueci minha senha" envia um link de uso único, válido por 30 minutos.
 - **Áudio Integrado (Web Audio API):**
   - Efeitos sonoros para todas as ações da gameplay e música de fundo para o lobby com controles de volume, funcionando nativamente e pronto para substituição por arquivos `.mp3`/`.ogg` em `frontend/public/audio/`.
 
@@ -28,9 +39,11 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
 ## Stack Tecnológica
 
 ### Monorepo
+
 - **TypeScript** + **npm workspaces** (`shared/`, `backend/`, `frontend/`)
 
 ### Backend (`backend/`)
+
 - **Node.js** + **TypeScript**
 - **Colyseus** (`@colyseus/core`, `@colyseus/schema`, `@colyseus/ws-transport`)
 - **Express** + **TSyringe** (injeção de dependência) + **Zod** (validação de DTOs)
@@ -38,6 +51,7 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
 - **bcrypt** + **jsonwebtoken** (autenticação e perfil)
 
 ### Frontend (`frontend/`)
+
 - **React** + **TypeScript** + **Vite**
 - **React Router** (`src/Routes.tsx`)
 - **React Three Fiber** (`@react-three/fiber`) + **@react-three/drei** + **Three.js**
@@ -62,11 +76,13 @@ volleyio/
 │       └── types/                    # Contratos de input, ações, equipes e mensagens
 ├── backend/
 │   ├── prisma/                       # Schema SQLite e migrações
-│   ├── .env.example                  # PORT, CLIENT_ORIGIN, DATABASE_URL, JWT_SECRET
+│   ├── .env.example                  # PORT, CLIENT_ORIGIN, DATABASE_URL, JWT_SECRET, SMTP_*
 │   └── src/
-│       ├── auth/                     # controllers/, dtos/, routers/, services/, container.ts
+│       ├── auth/                     # Login, sessões (JWT + versão de sessão) e recuperação de senha
 │       ├── user/                     # controllers/, dtos/, entities/, repositories/, routers/, services/, container.ts
-│       ├── colyseus/                 # rooms/VolleyRoom.ts, schemas/, simulation/ (MatchEngine + BotAI)
+│       ├── friend/                   # Amigos por código de 6 dígitos (pedidos, aceite, remoção, eventos)
+│       ├── mail/                     # Envio de e-mail por SMTP (nodemailer)
+│       ├── colyseus/                 # rooms/ (VolleyRoom, SocialRoom), social/ (PartyManager, Matchmaker), simulation/
 │       ├── database/                 # PrismaClient + container DI
 │       ├── middlewares/              # authMiddleware (JWT) e validationMiddleware (Zod)
 │       ├── container.ts              # Registro raiz do TSyringe
@@ -74,13 +90,13 @@ volleyio/
 └── frontend/
     ├── public/audio/                 # Arquivos opcionais .mp3/.ogg para sobrescrever áudio procedural
     └── src/
-        ├── colyseus/                 # Cliente Colyseus e conexão com salas
+        ├── colyseus/                 # Cliente Colyseus, salas de partida e conexão social (presença, party, fila)
         ├── components/               # Componentes UI reutilizáveis (pastas fractais em PascalCase)
         ├── contexts/                 # AuthContext (sessão) e AudioSettingsContext (volumes)
         ├── game/                     # Cena 3D (quadra, bonecos, câmera, predição, bots do lobby e AudioManager)
         ├── guards/AuthGuard/         # Proteção de rotas autenticadas
-        ├── pages/                    # Páginas (Login/, Register/, Lobby/, WaitingRoom/, Match/)
-        ├── services/                 # Cliente HTTP e serviços tipados (auth, user)
+        ├── pages/                    # Login/, Register/, ForgotPassword/, ResetPassword/, Lobby/, WaitingRoom/, Match/
+        ├── services/                 # Cliente HTTP e serviços tipados (auth, user, friends)
         ├── storage/                  # Persistência encapsulada no browser (token, volumes)
         ├── utils/                    # Utilitários puros compartilhados
         ├── App.tsx
@@ -92,34 +108,62 @@ volleyio/
 
 ## Como Executar Localmente
 
-> **Status atual:** jogo completo conforme o plano: contas (cadastro, login e perfil), **Treino com Bots**, **salas privadas** com código e sala de espera, lobby com **partida de bots ao vivo** ao fundo e **áudio** procedural. O progresso detalhado e os próximos passos estão em [`PROGRESS.md`](./PROGRESS.md).
+> **Status atual:** jogo completo conforme o plano e mais:
+>
+> - contas com recuperação por e-mail;
+> - **Treino com Bots**;
+> - **salas privadas** com código;
+> - **amigos, party e partida rápida**;
+> - estádio 3D com torcida;
+> - lobby com **partida de bots ao vivo** ao fundo;
+> - **áudio** procedural.
+>
+> O progresso detalhado e os próximos passos estão em [`PROGRESS.md`](./PROGRESS.md).
 
 ### Pré-requisitos
+
 - Node.js 22+ e npm
 
 ### 1. Instalar dependências
+
 ```bash
 npm install
 ```
 
 ### 2. Configurar variáveis de ambiente
+
 ```bash
 cp backend/.env.example backend/.env
 ```
+
 Troque `JWT_SECRET` por um valor aleatório longo (o próprio `.env.example` mostra um comando para gerar).
 Opcional: `frontend/.env` com `VITE_SERVER_URL` (padrão `http://localhost:2567`).
 
+**E-mail (recuperação de conta):** sem `SMTP_HOST`, o servidor de desenvolvimento **imprime o e-mail com o link no console** em vez de enviar. Para enviar de verdade, preencha no `backend/.env`:
+
+- `SMTP_HOST` e `SMTP_PORT` (587 com `SMTP_SECURE=false`, ou 465 com `SMTP_SECURE=true`);
+- `SMTP_USER` e `SMTP_PASS`;
+- `MAIL_FROM`, o remetente.
+
+Qualquer provedor SMTP serve (Gmail com senha de app, Brevo, Mailgun, SES…). O link aponta para `CLIENT_ORIGIN`.
+
 ### 3. Criar o banco SQLite
+
 ```bash
 npm run db:setup --workspace=backend      # aplica as migrações em backend/prisma/dev.db
 ```
 
 ### 4. Rodar backend + frontend em desenvolvimento
+
 ```bash
 npm run dev
 ```
+
 Abra **http://localhost:5173** e crie sua conta. No lobby:
-- **Formato:** escolha **2x2**, **3x3** ou **4x4** no topo do card; vale para o treino e para a sala que você criar.
+
+- **Formato:** escolha **2x2**, **3x3** ou **4x4** no topo do card; vale para a partida rápida, o treino e a sala que você criar.
+- **Partida rápida:** entra na fila do formato escolhido; o card mostra o tempo de espera, quantos estão na fila e o botão **Cancelar**.
+- **Amigos** (painel à direita): copie seu código, adicione o de um amigo e aceite pedidos. Com o amigo online, clique em **Convidar** para chamá-lo para a party; ele aceita pelo aviso no topo da tela.
 - **Treino com Bots:** você + bots aliados contra um time de bots. Clique em **Jogar** para capturar o mouse; **ESC** pausa.
 - **Criar sala privada:** abre a sala de espera com o código para **Copiar**. Seus amigos entram digitando o código no lobby, escolhem o time, o host ajusta o formato e clica em **Iniciar partida** (vagas livres viram bots).
 - O botão de **som** ajusta volumes (geral, música, efeitos) ou silencia o jogo; os mesmos controles ficam no menu de pausa.
@@ -129,28 +173,38 @@ Para testar com mais de um jogador na mesma máquina, use outra janela anônima 
 Dica: use **Shift** para correr (Ctrl também funciona, mas Ctrl+W fecha a aba do navegador).
 
 ### API REST
-| Método | Rota | Descrição |
-| --- | --- | --- |
-| `POST` | `/users` | Cadastro (`name`, `email`, `password`) → `{ token, user }` |
-| `POST` | `/auth/login` | Login (`email`, `password`) → `{ token, user }` |
-| `GET` | `/users/me` | Perfil do usuário autenticado (Bearer token) |
-| `PATCH` | `/users/me` | Edita nome/e-mail/senha (e-mail e senha exigem `currentPassword`) → novo `{ token, user }` |
+
+| Método   | Rota                           | Descrição                                                                                        |
+| -------- | ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `POST`   | `/users`                       | Cadastro (`name`, `email`, `password`) → `{ token, user }`                                       |
+| `POST`   | `/auth/login`                  | Login (`email`, `password`) → `{ token, user }`                                                  |
+| `GET`    | `/users/me`                    | Perfil do usuário autenticado (Bearer token)                                                     |
+| `PATCH`  | `/users/me`                    | Edita nome/e-mail/senha (e-mail e senha exigem `currentPassword`) → novo `{ token, user }`       |
+| `POST`   | `/auth/password/forgot`        | Envia o link de recuperação (`email`); sempre responde 202 com a mesma mensagem                  |
+| `POST`   | `/auth/password/reset`         | Define a nova senha (`token`, `password`) e encerra todas as sessões                             |
+| `GET`    | `/friends`                     | Amigos e pedidos recebidos/enviados                                                              |
+| `POST`   | `/friends/requests`            | Pedido por código de amigo (`code`, 6 dígitos); se o outro já tinha pedido, viram amigos na hora |
+| `POST`   | `/friends/requests/:id/accept` | Aceita um pedido recebido                                                                        |
+| `DELETE` | `/friends/requests/:id`        | Recusa um pedido recebido ou cancela um enviado                                                  |
+| `DELETE` | `/friends/:friendId`           | Desfaz a amizade                                                                                 |
 
 As salas Colyseus exigem o mesmo token JWT (verificado em `onAuth`); o nome do jogador vem do token.
+A sala `social` (uma conexão por jogador durante toda a sessão) cuida da presença dos amigos, da party, dos convites e da fila da partida rápida.
 
 ### Sons personalizados
+
 Coloque arquivos `.ogg`/`.mp3` em `frontend/public/audio/` com os nomes listados em [`frontend/public/audio/README.md`](./frontend/public/audio/README.md) para substituir qualquer efeito ou a música do lobby.
 
 ---
 
 ## Scripts Disponíveis
 
-| Comando | Descrição |
-| --- | --- |
-| `npm run dev` | Inicia backend (Colyseus + API) e frontend (Vite) simultaneamente em modo local |
-| `npm run build` | Compila `shared`, `backend` e `frontend` |
-| `npm run lint --workspace=frontend` | Executa o ESLint no frontend |
-| `npm run typecheck` | Valida tipagem TypeScript de todos os workspaces |
-| `npm test` | Testes (física compartilhada, motor de partida/bots e predição da bola no cliente) com Vitest |
-| `npm run db:setup --workspace=backend` | Aplica as migrações do Prisma e gera o client |
-| `npm run db:migrate --workspace=backend` | Cria uma nova migração a partir do `schema.prisma` (desenvolvimento) |
+| Comando                                  | Descrição                                                                                     |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `npm run dev`                            | Inicia backend (Colyseus + API) e frontend (Vite) simultaneamente em modo local               |
+| `npm run build`                          | Compila `shared`, `backend` e `frontend`                                                      |
+| `npm run lint --workspace=frontend`      | Executa o ESLint no frontend                                                                  |
+| `npm run typecheck`                      | Valida tipagem TypeScript de todos os workspaces                                              |
+| `npm test`                               | Testes (física compartilhada, motor de partida/bots e predição da bola no cliente) com Vitest |
+| `npm run db:setup --workspace=backend`   | Aplica as migrações do Prisma e gera o client                                                 |
+| `npm run db:migrate --workspace=backend` | Cria uma nova migração a partir do `schema.prisma` (desenvolvimento)                          |

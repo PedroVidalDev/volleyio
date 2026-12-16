@@ -6,12 +6,15 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 ## Concluído
 
 ### 1. Monorepo e `shared/`
+
 - Workspaces `shared/`, `backend/` e `frontend/`; `npm run dev` sobe tudo.
 - Física determinística compartilhada (bola, jogador, toques, trajetória) e protocolo de rede.
-- Modos de sala: `RoomMode.Training | Private | Showcase`.
+- Modos de sala: `RoomMode.Training | Private | Showcase | Public` (Public = partida rápida).
+- Contratos da sala social em `types/social.ts`: mensagens, `PartyView`, `QueueView` e `MAX_PARTY_SIZE`.
 - Mensagens `room:switchTeam` e `room:start`; alfabeto e tamanho do código de sala.
 
 ### 2. Backend
+
 - **Contas** (`auth/`, `user/`): Express + TSyringe + Zod + Prisma/SQLite + bcrypt (custo 10) + JWT.
   - Endpoints: `POST /users`, `POST /auth/login`, `GET/PATCH /users/me`.
   - O id do usuário vem só do token (`req.user.sub`).
@@ -29,7 +32,33 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 - `MatchEngine` a 60 Hz e telegraph de corte. Formação, linha de frente, sacador e rodízio vêm de `TEAM_LAYOUTS[teamSize]` (`shared/constants/match.ts`).
 - `BotAI` com funções definidas em volta de um humano: o levantador sempre levanta para ele, a cobertura fica ~3 m atrás e só salva bola longe dele, e bots mantêm 2,2 m de distância. Em 2x2/3x3 os bots bloqueiam menos e erram mais bola forte, para os rallies não ficarem infinitos.
 
+### 2.1 Recuperação de conta, amigos, party e partida rápida
+
+- **Recuperação por e-mail** (`auth/` + `mail/`):
+  - `POST /auth/password/forgot` responde sempre 202, com a mesma mensagem, antes de qualquer trabalho.
+  - O token (32 bytes) guarda só o SHA-256, vale 30 min, é de uso único e tem 1 envio por minuto por conta.
+  - `POST /auth/password/reset` define a nova senha.
+  - O e-mail sai por `nodemailer` via `SMTP_*`; sem `SMTP_HOST`, em dev ele é impresso no console.
+- **Versão de sessão:** `User.sessionVersion` vai no JWT (`ver`). Trocar a senha (perfil ou recuperação) incrementa a versão e derruba as outras sessões, no REST e no `onAuth` das salas.
+- **Amigos** (`friend/`):
+  - Cada usuário tem um `friendCode` único de 6 dígitos; a migração gerou códigos para as contas existentes.
+  - Pedidos por código; um pedido recíproco vira amizade na hora.
+  - Aceitar, recusar ou cancelar e remover.
+  - `FriendEvents` avisa a sala social.
+- **`SocialRoom`** (sala `social`, uma conexão por jogador):
+  - Presença dos amigos online. Uma aba nova assume a sessão da antiga (código 4001).
+  - Party de até 4, com convites que expiram em 60 s, expulsão e troca de líder.
+  - O líder leva a party para a sala privada que criar.
+  - Fila da partida rápida.
+  - As regras puras ficam em `colyseus/social/PartyManager.ts` e `Matchmaker.ts`, com testes.
+- **Partida rápida:**
+  - O `Matchmaker` junta grupos (solo ou party) por formato, mais antigos primeiro; uma party fica sempre no mesmo time.
+  - Inicia cheia na hora. Com humanos dos dois lados, inicia com bots após 20 s; sozinho, após 60 s.
+  - A sala `public` aceita só os jogadores esperados, no time definido. Ela começa quando todos entram (ou após 12 s, com bots) e não tem revanche.
+  - O estado da sala agora é preenchido na criação. Antes o `tick` indefinido virava NaN no relógio do cliente e quebrava os sons.
+
 ### 3. Frontend
+
 - **Contas:**
   - `services/` (cliente HTTP com Bearer, auth, user) e `storage/authToken.ts` (`volleyio@token`).
   - `AuthContext`, `AuthGuard` e páginas `Login/` e `Register/`.
@@ -40,6 +69,16 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - Página `WaitingRoom/` (`/room/:code`): código grande, Copiar, formato (só o host muda), slots do formato, trocar time, Iniciar (host).
   - `Match` (`/training` e `/room/:code/play`) com variações de menu por modo.
 - **Lobby:** partida de bots ao vivo ao fundo (`MatchRuntime` em modo espectador + `CinematicCamera` orbitando). O menu é uma coluna compacta com seletor de formato, e a cena 3D é carregada sob demanda.
+  - **Partida rápida**, com status da busca ao vivo e o botão Cancelar.
+  - Painel **Amigos** (desktop, `lg+`): código com Copiar, adicionar por código, pedidos recebidos e enviados, online/offline, Convidar e remover em dois cliques.
+  - Card da **party**, com coroa no líder, remover membro e sair.
+  - Avisos de convite e mensagens do servidor no topo da tela.
+- **Social:** `colyseus/social.ts` mantém a conexão por toda a sessão (reconecta sozinho; fecha no logout) e grava no store zustand `colyseus/socialStore.ts`. O lobby segue o destino recebido (partida encontrada ou sala do líder) se ele tiver menos de 10 s.
+- **Páginas novas:** `ForgotPassword/` e `ResetPassword/`, mais o link "Esqueci minha senha" no login. `Match` ganhou o modo `public` (`/quick/:code`).
+- **Estádio** (`game/scene/stadium/`), no lugar das árvores e arquibancadas low-poly:
+  - Arquibancada em anel com cantos arredondados (`ExtrudeGeometry` com bevel e normais suavizadas, um único mesh com cores por vértice), azul/laranja por lado e amarela na rede.
+  - Torcida instanciada (~1.300 torcedores) animada no shader: pulo e "ola", sem atualizar matrizes por frame.
+  - Placas de LED rolando, torres de refletores, sol no céu, nuvens lisas e colinas ao fundo.
 - **UI:** painéis de vidro (`.glass-panel`), HUD escuro translúcido (`.hud-panel`), Inter no texto e Fredoka nos títulos, ícones `lucide-react`, animações curtas de entrada (respeitam `prefers-reduced-motion`). Componentes novos: `Logo`, `SegmentedControl`; `Button` ganhou `size`.
 - **Áudio** (`game/audio/`): `AudioManager` com SFX procedurais e música do lobby.
   - SFX: manchete, corte, bloqueio, defesa, peixinho, pulo, saque, rede, chão, apitos, jingles de ponto, vitória/derrota e estamina.
@@ -47,7 +86,22 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - Volumes Geral, Música e Efeitos, mais mudo, em `AudioSettingsContext` (persistido), editáveis no lobby (botão de som) e no menu de pausa.
 - O roster de jogadores agora pertence a cada `MatchRuntime` (store zustand vanilla), não mais ao HUD global.
 
-### Validação feita nesta iteração
+### Validação da iteração de amigos, party e partida rápida
+
+- **Testes e builds:**
+  - shared: build + 8 testes
+  - backend: tsc + build + 22 testes (`FriendService`, `PasswordResetService`, `PartyManager`, `Matchmaker`)
+  - frontend: typecheck + lint + 4 testes + build
+- **REST via curl:** pedidos de amizade (201/409/400/404/204); recuperação (202 igual para e-mail existente ou não, link no console, reset 200, link reutilizado 400, token antigo 401 depois do reset).
+- **Navegador:** fluxo completo de "Esqueci minha senha". Com três contas:
+  - pedido por código e aceite;
+  - convite para party e aceite pelo aviso;
+  - busca 2x2 da party + 1 solo, todos na mesma partida rápida.
+  - Sem erros no console.
+- **Estádio:** capturas no lobby e no treino, cerca de 180 fps no Chrome headless com GPU.
+
+### Validação feita na iteração anterior
+
 - **Testes e builds:**
   - shared: build + 8 testes
   - backend: tsc + build + 5 testes (inclui rallies só de bots em 2x2 e 3x3)
@@ -66,13 +120,17 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
    - Hooks e páginas de auth.
    - Hoje só há os roteiros manuais descritos acima.
 2. **Reconexão:** recarregar a página no meio de uma partida privada não volta para a sala, porque ela fica travada e o assento já virou bot. Usar `allowReconnection` do Colyseus e guardar o token de reconexão.
+   - O mesmo vale para a party: recarregar a página sai da party. Um período de tolerância na `SocialRoom` resolveria.
+   - Party e fila vivem em memória de um processo só. Com mais de um servidor, precisam de Redis (presence/driver do Colyseus).
+   - O painel de amigos só aparece em telas `lg+`; em telas menores falta um botão para abri-lo.
 3. **Jogador entrando numa partida em andamento:** hoje a sala trava ao iniciar. Uma opção é substituir um bot do time com menos humanos.
 4. **Som de rede** é uma heurística no cliente (a bola desacelera ou inverte na rede). Para precisão, o servidor pode transmitir um evento `NetHit`; `MatchEngine` já detecta via `BallEvent.NetHit`.
 5. **Música da partida** e ambiente de torcida (hoje só há música no lobby e na sala de espera).
 6. **Segurança:**
    - Rate limit em `/auth/login` e `/users`.
    - Política de senha mais forte para produção.
-   - Revogação de token, já que o JWT vale 7 dias.
+   - Revogação de token: trocar a senha já derruba as sessões (`sessionVersion`), mas não há "sair de todos os dispositivos" sem trocar a senha.
+   - Rate limit também em `/auth/password/forgot` por IP (hoje é 1 e-mail por minuto por conta).
 7. **Avisos conhecidos e inofensivos:**
    - `THREE.Clock` deprecated vem do R3F 9.8 com three 0.187.
    - Em dev, o StrictMode cria e descarta uma sala de treino.
