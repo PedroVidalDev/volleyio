@@ -4,6 +4,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { AuthGuard } from '@/guards/AuthGuard';
 import { AuthShell } from '@/pages/AuthShell';
 import { ForgotPassword } from '@/pages/ForgotPassword';
+import { Guest } from '@/pages/Guest';
 import { Lobby } from '@/pages/Lobby';
 import { Login } from '@/pages/Login';
 import { Register } from '@/pages/Register';
@@ -19,6 +20,7 @@ export const AppRoutes = () => (
     <Route element={<AuthShell />}>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/guest" element={<Guest />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
     </Route>

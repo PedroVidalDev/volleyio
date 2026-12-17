@@ -1,3 +1,4 @@
+import { UserRound } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { AuthLayout } from '@/components/AuthLayout';
@@ -8,7 +9,7 @@ import { TextInput } from '@/components/TextInput';
 import { useLogin } from './hooks/useLogin';
 
 export const Login = () => {
-  const { email, setEmail, password, setPassword, error, fields, submitting, submit } = useLogin();
+  const { email, setEmail, password, setPassword, error, fields, submitting, submit, playAsGuest } = useLogin();
 
   return (
     <AuthLayout
@@ -48,6 +49,14 @@ export const Login = () => {
         </Link>
         <Button type="submit" size="lg" className="mt-1" disabled={submitting}>
           {submitting ? 'Entrando…' : 'Entrar'}
+        </Button>
+        <div className="flex items-center gap-3">
+          <span className="h-px flex-1 bg-ink/10" />
+          <span className="eyebrow">ou</span>
+          <span className="h-px flex-1 bg-ink/10" />
+        </div>
+        <Button type="button" variant="secondary" size="lg" onClick={playAsGuest}>
+          <UserRound /> Entrar como convidado
         </Button>
       </form>
     </AuthLayout>

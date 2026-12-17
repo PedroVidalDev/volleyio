@@ -38,3 +38,14 @@ export interface Session {
   token: string;
   user: User;
 }
+
+/** Player without an account: only a name, for a day (no rank, friends or private rooms). */
+export interface Guest {
+  id: string;
+  name: string;
+}
+
+export interface GuestSession {
+  token: string;
+  guest: Guest;
+}

@@ -4,10 +4,10 @@ import { useAuthContext } from '@/contexts/AuthContext';
 
 import type { AuthGuardProps } from './types';
 
-/** Renders its children only for a logged user; otherwise redirects to /login. */
+/** Renders its children only for a logged account or guest; otherwise redirects to /login. */
 export const AuthGuard = ({ children }: AuthGuardProps) => {
-  const { user, loading } = useAuthContext();
+  const { user, guest, loading } = useAuthContext();
   if (loading) return <div className="arena-background h-full" />;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user && !guest) return <Navigate to="/login" replace />;
   return children;
 };

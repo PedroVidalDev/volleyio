@@ -29,5 +29,15 @@ export function useLogin() {
     }
   };
 
-  return { email, setEmail, password, setPassword, error, fields, submitting, submit };
+  return {
+    email,
+    setEmail,
+    password,
+    setPassword,
+    error,
+    fields,
+    submitting,
+    submit,
+    playAsGuest: () => navigate('/guest'),
+  };
 }

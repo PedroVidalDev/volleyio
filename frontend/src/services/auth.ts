@@ -1,8 +1,13 @@
 import { request } from './client';
-import type { Session } from './types';
+import type { GuestSession, Session } from './types';
 
 export function login(email: string, password: string): Promise<Session> {
   return request<Session>('/auth/login', { method: 'POST', body: { email, password } });
+}
+
+/** Plays without an account under this name. */
+export function loginAsGuest(name: string): Promise<GuestSession> {
+  return request<GuestSession>('/auth/guest', { method: 'POST', body: { name } });
 }
 
 export interface MessageResponse {
