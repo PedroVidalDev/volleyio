@@ -20,6 +20,11 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
 - **Partida rápida (matchmaking):**
   - Busque uma partida no formato escolhido com quem estiver online; sua party joga sempre no mesmo time.
   - Começa na hora quando os dois times enchem. Se houver gente dos dois lados, bots completam as vagas após 20 s; sozinho, após 1 minuto.
+- **Ranqueada com PDL:**
+  - Elos **Ferro 1-3 → Prata 1-3 → Ouro 1-3**, cada divisão com uma barra de 100 PDL. Só a partida rápida vale PDL.
+  - Uma partida vale **20 PDL**, mais ou menos até 10 pelo desempenho (cortes, aces, bloqueios, recepções, defesas, assistências e erros, por ponto jogado): quem vence jogando bem ganha até 30, e quem perde jogando bem perde só 10. Sair no meio da partida custa 30.
+  - No fim da partida a barra corre com o PDL ganho ou perdido. Subir de divisão abre uma cena de promoção com raios dourados; cair, uma cena sombria em que o emblema racha e cai no escuro.
+  - O elo aparece no topo do lobby e na lista de amigos.
 - **Amigos e party:**
   - Cada conta tem um **código de amigo de 6 dígitos**: adicione pelo código, aceite pedidos e veja quem está online.
   - Convide amigos online para a sua **party** (até 4). O líder busca partida rápida ou cria uma sala privada, e a party entra junto.

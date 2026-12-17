@@ -57,6 +57,22 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - A sala `public` aceita só os jogadores esperados, no time definido. Ela começa quando todos entram (ou após 12 s, com bots) e não tem revanche.
   - O estado da sala agora é preenchido na criação. Antes o `tick` indefinido virava NaN no relógio do cliente e quebrava os sons.
 
+### 2.2 Ranqueada (PDL)
+
+- **Regras em `shared/`** (`constants/rank.ts`, `types/rank.ts`, `rank/rank.ts`, com testes):
+  - elos Ferro, Prata e Ouro, divisões 1 a 3 e 100 PDL por divisão;
+  - o jogador guarda um total de 0 a 900 pontos: `rankFromPoints` dá elo, divisão e PDL; Ouro 3 enche até 100 e para, e Ferro 1 não cai abaixo de 0;
+  - `RankResult`, validado no cliente por `isRankResult`, chega pela mensagem `rank:result`.
+- **Estatísticas por jogador** (`colyseus/simulation/MatchStats.ts`, com testes):
+  - o motor agora avisa se um toque foi saque e quem errou nas faltas sem rally (dois toques, quatro toques, saque errado);
+  - no fim de cada ponto os toques do rally são creditados: ace, corte que pontuou (e a assistência de quem levantou), ponto de bloqueio, toque de bloqueio, recepção, defesa e erro.
+- **Módulo `rank/`** (repositório Prisma, serviço e entidade, com testes):
+  - coluna `User.rankPoints` (migração `rank_points`);
+  - `MatchPerformance`: nota por ponto jogado comparada à média do formato, de -1 a 1. Média e desvio foram medidos em partidas completas só de bots (o 4x4 divide mais a bola, então rende menos por ponto);
+  - PDL: 20 ± round(10 × nota), aplicado numa transação dentro dos limites da escada.
+- **`VolleyRoom`** (só `public`): grava uma vez, no fim da partida, o resultado de cada humano que jogou até o fim e manda `rank:result` para ele. Quem sai no meio perde 30 (o bot que assume não ganha nada).
+- `rankPoints` vai em `GET /users/me` e na lista de amigos.
+
 ### 3. Frontend
 
 - **Contas:**
@@ -100,6 +116,12 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - Volumes Geral, Música e Efeitos, mais mudo, em `AudioSettingsContext` (persistido), editáveis no lobby (botão de som) e no menu de pausa.
   - O navegador só libera som depois do primeiro clique ou tecla na página. O destravamento tenta em qualquer interação (clique, toque, tecla) até o áudio tocar de fato, e o lobby mostra "Clique em qualquer lugar para ligar o som" enquanto isso.
 - O roster de jogadores agora pertence a cada `MatchRuntime` (store zustand vanilla), não mais ao HUD global.
+- **Ranqueada:**
+  - `components/RankBadge` (escudo SVG: Ferro rebitado, Prata com asas, Ouro com asas e coroa; a divisão em algarismo romano) e `components/RankBar`;
+  - lobby: chip do elo no topo (`Lobby/components/RankChip`), recarregado ao voltar de uma partida (`refreshUser` no `AuthContext`), e o elo de cada amigo na lista. O card da partida rápida avisa que ela vale PDL;
+  - fim da partida rápida (`MatchOverOverlay/components/RankResultPanel`): PDL ganho ou perdido com a explicação ("Vitória +20 · Boa atuação +4"), barra e contador correndo (o contador escreve direto no DOM a cada quadro, sem re-render) e as estatísticas do jogador;
+  - mudança de divisão (`RankChangeStage`, em portal no `body`): promoção com raios dourados girando, o emblema antigo estourando, o novo pousando com brilho e faíscas; rebaixamento com a tela escurecendo, cinzas caindo, o emblema tremendo, perdendo a cor, rachando e caindo, e o novo surgindo apagado sob "REBAIXADO". Fecha sozinha ou com um clique;
+  - sons `rankUp` (fanfarra) e `rankDown` (sino fúnebre tocando três vezes, cada vez mais grave), sincronizados com as cenas. O ruído procedural agora repete o buffer em sons longos.
 
 ### Validação da iteração de amigos, party e partida rápida
 
@@ -147,14 +169,18 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
    - Party e fila vivem em memória de um processo só. Com mais de um servidor, precisam de Redis (presence/driver do Colyseus).
    - O painel de amigos só aparece em telas `lg+`; em telas menores falta um botão para abri-lo.
 3. **Jogador entrando numa partida em andamento:** hoje a sala trava ao iniciar. Uma opção é substituir um bot do time com menos humanos.
-4. **Som de rede** é uma heurística no cliente (a bola desacelera ou inverte na rede). Para precisão, o servidor pode transmitir um evento `NetHit`; `MatchEngine` já detecta via `BallEvent.NetHit`.
-5. **Música da partida** e ambiente de torcida (hoje só há música no lobby, inclusive com a sala privada aberta).
-6. **Segurança:**
+4. **Ranqueada:**
+   - Recalibrar `BASELINE` e `SPREAD` de `MatchPerformance` com partidas reais (hoje vêm de partidas de bots).
+   - Sem reconexão (item 2), cair a internet no meio da partida conta como abandono (−30).
+   - Ideias: temporadas com reset parcial, ranking global e elo visível na sala e no placar.
+5. **Som de rede** é uma heurística no cliente (a bola desacelera ou inverte na rede). Para precisão, o servidor pode transmitir um evento `NetHit`; `MatchEngine` já detecta via `BallEvent.NetHit`.
+6. **Música da partida** e ambiente de torcida (hoje só há música no lobby, inclusive com a sala privada aberta).
+7. **Segurança:**
    - Rate limit em `/auth/login` e `/users`.
    - Política de senha mais forte para produção.
    - Revogação de token: trocar a senha já derruba as sessões (`sessionVersion`), mas não há "sair de todos os dispositivos" sem trocar a senha.
    - Rate limit também em `/auth/password/forgot` por IP (hoje é 1 e-mail por minuto por conta).
-7. **Avisos conhecidos e inofensivos:**
+8. **Avisos conhecidos e inofensivos:**
    - `THREE.Clock` deprecated vem do R3F 9.8 com three 0.187.
    - Em dev, o StrictMode cria e descarta uma sala de treino.
 
