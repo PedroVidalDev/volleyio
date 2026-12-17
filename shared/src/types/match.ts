@@ -60,4 +60,6 @@ export const ServerMessage = {
   SelfState: 'self',
   /** A player touched the ball: drives hit effects (and later audio) on clients. */
   Touch: 'touch',
+  /** RankResult for this player once a ranked (quick) match ends. */
+  RankResult: 'rank:result',
 } as const;
