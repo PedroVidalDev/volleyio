@@ -1,7 +1,12 @@
 import { TICK_RATE } from '@volleyio/shared';
 
 const TICK_MS = 1000 / TICK_RATE;
-/** Offset jumps bigger than this (pause/resume, tab sleep) resync instantly instead of slewing. */
+/**
+ * Offset jumps bigger than this (pause/resume, tab sleep) resync instantly instead of slewing.
+ * So does a target that ran this far from the applied offset: after the main thread stalls (a
+ * scene mounting) the first snapshot is processed late, and the queued ones then prove the real
+ * offset in small steps; slewing that back would render the world a second behind for ~20 s.
+ */
 const RESYNC_THRESHOLD_MS = 250;
 /** Per snapshot, how fast the "fastest path" estimate drifts toward later arrivals. */
 const LATE_DRIFT = 0.01;
@@ -61,8 +66,10 @@ export class ServerClock {
     this.lastUpdateMs = nowMs;
     if (!this.synced) return;
 
+    const gap = this.targetOffset - this.offset;
     const maxSlew = elapsed * SLEW_RATE;
-    this.offset += Math.max(-maxSlew, Math.min(maxSlew, this.targetOffset - this.offset));
+    if (Math.abs(gap) > RESYNC_THRESHOLD_MS) this.offset = this.targetOffset;
+    else this.offset += Math.max(-maxSlew, Math.min(maxSlew, gap));
 
     const decay = Math.pow(0.5, elapsed / PEAK_HALF_LIFE_MS);
     this.gapPeakMs = Math.max(TICK_MS * 2, this.gapPeakMs * decay);
