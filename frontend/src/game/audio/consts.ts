@@ -17,6 +17,8 @@ export const SOUND_NAMES: readonly SoundName[] = [
   'victory',
   'defeat',
   'stamina',
+  'rankUp',
+  'rankDown',
 ];
 /** Optional overrides: public/audio/<name>.ogg or .mp3 (e.g. spike.ogg, music.mp3). */
 export const MUSIC_NAME = 'music';

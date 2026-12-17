@@ -8,6 +8,7 @@ import {
   PlayerAction,
   ServeState,
   ServerMessage,
+  isRankResult,
   activeHitKind,
   decodeTouchEvent,
   type InputWire,
@@ -157,6 +158,9 @@ export class MatchRuntime {
       }),
       room.onMessage(ServerMessage.Touch, (data: unknown) => {
         if (decodeTouchEvent(data, this.touchEvent)) this.effects.queueServerTouch(this.touchEvent);
+      }),
+      room.onMessage(ServerMessage.RankResult, (data: unknown) => {
+        if (isRankResult(data)) useHudStore.getState().setRankResult(data);
       }),
       this.input.onLockChange((locked) => this.setPaused(!locked)),
     );

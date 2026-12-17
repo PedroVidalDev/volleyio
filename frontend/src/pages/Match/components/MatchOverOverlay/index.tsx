@@ -5,15 +5,19 @@ import { useHudStore } from '@/game/runtime/hudStore';
 
 import { TEAM_TEXT_CLASS } from '../../consts';
 import { teamName } from '../../helpers';
+import { RankResultPanel } from './components/RankResultPanel';
 import type { MatchOverOverlayProps } from './types';
 
-export const MatchOverOverlay = ({ rematch, onPlayAgain, onExit }: MatchOverOverlayProps) => {
+export const MatchOverOverlay = ({ rematch, ranked, onPlayAgain, onExit }: MatchOverOverlayProps) => {
   const match = useHudStore((state) => state.match);
+  const rankResult = useHudStore((state) => state.rankResult);
   const won = match.winnerTeam === match.localTeam;
 
   return (
     <div className="absolute inset-0 flex animate-fade items-center justify-center bg-ink/35 p-6 backdrop-blur-[3px]">
-      <div className="card-panel flex w-full max-w-sm animate-pop flex-col items-center gap-5 p-8 text-center">
+      <div
+        className={`card-panel flex w-full animate-pop flex-col items-center gap-5 p-8 text-center ${ranked ? 'max-w-md' : 'max-w-sm'}`}
+      >
         <span
           className={`flex h-20 w-20 items-center justify-center rounded-3xl ${
             won
@@ -34,6 +38,14 @@ export const MatchOverOverlay = ({ rematch, onPlayAgain, onExit }: MatchOverOver
           <span className="text-2xl text-ink-muted">×</span>
           <span className="text-team-b">{match.scoreB}</span>
         </p>
+        {ranked &&
+          (rankResult ? (
+            <RankResultPanel result={rankResult} />
+          ) : (
+            <p className="flex items-center gap-2 text-sm font-medium text-ink-muted">
+              <LoaderCircle className="h-4 w-4 animate-spin" /> Calculando seu PDL…
+            </p>
+          ))}
         {rematch === 'available' && (
           <Button size="lg" className="w-full" onClick={onPlayAgain}>
             <RefreshCcw /> Jogar novamente

@@ -25,7 +25,12 @@ export const Match = ({ mode }: MatchProps) => {
           </Canvas>
           <Hud runtime={runtime} />
           {controls.matchOver ? (
-            <MatchOverOverlay rematch={controls.rematch} onPlayAgain={controls.restart} onExit={controls.exit} />
+            <MatchOverOverlay
+              rematch={controls.rematch}
+              ranked={mode === 'public'}
+              onPlayAgain={controls.restart}
+              onExit={controls.exit}
+            />
           ) : (
             controls.paused && (
               <PauseMenu

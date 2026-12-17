@@ -29,6 +29,19 @@
   --animate-score-pop: score-pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
   --animate-cheer: cheer 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
   --animate-slump: slump 0.8s ease-out both;
+  /* Promotion scene: rays turning, the old badge bursting, the new one landing, sparkles. */
+  --animate-rank-rays: rank-rays 24s linear infinite;
+  --animate-rank-burst: rank-burst 1s ease-in both;
+  --animate-rank-rise: rank-rise 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.35) 0.9s both;
+  --animate-sparkle: sparkle 1.4s ease-in-out infinite both;
+  /* Demotion scene: the badge shakes, drains, cracks and falls into the dark; ash drifting down. */
+  --animate-rank-shake: rank-shake 0.45s ease-in-out 0.3s 3 both;
+  --animate-rank-drain: rank-drain 1.2s ease-in 0.4s both;
+  --animate-rank-crack: rank-crack 0.35s ease-out both;
+  --animate-rank-fall: rank-fall 1.4s cubic-bezier(0.55, 0, 0.9, 0.45) 1.7s both;
+  --animate-rank-emerge: rank-emerge 1.6s ease-out 2.9s both;
+  --animate-rank-sink: rank-sink 1.8s ease-out 2s both;
+  --animate-ash: ash 7s linear infinite both;
 
   @keyframes rise {
     from {
@@ -107,6 +120,139 @@
     to {
       opacity: 1;
       transform: none;
+    }
+  }
+  @keyframes rank-rays {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes rank-burst {
+    0% {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+    45% {
+      transform: scale(0.9) rotate(-4deg);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.05) rotate(3deg);
+      filter: brightness(1.6);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.6);
+      filter: brightness(3);
+    }
+  }
+  @keyframes rank-rise {
+    from {
+      opacity: 0;
+      transform: scale(0.2) rotate(-25deg);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.15) rotate(4deg);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes sparkle {
+    0%,
+    100% {
+      opacity: 0;
+      transform: scale(0);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  @keyframes rank-shake {
+    0%,
+    100% {
+      transform: none;
+    }
+    20% {
+      transform: translateX(-3px) rotate(-2deg);
+    }
+    40% {
+      transform: translateX(3px) rotate(2deg);
+    }
+    60% {
+      transform: translateX(-2px) rotate(-1deg);
+    }
+    80% {
+      transform: translateX(2px) rotate(1deg);
+    }
+  }
+  @keyframes rank-drain {
+    to {
+      filter: grayscale(0.85) brightness(0.7);
+    }
+  }
+  @keyframes rank-crack {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes rank-fall {
+    0% {
+      opacity: 1;
+      transform: none;
+    }
+    20% {
+      transform: translateY(-6px) rotate(-3deg);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(70vh) rotate(28deg);
+    }
+  }
+  @keyframes rank-emerge {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.92);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes rank-sink {
+    from {
+      opacity: 0;
+      transform: translateY(-18px);
+      letter-spacing: 0.6em;
+      filter: blur(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+  @keyframes ash {
+    from {
+      opacity: 0;
+      transform: translate3d(0, -5vh, 0);
+    }
+    10% {
+      opacity: 1;
+    }
+    50% {
+      transform: translate3d(14px, 50vh, 0);
+    }
+    to {
+      opacity: 0.2;
+      transform: translate3d(-10px, 108vh, 0);
     }
   }
   @keyframes float {

@@ -54,6 +54,8 @@ function noise(ctx: AudioContext, out: AudioNode, t: number, options: NoiseOptio
   const { filter, freq, to = freq, q = 1, duration, peak, attack = 0.002 } = options;
   const source = ctx.createBufferSource();
   source.buffer = getNoise(ctx);
+  // The buffer holds one second: longer bursts (rumbles, whooshes) loop it.
+  source.loop = true;
   const biquad = ctx.createBiquadFilter();
   biquad.type = filter;
   biquad.Q.value = q;
@@ -97,6 +99,20 @@ function jingle(notes: readonly number[], step: number, type: OscillatorType, pe
       });
     });
   };
+}
+
+/** Partials of a struck bell (frequency ratio, level, decay seconds): inharmonic, the low ones ring longest. */
+const BELL_PARTIALS: ReadonlyArray<readonly [number, number, number]> = [
+  [1, 1, 2.8],
+  [2, 0.5, 1.9],
+  [2.76, 0.35, 1.4],
+  [5.4, 0.15, 0.7],
+];
+
+function bell(ctx: AudioContext, out: AudioNode, t: number, fundamental: number, peak: number): void {
+  for (const [ratio, level, decay] of BELL_PARTIALS) {
+    tone(ctx, out, t, { from: fundamental * ratio, duration: decay, peak: peak * level });
+  }
 }
 
 /** Cartoon SFX synthesized on the fly: punchy, short and bouncy. */
@@ -146,5 +162,41 @@ export const SYNTHS: Record<SoundName, Synth> = {
   stamina: (ctx, out, t) => {
     tone(ctx, out, t, { type: 'square', from: 220, duration: 0.09, peak: 0.12 });
     tone(ctx, out, t + 0.13, { type: 'square', from: 196, duration: 0.12, peak: 0.12 });
+  },
+  // Timed with the promotion scene: a rising whoosh, the burst as the new badge lands, then a fanfare.
+  rankUp: (ctx, out, t) => {
+    noise(ctx, out, t, { filter: 'bandpass', freq: 300, to: 3200, q: 1.4, duration: 0.9, peak: 0.3, attack: 0.6 });
+    tone(ctx, out, t, { type: 'triangle', from: 180, to: 720, duration: 0.9, peak: 0.08, attack: 0.5 });
+    noise(ctx, out, t + 0.9, { filter: 'highpass', freq: 3000, duration: 0.6, peak: 0.3 });
+    jingle([67, 72, 76, 79, 84], 0.075, 'square', 0.1)(ctx, out, t + 0.9);
+    for (const note of [72, 76, 79, 84]) {
+      tone(ctx, out, t + 1.28, { type: 'triangle', from: midiToHz(note), duration: 1.6, peak: 0.1, attack: 0.02 });
+    }
+  },
+  // Timed with the demotion scene: a rumble while the badge shakes, cracks, a falling whoosh, then a
+  // funeral bell tolling three times, each lower, over a sinking drone.
+  rankDown: (ctx, out, t) => {
+    noise(ctx, out, t + 0.3, { filter: 'lowpass', freq: 160, duration: 1.4, peak: 0.5, attack: 0.3 });
+    for (const at of [0.8, 1.0, 1.25]) {
+      noise(ctx, out, t + at, { filter: 'highpass', freq: 2500, duration: 0.05, peak: 0.6 });
+    }
+    noise(ctx, out, t + 1.7, {
+      filter: 'bandpass',
+      freq: 1800,
+      to: 200,
+      q: 1.5,
+      duration: 1.3,
+      peak: 0.25,
+      attack: 0.1,
+    });
+    tone(ctx, out, t + 1.9, {
+      type: 'triangle',
+      from: midiToHz(33),
+      to: midiToHz(31),
+      duration: 3.4,
+      peak: 0.12,
+      attack: 0.6,
+    });
+    [50, 49, 46].forEach((note, index) => bell(ctx, out, t + 2 + index * 1.1, midiToHz(note), 0.32));
   },
 };

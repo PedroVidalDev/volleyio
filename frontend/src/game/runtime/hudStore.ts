@@ -1,4 +1,4 @@
-import { MatchPhase, NO_TEAM, PointReason, STAMINA_MAX } from '@volleyio/shared';
+import { MatchPhase, NO_TEAM, PointReason, STAMINA_MAX, type RankResult } from '@volleyio/shared';
 import { create } from 'zustand';
 
 export interface MatchHudState {
@@ -24,9 +24,12 @@ interface HudStore {
   exhausted: boolean;
   /** True while the game is paused (pointer unlocked / menu open). */
   paused: boolean;
+  /** Quick match over: the PDL it was worth, once the server recorded it. */
+  rankResult: RankResult | null;
   setMatch: (match: MatchHudState) => void;
   setStamina: (stamina: number, exhausted: boolean) => void;
   setPaused: (paused: boolean) => void;
+  setRankResult: (result: RankResult) => void;
   reset: () => void;
 }
 
@@ -55,8 +58,11 @@ export const useHudStore = create<HudStore>((set) => ({
   stamina: STAMINA_MAX,
   exhausted: false,
   paused: true,
+  rankResult: null,
   setMatch: (match) => set({ match }),
   setStamina: (stamina, exhausted) => set({ stamina, exhausted }),
   setPaused: (paused) => set({ paused }),
-  reset: () => set({ match: INITIAL_MATCH_HUD, stamina: STAMINA_MAX, exhausted: false, paused: true }),
+  setRankResult: (rankResult) => set({ rankResult }),
+  reset: () =>
+    set({ match: INITIAL_MATCH_HUD, stamina: STAMINA_MAX, exhausted: false, paused: true, rankResult: null }),
 }));

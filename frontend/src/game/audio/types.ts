@@ -14,7 +14,9 @@ export type SoundName =
   | 'pointLost'
   | 'victory'
   | 'defeat'
-  | 'stamina';
+  | 'stamina'
+  | 'rankUp'
+  | 'rankDown';
 
 /** Volumes in 0..1; `muted` silences everything without losing the levels. */
 export interface AudioMix {

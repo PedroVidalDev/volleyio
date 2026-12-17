@@ -20,5 +20,6 @@ Ele é carregado automaticamente; os sons sem arquivo continuam procedurais.
 | `pointWon` / `pointLost` | Ponto do seu time / do adversário |
 | `victory` / `defeat` | Fim de partida |
 | `stamina` | Estamina esgotada |
+| `rankUp` / `rankDown` | Subida / queda de elo no fim da partida rápida |
 
 Exemplo: `spike.ogg`, `music.mp3`.
