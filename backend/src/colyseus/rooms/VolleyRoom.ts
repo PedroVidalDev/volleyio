@@ -20,13 +20,14 @@ import {
 } from '@volleyio/shared';
 import { container } from 'tsyringe';
 
-import type { AuthTokenPayload } from '../../auth/dtos/authToken.dto.js';
 import { AuthService } from '../../auth/services/auth.service.js';
+import type { PlayerIdentity } from '../../auth/types.js';
 import { RankService } from '../../rank/services/rank.service.js';
 import { BallState, VolleyState } from '../schemas/VolleyState.js';
 import { MatchEngine } from '../simulation/MatchEngine.js';
 import { MatchStats } from '../simulation/MatchStats.js';
 import type { EnginePlayer } from '../simulation/types.js';
+import { PlayerActivity } from '../social/PlayerActivity.js';
 import { generateRoomCode } from '../utils/roomCode.js';
 import { createPlayerState, syncStateFromEngine } from '../utils/stateSync.js';
 
@@ -59,11 +60,13 @@ let showcaseRooms = 0;
 
 /** Logged-out visitors may only watch the showcase (the login page shows it as a live preview). */
 const SPECTATOR_AUTH = { spectator: true } as const;
-type RoomAuth = AuthTokenPayload | typeof SPECTATOR_AUTH;
+type RoomAuth = PlayerIdentity | typeof SPECTATOR_AUTH;
 const INVALID_SESSION_MESSAGE = 'Sessão inválida ou expirada. Entre novamente.';
+const GUEST_PRIVATE_ROOM_MESSAGE =
+  'Salas privadas são só para contas. Crie uma conta para jogar com amigos por código.';
 
-function isShowcaseRequest(options: unknown): boolean {
-  return typeof options === 'object' && options !== null && (options as JoinOptions).mode === RoomMode.Showcase;
+function requestedMode(options: unknown): unknown {
+  return typeof options === 'object' && options !== null ? (options as JoinOptions).mode : undefined;
 }
 
 /**
@@ -73,8 +76,10 @@ function isShowcaseRequest(options: unknown): boolean {
  *   bots fill the empty slots (and take over players who leave mid-match).
  * - Public (quick match): created by the matchmaker for the players it found; only they can join,
  *   on the team they were given. Starts when all of them joined (or after a timeout, with bots).
- *   Ranked: at the end every human gets PDL from the result and their stats; leaving is a loss.
+ *   Ranked when no guest plays it: at the end every human gets PDL from the result and their stats,
+ *   and leaving is a loss. With a guest it is friendly: nobody wins or loses PDL.
  * - Showcase: bots only, watched by the lobby and the login page (logged out too) as a live background.
+ * Guests (players without an account) play training and quick matches, never private rooms.
  * Handles the Colyseus lifecycle and messages only: game rules live in MatchEngine and BotAI.
  */
 export class VolleyRoom extends Room<{ state: VolleyState }> {
@@ -92,19 +97,26 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
   private botCount = 0;
   private readonly expectedSeats = new Map<string, Team>();
   private countedAsShowcase = false;
-  /** Quick match: account behind each human still playing (session id -> user id). */
+  /** Ranked quick match: account behind each human still playing (session id -> user id). */
   private readonly rankedUsers = new Map<string, string>();
   private rankRecorded = false;
+  private readonly activity = container.resolve(PlayerActivity);
+  /** Humans seated here (session id -> player id), reported to PlayerActivity until they leave. */
+  private readonly seated = new Map<string, string>();
 
   /**
-   * Every join must carry a valid session JWT (the player's name comes from it), except a
-   * spectator asking for the showcase. Join options are client-controlled, so onJoin turns
-   * spectators away from every other mode.
+   * Every join must carry a valid session JWT, of an account or a guest (the player's name comes
+   * from it), except a spectator asking for the showcase. Join options are client-controlled, so
+   * onJoin turns spectators away from every other mode, and guests away from private rooms.
    */
   static async onAuth(token: string, options: unknown, _context: AuthContext): Promise<RoomAuth> {
-    const payload = token ? await container.resolve(AuthService).verifySession(token) : undefined;
-    if (payload) return payload;
-    if (isShowcaseRequest(options)) return SPECTATOR_AUTH;
+    const player = token ? await container.resolve(AuthService).verifyPlayer(token) : undefined;
+    // Refused before a private room is even created for them.
+    if (player?.guest && requestedMode(options) === RoomMode.Private) {
+      throw new ServerError(403, GUEST_PRIVATE_ROOM_MESSAGE);
+    }
+    if (player) return player;
+    if (requestedMode(options) === RoomMode.Showcase) return SPECTATOR_AUTH;
     throw new ServerError(401, INVALID_SESSION_MESSAGE);
   }
 
@@ -119,6 +131,7 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
     state.code = '';
     state.hostId = '';
     state.started = false;
+    state.ranked = false;
     this.state = state;
     // The showcase is always 4v4; the other modes take the requested format.
     const teamSize = mode !== RoomMode.Showcase && isTeamSize(options.teamSize) ? options.teamSize : DEFAULT_TEAM_SIZE;
@@ -158,38 +171,27 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
   onJoin(client: Client): void {
     if (this.mode === RoomMode.Showcase) return;
     const auth = client.auth as RoomAuth;
-    if (!('sub' in auth)) throw new ServerError(401, INVALID_SESSION_MESSAGE);
+    if (!('id' in auth)) throw new ServerError(401, INVALID_SESSION_MESSAGE);
+    if (auth.guest && this.mode === RoomMode.Private) throw new ServerError(403, GUEST_PRIVATE_ROOM_MESSAGE);
     const alreadyIn = this.clients.some(
-      (other) => other !== client && (other.auth as AuthTokenPayload)?.sub === auth.sub,
+      (other) => other !== client && (other.auth as PlayerIdentity | undefined)?.id === auth.id,
     );
     if (alreadyIn) throw new ServerError(409, 'Você já está nesta sala.');
 
-    if (this.mode === RoomMode.Training) {
-      this.addHuman(client.sessionId, auth.name, Team.A, this.engine.layout.serverSlot);
-      this.fillWithBots();
-      this.startMatch();
-      return;
-    }
-
-    if (this.mode === RoomMode.Public) {
-      const seat = this.expectedSeats.get(auth.sub);
-      if (seat === undefined || this.state.started) throw new ServerError(403, 'Essa partida já começou ou não é sua.');
-      this.addHuman(client.sessionId, auth.name, seat, this.freeSlot(seat) ?? 0);
-      this.rankedUsers.set(client.sessionId, auth.sub);
-      this.startPublicMatchWhenEveryoneIsIn();
-      return;
-    }
-
-    const team = this.teamWithMoreRoom();
-    const slot = this.freeSlot(team);
-    if (this.state.started || slot === undefined)
-      throw new ServerError(403, 'A partida já começou ou a sala está cheia.');
-    this.addHuman(client.sessionId, auth.name, team, slot);
-    if (!this.state.hostId) this.state.hostId = client.sessionId;
+    this.seatPlayer(client.sessionId, auth);
+    // In a match: quick-match searches stop counting on this player until they leave.
+    this.seated.set(client.sessionId, auth.id);
+    this.activity.enter(auth.id);
   }
 
   onLeave(client: Client): void {
     const id = client.sessionId;
+    // Colyseus calls onLeave after a failed onJoin too: only players actually seated were reported.
+    const playerId = this.seated.get(id);
+    if (playerId !== undefined) {
+      this.seated.delete(id);
+      this.activity.leave(playerId);
+    }
     if (this.mode === RoomMode.Training || this.mode === RoomMode.Showcase) {
       this.engine.removePlayer(id);
       this.state.players.delete(id);
@@ -207,7 +209,7 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
       this.state.players.delete(id);
       if (this.mode === RoomMode.Public) {
         this.rankedUsers.delete(id);
-        this.expectedSeats.delete((client.auth as AuthTokenPayload).sub);
+        this.expectedSeats.delete((client.auth as PlayerIdentity).id);
         this.startPublicMatchWhenEveryoneIsIn();
       }
     }
@@ -218,13 +220,44 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
   onDispose(): void {
     codesInUse.delete(this.state.code);
     if (this.countedAsShowcase) showcaseRooms--;
+    for (const playerId of this.seated.values()) this.activity.leave(playerId);
+    this.seated.clear();
   }
 
-  /** Called by the social room (matchMaker.remoteRoomCall) right after creating a quick match. */
-  expectPlayers(seats: PublicSeat[]): void {
+  /**
+   * Called by the social room (matchMaker.remoteRoomCall) right after creating a quick match.
+   * `ranked` is false when a guest was found for it: a friendly match, worth no PDL.
+   */
+  expectPlayers(seats: PublicSeat[], ranked: boolean): void {
     if (this.mode !== RoomMode.Public) return;
+    this.state.ranked = ranked;
     for (const seat of seats) this.expectedSeats.set(seat.userId, seat.team);
     this.clock.setTimeout(() => this.startPublicMatch(), PUBLIC_JOIN_TIMEOUT_MS);
+  }
+
+  private seatPlayer(sessionId: string, player: PlayerIdentity): void {
+    if (this.mode === RoomMode.Training) {
+      this.addHuman(sessionId, player.name, Team.A, this.engine.layout.serverSlot);
+      this.fillWithBots();
+      this.startMatch();
+      return;
+    }
+
+    if (this.mode === RoomMode.Public) {
+      const seat = this.expectedSeats.get(player.id);
+      if (seat === undefined || this.state.started) throw new ServerError(403, 'Essa partida já começou ou não é sua.');
+      this.addHuman(sessionId, player.name, seat, this.freeSlot(seat) ?? 0);
+      if (this.state.ranked && !player.guest) this.rankedUsers.set(sessionId, player.id);
+      this.startPublicMatchWhenEveryoneIsIn();
+      return;
+    }
+
+    const team = this.teamWithMoreRoom();
+    const slot = this.freeSlot(team);
+    if (this.state.started || slot === undefined)
+      throw new ServerError(403, 'A partida já começou ou a sala está cheia.');
+    this.addHuman(sessionId, player.name, team, slot);
+    if (!this.state.hostId) this.state.hostId = sessionId;
   }
 
   private startPublicMatchWhenEveryoneIsIn(): void {
@@ -359,7 +392,7 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
     }
   }
 
-  /** Once per quick match: PDL for every human who played it to the end, sent to each of them. */
+  /** Once per ranked quick match: PDL for every human who played it to the end, sent to each of them. */
   private recordRankedResults(): void {
     if (this.rankRecorded) return;
     this.rankRecorded = true;

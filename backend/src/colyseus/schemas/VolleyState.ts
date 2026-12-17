@@ -39,6 +39,7 @@ export const VolleyState = schema(
     hostId: t.string(),
     started: t.boolean(),
     teamSize: t.uint8(),
+    ranked: t.boolean(),
     phase: t.uint8(),
     tick: t.uint32(),
     paused: t.boolean(),

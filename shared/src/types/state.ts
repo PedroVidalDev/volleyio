@@ -39,6 +39,8 @@ export interface MatchStateView {
   readonly started: boolean;
   /** Players per team: 2, 3 or 4. */
   readonly teamSize: number;
+  /** Quick match worth PDL. False when a guest plays it (friendly) and in every other mode. */
+  readonly ranked: boolean;
   readonly phase: number;
   readonly tick: number;
   readonly paused: boolean;
