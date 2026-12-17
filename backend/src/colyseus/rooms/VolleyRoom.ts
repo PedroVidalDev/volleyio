@@ -22,8 +22,10 @@ import { container } from 'tsyringe';
 
 import type { AuthTokenPayload } from '../../auth/dtos/authToken.dto.js';
 import { AuthService } from '../../auth/services/auth.service.js';
+import { RankService } from '../../rank/services/rank.service.js';
 import { BallState, VolleyState } from '../schemas/VolleyState.js';
 import { MatchEngine } from '../simulation/MatchEngine.js';
+import { MatchStats } from '../simulation/MatchStats.js';
 import type { EnginePlayer } from '../simulation/types.js';
 import { generateRoomCode } from '../utils/roomCode.js';
 import { createPlayerState, syncStateFromEngine } from '../utils/stateSync.js';
@@ -71,17 +73,28 @@ function isShowcaseRequest(options: unknown): boolean {
  *   bots fill the empty slots (and take over players who leave mid-match).
  * - Public (quick match): created by the matchmaker for the players it found; only they can join,
  *   on the team they were given. Starts when all of them joined (or after a timeout, with bots).
+ *   Ranked: at the end every human gets PDL from the result and their stats; leaving is a loss.
  * - Showcase: bots only, watched by the lobby and the login page (logged out too) as a live background.
  * Handles the Colyseus lifecycle and messages only: game rules live in MatchEngine and BotAI.
  */
 export class VolleyRoom extends Room<{ state: VolleyState }> {
-  private readonly engine = new MatchEngine({ onTouch: (player, kind) => this.broadcastTouch(player, kind) });
+  private readonly stats = new MatchStats();
+  private readonly engine = new MatchEngine({
+    onTouch: (player, kind, isServe) => {
+      this.stats.onTouch(player, kind, isServe);
+      this.broadcastTouch(player, kind);
+    },
+    onPoint: (team, reason, culprit) => this.stats.onPoint(team, reason, this.engine.players, culprit),
+  });
   private readonly touchEvent: TouchEvent = { tick: 0, kind: 0, team: 0, x: 0, y: 0, z: 0 };
   private mode: RoomMode = RoomMode.Training;
   private ticksSinceSend = 0;
   private botCount = 0;
   private readonly expectedSeats = new Map<string, Team>();
   private countedAsShowcase = false;
+  /** Quick match: account behind each human still playing (session id -> user id). */
+  private readonly rankedUsers = new Map<string, string>();
+  private rankRecorded = false;
 
   /**
    * Every join must carry a valid session JWT (the player's name comes from it), except a
@@ -162,6 +175,7 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
       const seat = this.expectedSeats.get(auth.sub);
       if (seat === undefined || this.state.started) throw new ServerError(403, 'Essa partida já começou ou não é sua.');
       this.addHuman(client.sessionId, auth.name, seat, this.freeSlot(seat) ?? 0);
+      this.rankedUsers.set(client.sessionId, auth.sub);
       this.startPublicMatchWhenEveryoneIsIn();
       return;
     }
@@ -182,6 +196,7 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
       return;
     }
     if (this.state.started) {
+      if (this.mode === RoomMode.Public) this.recordAbandon(id);
       // Mid-match: a bot takes over so the 4v4 keeps going.
       const player = this.engine.getPlayer(id);
       const view = this.state.players.get(id);
@@ -191,6 +206,7 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
       this.engine.removePlayer(id);
       this.state.players.delete(id);
       if (this.mode === RoomMode.Public) {
+        this.rankedUsers.delete(id);
         this.expectedSeats.delete((client.auth as AuthTokenPayload).sub);
         this.startPublicMatchWhenEveryoneIsIn();
       }
@@ -317,6 +333,7 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
   }
 
   private startMatch(): void {
+    this.stats.reset();
     this.engine.startMatch();
     this.state.started = true;
     syncStateFromEngine(this.state, this.engine);
@@ -326,6 +343,7 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
     if (this.state.started) {
       this.engine.step();
       syncStateFromEngine(this.state, this.engine);
+      if (this.mode === RoomMode.Public && this.engine.phase === MatchPhase.MatchOver) this.recordRankedResults();
       const showcaseOver = this.mode === RoomMode.Showcase && this.engine.phase === MatchPhase.MatchOver;
       if (showcaseOver && this.engine.phaseTime >= SHOWCASE_RESTART_SECONDS) this.engine.startMatch();
     }
@@ -339,6 +357,37 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
       const player = this.engine.getPlayer(client.sessionId);
       if (player && !player.isBot) client.send(ServerMessage.SelfState, encodeSelfState(player.ack, player.sim));
     }
+  }
+
+  /** Once per quick match: PDL for every human who played it to the end, sent to each of them. */
+  private recordRankedResults(): void {
+    if (this.rankRecorded) return;
+    this.rankRecorded = true;
+    const ranks = container.resolve(RankService);
+    const teamSize = this.state.teamSize as TeamSize;
+    for (const [sessionId, userId] of this.rankedUsers) {
+      const player = this.engine.getPlayer(sessionId);
+      if (!player) continue;
+      const won = player.team === this.engine.winnerTeam;
+      ranks
+        .recordMatch(userId, won, this.stats.of(sessionId), teamSize)
+        .then((result) => {
+          if (result)
+            this.clients.find((client) => client.sessionId === sessionId)?.send(ServerMessage.RankResult, result);
+        })
+        .catch((error: unknown) => console.error('[rank] could not record a match result', error));
+    }
+  }
+
+  /** Leaving a quick match before its end costs the worst loss (the bot that takes over earns nothing). */
+  private recordAbandon(sessionId: string): void {
+    const userId = this.rankedUsers.get(sessionId);
+    if (!userId || this.rankRecorded) return;
+    this.rankedUsers.delete(sessionId);
+    container
+      .resolve(RankService)
+      .recordAbandon(userId, this.stats.of(sessionId))
+      .catch((error: unknown) => console.error('[rank] could not record an abandon', error));
   }
 
   private broadcastTouch(player: EnginePlayer, kind: HitKind): void {

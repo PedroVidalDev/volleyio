@@ -3,6 +3,8 @@ export interface FriendDto {
   id: string;
   name: string;
   friendCode: string;
+  /** Ranked ladder position, so friends can see each other's rank. */
+  rankPoints: number;
 }
 
 export interface FriendRequestViewDto {

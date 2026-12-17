@@ -7,6 +7,7 @@ interface UserModel {
   passwordHash: string;
   friendCode: string;
   sessionVersion: number;
+  rankPoints: number;
   createdAt: Date;
 }
 
@@ -18,6 +19,7 @@ export class UserEntity {
     readonly passwordHash: string,
     readonly friendCode: string,
     readonly sessionVersion: number,
+    readonly rankPoints: number,
     readonly createdAt: Date,
   ) {}
 
@@ -29,6 +31,7 @@ export class UserEntity {
       model.passwordHash,
       model.friendCode,
       model.sessionVersion,
+      model.rankPoints,
       model.createdAt,
     );
   }
@@ -40,6 +43,7 @@ export class UserEntity {
       name: this.name,
       email: this.email,
       friendCode: this.friendCode,
+      rankPoints: this.rankPoints,
       createdAt: this.createdAt.toISOString(),
     };
   }

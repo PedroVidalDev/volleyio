@@ -4,7 +4,7 @@ import { inject, injectable } from 'tsyringe';
 import { PRISMA_CLIENT } from '../../database/container.js';
 import { FriendshipEntity, FriendshipStatus } from '../entities/friendship.entity.js';
 
-const PUBLIC_USER = { select: { id: true, name: true, friendCode: true } } as const;
+const PUBLIC_USER = { select: { id: true, name: true, friendCode: true, rankPoints: true } } as const;
 const WITH_USERS = { requester: PUBLIC_USER, addressee: PUBLIC_USER } as const;
 
 /** Prisma persistence for friendships and friend requests; returns domain entities only. */

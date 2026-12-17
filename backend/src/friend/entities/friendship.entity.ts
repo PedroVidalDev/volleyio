@@ -7,6 +7,7 @@ interface PublicUserModel {
   id: string;
   name: string;
   friendCode: string;
+  rankPoints: number;
 }
 
 interface FriendshipModel {
@@ -29,7 +30,12 @@ export class FriendshipEntity {
   ) {}
 
   static fromModel(model: FriendshipModel): FriendshipEntity {
-    const pick = ({ id, name, friendCode }: PublicUserModel): FriendDto => ({ id, name, friendCode });
+    const pick = ({ id, name, friendCode, rankPoints }: PublicUserModel): FriendDto => ({
+      id,
+      name,
+      friendCode,
+      rankPoints,
+    });
     const status = model.status === FriendshipStatus.Accepted ? FriendshipStatus.Accepted : FriendshipStatus.Pending;
     return new FriendshipEntity(model.id, pick(model.requester), pick(model.addressee), status, model.createdAt);
   }

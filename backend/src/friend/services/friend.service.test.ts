@@ -10,9 +10,9 @@ import type { FriendshipRepository } from '../repositories/friendship.repository
 import { FriendService } from './friend.service.js';
 
 const PLAYERS = [
-  { id: 'ana', name: 'Ana', friendCode: '111111' },
-  { id: 'bia', name: 'Bia', friendCode: '222222' },
-  { id: 'caio', name: 'Caio', friendCode: '333333' },
+  { id: 'ana', name: 'Ana', friendCode: '111111', rankPoints: 0 },
+  { id: 'bia', name: 'Bia', friendCode: '222222', rankPoints: 340 },
+  { id: 'caio', name: 'Caio', friendCode: '333333', rankPoints: 780 },
 ];
 
 /** In-memory stand-ins for the Prisma repositories. */

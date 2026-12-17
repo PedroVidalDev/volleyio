@@ -16,6 +16,8 @@ model User {
   friendCode     String   @unique
   /// Bumped on every password change: tokens issued with an older version stop working.
   sessionVersion Int      @default(0)
+  /// Ranked ladder position: 0 (Iron 1, 0 PDL) .. 900 (Gold 3, 100 PDL), 100 per division.
+  rankPoints     Int      @default(0)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
