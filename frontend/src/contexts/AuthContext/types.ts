@@ -10,6 +10,8 @@ export interface AuthContextValue {
   login(email: string, password: string): Promise<void>;
   register(data: RegisterData): Promise<void>;
   updateProfile(data: ProfileUpdate): Promise<void>;
+  /** Reloads the logged user (e.g. their rank after a match); keeps the current one on failure. */
+  refreshUser(): Promise<void>;
   logout(): void;
 }
 

@@ -14,6 +14,7 @@ import { Avatar } from './components/Avatar';
 import { ModeButton } from './components/ModeButton';
 import { PrivateRoomPanel } from './components/PrivateRoomPanel';
 import { QuickMatchPanel } from './components/QuickMatchPanel';
+import { RankChip } from './components/RankChip';
 import { RoomPanel } from './components/RoomPanel';
 import { SocialPanel } from './components/SocialPanel';
 import { SocialToasts } from './components/SocialToasts';
@@ -66,6 +67,7 @@ export const Lobby = () => {
             Clique em qualquer lugar para ligar o som
           </p>
         )}
+        {user && <RankChip points={user.rankPoints} />}
         <button
           type="button"
           onClick={openProfile}

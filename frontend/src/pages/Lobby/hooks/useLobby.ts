@@ -17,7 +17,7 @@ import type { LobbyStep } from '../types';
 
 export function useLobby() {
   const navigate = useNavigate();
-  const { user, logout } = useAuthContext();
+  const { user, logout, refreshUser } = useAuthContext();
   const { settings: audioSettings, updateSettings: updateAudioSettings } = useAudioSettingsContext();
   const [profileOpen, setProfileOpen] = useState(false);
   const [soundOpen, setSoundOpen] = useState(false);
@@ -37,6 +37,10 @@ export function useLobby() {
   }, [roomCode]);
   // Friends presence, parties and quick match: the connection then stays open until logout.
   useEffect(() => connectSocial(), []);
+  // Back from a quick match (or one left mid-way): show the rank it is worth now.
+  useEffect(() => {
+    void refreshUser();
+  }, [refreshUser]);
 
   // A quick match was found, or the party leader opened a private room: go there together.
   useEffect(() => {

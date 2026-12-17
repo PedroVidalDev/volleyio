@@ -20,8 +20,8 @@ export function quickMatchBlocker(
 
 export function quickMatchSubtitle(party: PartyView | null, teamSize: TeamSize): string {
   const size = party?.members.length ?? 1;
-  if (size > 1) return `Sua party (${size}) joga junta · ${teamSizeLabel(teamSize)} contra jogadores online`;
-  return `${teamSizeLabel(teamSize)} com jogadores online · vagas livres viram bots`;
+  if (size > 1) return `Ranqueada · sua party (${size}) joga junta · ${teamSizeLabel(teamSize)}`;
+  return `Ranqueada · ${teamSizeLabel(teamSize)} com jogadores online · vale PDL`;
 }
 
 /** 75 → "1:15". */

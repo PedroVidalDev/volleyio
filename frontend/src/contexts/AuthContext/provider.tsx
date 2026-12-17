@@ -34,6 +34,15 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     setUser(session.user);
   }, []);
 
+  // Stable on purpose: pages call it from effects, and a new user must not trigger another reload.
+  const refreshUser = useCallback(async () => {
+    try {
+      setUser(await getMe());
+    } catch {
+      // Offline or the server restarting: the rank shown just stays as it was.
+    }
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -41,12 +50,13 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       login: async (email, password) => applySession(await loginRequest(email, password)),
       register: async (data: RegisterData) => applySession(await registerRequest(data)),
       updateProfile: async (data: ProfileUpdate) => applySession(await updateMe(data)),
+      refreshUser,
       logout: () => {
         removeToken();
         setUser(null);
       },
     }),
-    [user, loading, applySession],
+    [user, loading, applySession, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
