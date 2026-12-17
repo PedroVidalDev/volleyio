@@ -19,15 +19,22 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
   - Torcida instanciada que pula e faz "ola", placas de LED rolando, torres de refletores, sol suave e colinas ao longe.
 - **Partida rápida (matchmaking):**
   - Busque uma partida no formato escolhido com quem estiver online; sua party joga sempre no mesmo time.
-  - Começa na hora quando os dois times enchem. Se houver gente dos dois lados, bots completam as vagas após 20 s; sozinho, após 1 minuto.
+  - Começa na hora quando os dois times enchem.
+  - Ninguém fica preso numa busca vazia: se nenhum outro jogador online pode mais entrar (todos estão jogando ou buscando outro formato ou outra fila), a partida começa com bots em 5 s.
+  - Com gente livre no lobby, a busca espera por ela: bots completam as vagas após 20 s se houver gente dos dois lados, ou após 1 minuto sozinho.
+- **Jogar como convidado:**
+  - "Entrar como convidado" no login: só um nome, sem cadastro (vale por um dia). Não pode ser o nome de uma conta.
+  - Convidados jogam a partida rápida e o treino com bots e montam party pelo código. Não têm elo, PDL, amigos nem salas privadas.
+  - **Partida amistosa:** uma party com convidado (ou um convidado sozinho) só enfrenta grupos que também têm convidado, e ninguém ganha nem perde PDL, nem quem tem conta. O lobby avisa antes da busca, a busca diz "amistosa", e a partida mostra "Amistosa · sem PDL" no HUD, no menu e no fim.
 - **Ranqueada com PDL:**
-  - Elos **Ferro 1-3 → Prata 1-3 → Ouro 1-3**, cada divisão com uma barra de 100 PDL. Só a partida rápida vale PDL.
+  - Elos **Ferro 1-3 → Prata 1-3 → Ouro 1-3**, cada divisão com uma barra de 100 PDL. Só a partida rápida sem convidados vale PDL.
   - Uma partida vale **20 PDL**, mais ou menos até 10 pelo desempenho (cortes, aces, bloqueios, recepções, defesas, assistências e erros, por ponto jogado): quem vence jogando bem ganha até 30, e quem perde jogando bem perde só 10. Sair no meio da partida custa 30.
   - No fim da partida a barra corre com o PDL ganho ou perdido. Subir de divisão abre uma cena de promoção com raios dourados; cair, uma cena sombria em que o emblema racha e cai no escuro.
   - O elo aparece no topo do lobby e na lista de amigos.
 - **Amigos e party:**
   - Cada conta tem um **código de amigo de 6 dígitos**: adicione pelo código, aceite pedidos e veja quem está online.
   - Convide amigos online para a sua **party** (até 4). O líder busca partida rápida ou cria uma sala privada, e a party entra junto.
+  - Toda party tem um **código** de 6 caracteres: quem tiver o código entra, com ou sem conta. "Criar party" abre uma party só sua para passar o código. Quem o líder remove não volta pelo código.
 - **Modo de Treino com Bots (Teste Local Imediato):**
   - Escolha o formato (**2x2**, **3x3** ou **4x4**) e entre com 1 clique: você + bots aliados contra um time de bots, para treinar sem precisar de outros jogadores online.
   - Os bots têm funções definidas em volta de você: no 3x3 e no 4x4 quem está atrás da linha de ataque tem prioridade na recepção (inclusive você), e a linha da frente ataca e sobe para bloquear; no 2x2 recebe quem estiver mais perto, e quem recebe ataca. O levantador divide as bolas entre você (quando você está na rede) e os bots da rede, os bots do fundo nunca atacam, a cobertura fica atrás e ninguém invade o seu espaço (se você chegar numa bola levantada para um bot, ele cede).
@@ -89,11 +96,11 @@ volleyio/
 │   ├── prisma/                       # Schema SQLite e migrações
 │   ├── .env.example                  # PORT, CLIENT_ORIGIN, DATABASE_URL, JWT_SECRET, SMTP_*
 │   └── src/
-│       ├── auth/                     # Login, sessões (JWT + versão de sessão) e recuperação de senha
+│       ├── auth/                     # Login, convidados, sessões (JWT + versão de sessão) e recuperação de senha
 │       ├── user/                     # controllers/, dtos/, entities/, repositories/, routers/, services/, container.ts
 │       ├── friend/                   # Amigos por código de 6 dígitos (pedidos, aceite, remoção, eventos)
 │       ├── mail/                     # Envio de e-mail por SMTP (nodemailer)
-│       ├── colyseus/                 # rooms/ (VolleyRoom, SocialRoom), social/ (PartyManager, Matchmaker), simulation/
+│       ├── colyseus/                 # rooms/ (VolleyRoom, SocialRoom), social/ (PartyManager, Matchmaker, PlayerActivity), simulation/
 │       ├── database/                 # PrismaClient + container DI
 │       ├── middlewares/              # authMiddleware (JWT) e validationMiddleware (Zod)
 │       ├── container.ts              # Registro raiz do TSyringe
@@ -106,7 +113,7 @@ volleyio/
         ├── contexts/                 # AuthContext (sessão) e AudioSettingsContext (volumes)
         ├── game/                     # Cena 3D (quadra, bonecos, câmera, predição, bots do lobby e AudioManager)
         ├── guards/AuthGuard/         # Proteção de rotas autenticadas
-        ├── pages/                    # AuthShell/ (moldura do login), Login/, Register/, ForgotPassword/, ResetPassword/, Lobby/ (modos, treino e sala privada no mesmo card), Match/
+        ├── pages/                    # AuthShell/ (moldura do login), Login/, Register/, Guest/, ForgotPassword/, ResetPassword/, Lobby/ (modos, treino e sala privada no mesmo card), Match/
         ├── services/                 # Cliente HTTP e serviços tipados (auth, user, friends)
         ├── storage/                  # Persistência encapsulada no browser (token, volumes)
         ├── utils/                    # Utilitários puros compartilhados
@@ -172,11 +179,12 @@ npm run db:setup --workspace=backend      # aplica as migrações em backend/pri
 npm run dev
 ```
 
-Abra **http://localhost:5173** e crie sua conta. No lobby:
+Abra **http://localhost:5173** e crie sua conta (ou clique em **Entrar como convidado** e escolha só um nome). No lobby:
 
 - **Formato:** escolha **2x2**, **3x3** ou **4x4** no topo do card; vale para a partida rápida, o treino e a sala que você criar.
-- **Partida rápida:** entra na fila do formato escolhido; o card mostra o tempo de espera, quantos estão na fila e o botão **Cancelar**.
+- **Partida rápida:** entra na fila do formato escolhido; o card mostra se ela é ranqueada ou amistosa, o tempo de espera, quantos estão na fila e o botão **Cancelar**.
 - **Amigos** (painel à direita): copie seu código, adicione o de um amigo e aceite pedidos. Com o amigo online, clique em **Convidar** para chamá-lo para a party; ele aceita pelo aviso no topo da tela.
+- **Party por código** (painel à direita, também para convidados): **Criar party** mostra o código no card da party; quem digitar o código em **Código da party** entra. Com um convidado na party, a partida rápida vira amistosa e a sala privada fica bloqueada.
 - **Treino com Bots:** o card do lobby mostra o formato e os controles (com **Voltar**); **Jogar** já abre a partida com o mouse capturado. Você + bots aliados contra um time de bots; **ESC** pausa.
 - **Criar sala privada:** o card do lobby vira a sala (`/room/:código`), com o código para **Copiar** e **Voltar** para sair dela. Seus amigos entram digitando o código no lobby, escolhem o time, o host ajusta o formato e clica em **Iniciar partida** (vagas livres viram bots).
 - O botão de **som** ajusta volumes (geral, música, efeitos) ou silencia o jogo; os mesmos controles ficam no menu de pausa.
@@ -191,6 +199,7 @@ Dica: use **Shift** para correr (Ctrl também funciona, mas Ctrl+W fecha a aba d
 | -------- | ------------------------------ | ------------------------------------------------------------------------------------------------ |
 | `POST`   | `/users`                       | Cadastro (`name`, `email`, `password`) → `{ token, user }`                                       |
 | `POST`   | `/auth/login`                  | Login (`email`, `password`) → `{ token, user }`                                                  |
+| `POST`   | `/auth/guest`                  | Entra como convidado (`name`) → `{ token, guest }`; 409 se o nome for de uma conta               |
 | `GET`    | `/users/me`                    | Perfil do usuário autenticado (Bearer token)                                                     |
 | `PATCH`  | `/users/me`                    | Edita nome/e-mail/senha (e-mail e senha exigem `currentPassword`) → novo `{ token, user }`       |
 | `POST`   | `/auth/password/forgot`        | Envia o link de recuperação (`email`); sempre responde 202 com a mesma mensagem                  |
@@ -201,8 +210,8 @@ Dica: use **Shift** para correr (Ctrl também funciona, mas Ctrl+W fecha a aba d
 | `DELETE` | `/friends/requests/:id`        | Recusa um pedido recebido ou cancela um enviado                                                  |
 | `DELETE` | `/friends/:friendId`           | Desfaz a amizade                                                                                 |
 
-As salas Colyseus exigem o mesmo token JWT (verificado em `onAuth`); o nome do jogador vem do token.
-A sala `social` (uma conexão por jogador durante toda a sessão) cuida da presença dos amigos, da party, dos convites e da fila da partida rápida.
+As salas Colyseus exigem o mesmo token JWT (verificado em `onAuth`), de conta ou de convidado; o nome do jogador vem do token. As rotas REST de conta (`/users/me`, `/friends`) recusam o token de convidado, e salas privadas também.
+A sala `social` (uma conexão por jogador durante toda a sessão) cuida da presença dos amigos, da party (convites e código), dos convites e da fila da partida rápida (ranqueada e amistosa).
 
 ### Docker (API)
 

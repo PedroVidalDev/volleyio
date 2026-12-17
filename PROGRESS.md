@@ -73,8 +73,34 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 - **`VolleyRoom`** (só `public`): grava uma vez, no fim da partida, o resultado de cada humano que jogou até o fim e manda `rank:result` para ele. Quem sai no meio perde 30 (o bot que assume não ganha nada).
 - `rankPoints` vai em `GET /users/me` e na lista de amigos.
 
+### 2.3 Convidados, party por código e fila amistosa
+
+- **Sessão de convidado** (`auth/`):
+  - `POST /auth/guest` com `{ name }` (mesmas regras do nickname) devolve `{ token, guest }`. Nada é gravado: o JWT (1 dia) leva um id `guest-<uuid>`, o nome e `guest: true`.
+  - O nome de uma conta é recusado (409), para ninguém se passar por ela. Dois convidados podem ter o mesmo nome.
+  - `AuthService.verifyPlayer` aceita conta ou convidado e devolve `PlayerIdentity { id, name, guest }` (`auth/types.ts`), usado no `onAuth` das salas. `verifySession` continua só para contas, então `/users/me` e `/friends` recusam convidados (401).
+- **Salas:**
+  - Convidados jogam treino e partida rápida. Sala privada é só para contas: o `onAuth` recusa a criação (antes de a sala existir) e o `onJoin` recusa a entrada pelo código (403).
+  - `VolleyState.ranked`: a sala `public` recebe do matchmaker se é ranqueada (`expectPlayers(seats, ranked)`). Só uma partida ranqueada registra PDL e a penalidade de abandono; numa amistosa ninguém ganha nem perde.
+- **Party por código** (`PartyManager`):
+  - Toda party tem um código (mesmo formato das salas). `create` abre uma party de um só, que fica aberta enquanto o líder espera (`keepWhenAlone`); parties criadas por convite continuam se desfazendo quando sobra uma pessoa sem convites pendentes.
+  - `joinByCode` tira o jogador da party antiga e responde um convite pendente para a mesma party. Quem o líder remove não volta pelo código.
+  - Mensagens `party:create` e `party:join`; `PartyView` tem `code`, e cada membro tem `guest`.
+- **Fila amistosa** (`Matchmaker`): cada formato tem uma fila ranqueada e uma amistosa, que nunca se misturam. Um grupo com convidado (sozinho ou na party) vai para a amistosa. Entrar numa party pelo código para a busca das duas parties (a nova pode ter virado amistosa), e os membros recebem um aviso quando um convidado deixa a party amistosa.
+- **Bots quando ninguém mais pode entrar** (todas as filas):
+  - `PlayerActivity` (`colyseus/social/`, singleton registrado em `colyseus/container.ts`) sabe quem está dentro de uma sala de partida (treino, privada ou rápida). A `VolleyRoom` avisa ao sentar o jogador e ao sair. Como o Colyseus chama `onLeave` mesmo quando `onJoin` falha, a sala só libera quem ela de fato sentou.
+  - A cada segundo a `SocialRoom` conta os jogadores livres de cada fila: online, sem buscar e fora de partida, pela composição da party.
+  - Sem ninguém livre para a fila, a busca começa com bots após `NOBODY_LEFT_AFTER_MS` (5 s). Os grupos que sobraram por não caber também viram partidas com bots. Com alguém livre, valem os tempos de antes (20 s com gente dos dois lados, 60 s sozinho).
+
 ### 3. Frontend
 
+- **Convidados:**
+  - Página `Guest/` (`/guest`, dentro do `AuthShell`): nome, o que o convidado pode jogar e o que só conta tem. O login ganhou o botão "Entrar como convidado".
+  - `AuthContext` tem `guest` ao lado de `user` (um dos dois é nulo) e `loginAsGuest`. O token de convidado fica no mesmo `volleyio@token`. Ao abrir o jogo, `decodeGuest` (`storage/authToken.ts`) lê o token sem chamar o servidor, já que as salas verificam o token. O nome é decodificado como UTF-8, para acentos funcionarem, e um token vencido cai no fluxo normal de sessão inválida.
+  - Lobby do convidado: chip "Convidado · sem conta" no lugar do perfil, sem elo. Onde fica a sala privada aparece "Salas privadas, amigos e elo com PDL são para quem tem conta" com **Criar conta**, que encerra a sessão de convidado e abre o cadastro. O painel da direita (`GuestPanel`) traz a party.
+  - `PartyPanel` (contas e convidados): fora de party, campo "Código da party" e **Criar party**. Na party, o card mostra o código com Copiar, a etiqueta "Convidado" e, se houver convidado, "Party com convidado: a partida rápida é amistosa e ninguém ganha nem perde PDL".
+  - Partida rápida: o card diz "Ranqueada · … · vale PDL" ou "Amistosa · … · sem PDL", e a busca diz "Buscando 4x4 amistosa…". Uma conta em party com convidado vê um aviso âmbar antes de buscar. Com convidado na party, "Criar sala privada" fica desabilitado com o motivo.
+  - Partida: `matchStakes(mode, ranked)` (`'ranked' | 'friendly' | 'none'`) alimenta a etiqueta no canto do HUD ("Ranqueada · vale PDL" / "Amistosa · sem PDL"), a nota no menu (ranqueada: sair custa 30) e o fim da partida (amistosa: "ninguém ganhou nem perdeu PDL"). `ranked` é nulo no HUD até o estado chegar, para não piscar o rótulo errado.
 - **Contas:**
   - `services/` (cliente HTTP com Bearer, auth, user) e `storage/authToken.ts` (`volleyio@token`).
   - `AuthContext`, `AuthGuard` e páginas `Login/` e `Register/`.
@@ -123,6 +149,22 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - mudança de divisão (`RankChangeStage`, em portal no `body`): promoção com raios dourados girando, o emblema antigo estourando, o novo pousando com brilho e faíscas; rebaixamento com a tela escurecendo, cinzas caindo, o emblema tremendo, perdendo a cor, rachando e caindo, e o novo surgindo apagado sob "REBAIXADO". Fecha sozinha ou com um clique;
   - sons `rankUp` (fanfarra) e `rankDown` (sino fúnebre tocando três vezes, cada vez mais grave), sincronizados com as cenas. O ruído procedural agora repete o buffer em sons longos.
 
+### Validação da iteração de convidados
+
+- **Testes e builds:**
+  - shared: build + 14 testes
+  - backend: tsc + build + 49 testes (novos: `AuthService` com convidados; `PartyManager` com código; `Matchmaker` com filas separadas e a regra de ninguém livre)
+  - frontend: typecheck + lint + 12 testes (`decodeGuest` com acentos e token vencido; textos da partida rápida) + build
+- **REST via curl:** convidado 200; nome de conta 409; nome inválido 400; token de convidado em `/users/me` e `/friends` dá 401.
+- **Salas via SDK em Node** (23 verificações contra o servidor real):
+  - party de convidado pelo código, com uma conta e outro convidado entrando;
+  - busca solo de conta é ranqueada e espera enquanto outra conta está livre no lobby; quando essa conta busca, as duas se encontram na hora, em times opostos, com `state.ranked = true`;
+  - a party com convidado busca na fila amistosa e espera enquanto um convidado está livre. Quando ele entra no treino, a party é chamada em menos de 1 s, num 4x4 amistoso (`state.ranked = false`) com 5 bots e todos no mesmo time;
+  - nenhuma sala mistura as duas filas;
+  - uma conta que sai da amistosa mantém 500 PDL; uma que sai da ranqueada vai de 500 para 470;
+  - convidado é recusado ao criar sala privada e ao entrar numa pelo código.
+- **Navegador** (Chrome headless, um navegador por jogador): login → convidado (nome de conta recusado) → lobby do convidado → criar party. Uma conta entra pelo código e vê o aviso âmbar e a sala privada bloqueada. O convidado busca, vê "Buscando 4x4 amistosa…" e cai na partida com "Amistosa · sem PDL" no HUD e no menu. Sem erros no console, fora o 409 esperado.
+
 ### Validação da iteração de amigos, party e partida rápida
 
 - **Testes e builds:**
@@ -166,8 +208,8 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
    - Hoje só há os roteiros manuais descritos acima.
 2. **Reconexão:** recarregar a página no meio de uma partida privada não volta para a sala, porque ela fica travada e o assento já virou bot. Usar `allowReconnection` do Colyseus e guardar o token de reconexão.
    - O mesmo vale para a party: recarregar a página sai da party. Um período de tolerância na `SocialRoom` resolveria.
-   - Party e fila vivem em memória de um processo só. Com mais de um servidor, precisam de Redis (presence/driver do Colyseus).
-   - O painel de amigos só aparece em telas `lg+`; em telas menores falta um botão para abri-lo.
+   - Party, fila e `PlayerActivity` vivem em memória de um processo só. Com mais de um servidor, precisam de Redis (presence/driver do Colyseus).
+   - O painel de amigos e o da party (também o do convidado) só aparecem em telas `lg+`; em telas menores falta um botão para abri-los.
 3. **Jogador entrando numa partida em andamento:** hoje a sala trava ao iniciar. Uma opção é substituir um bot do time com menos humanos.
 4. **Ranqueada:**
    - Recalibrar `BASELINE` e `SPREAD` de `MatchPerformance` com partidas reais (hoje vêm de partidas de bots).
@@ -175,12 +217,16 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
    - Ideias: temporadas com reset parcial, ranking global e elo visível na sala e no placar.
 5. **Som de rede** é uma heurística no cliente (a bola desacelera ou inverte na rede). Para precisão, o servidor pode transmitir um evento `NetHit`; `MatchEngine` já detecta via `BallEvent.NetHit`.
 6. **Música da partida** e ambiente de torcida (hoje só há música no lobby, inclusive com a sala privada aberta).
-7. **Segurança:**
-   - Rate limit em `/auth/login` e `/users`.
+7. **Convidados:**
+   - Decisão desta iteração: convidados não entram em sala privada (o pedido listou só partida rápida e treino). Liberar é simples: tirar a checagem de `guest` em `VolleyRoom.onAuth`/`onJoin`, o filtro em `party:follow` e os bloqueios no lobby.
+   - O nome do convidado não é reservado: uma conta criada depois com o mesmo nome convive com o convidado até o token dele vencer (1 dia).
+   - Ideia: transformar a sessão de convidado em conta, mantendo a party.
+8. **Segurança:**
+   - Rate limit em `/auth/login`, `/users` e `/auth/guest`.
    - Política de senha mais forte para produção.
    - Revogação de token: trocar a senha já derruba as sessões (`sessionVersion`), mas não há "sair de todos os dispositivos" sem trocar a senha.
    - Rate limit também em `/auth/password/forgot` por IP (hoje é 1 e-mail por minuto por conta).
-8. **Avisos conhecidos e inofensivos:**
+9. **Avisos conhecidos e inofensivos:**
    - `THREE.Clock` deprecated vem do R3F 9.8 com three 0.187.
    - Em dev, o StrictMode cria e descarta uma sala de treino.
 
