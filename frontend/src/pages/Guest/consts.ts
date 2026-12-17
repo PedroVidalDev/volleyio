@@ -4,5 +4,5 @@ import { Bot, UsersRound, Zap } from 'lucide-react';
 export const GUEST_FEATURES = [
   { icon: Zap, label: 'Partida rápida amistosa' },
   { icon: Bot, label: 'Treino com bots' },
-  { icon: UsersRound, label: 'Party por código' },
+  { icon: UsersRound, label: 'Party e sala privada' },
 ] as const;

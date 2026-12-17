@@ -5,18 +5,14 @@ import { useNavigate } from 'react-router';
 import { createPrivateRoom, describeRoomError } from '@/colyseus/client';
 import { holdRoom } from '@/colyseus/roomSession';
 import { bringPartyTo } from '@/colyseus/social';
-import { useSocialStore } from '@/colyseus/socialStore';
-import { teamSizeLabel } from '@/utils/teamSize';
 
-import { normalizeRoomCode, partyHasGuest } from '../../../helpers';
+import { normalizeRoomCode } from '../../../helpers';
 
 export function usePrivateRoomPanel(teamSize: TeamSize) {
   const navigate = useNavigate();
   const [code, setCode] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
-  // Guests cannot enter private rooms: the party could not follow its leader there.
-  const partyWithGuest = useSocialStore((state) => partyHasGuest(state.party));
 
   const create = async () => {
     setCreating(true);
@@ -44,10 +40,6 @@ export function usePrivateRoomPanel(teamSize: TeamSize) {
     canJoin: code.length === ROOM_CODE_LENGTH,
     codeLength: ROOM_CODE_LENGTH,
     creating,
-    createSubtitle: partyWithGuest
-      ? 'Sua party tem convidado: salas privadas são só para contas'
-      : `${teamSizeLabel(teamSize)} com amigos · vagas livres viram bots`,
-    canCreate: !creating && !partyWithGuest,
     error,
     create,
     join,

@@ -55,7 +55,8 @@ export const Guest = () => {
         </ul>
         <p className="-mt-1 flex gap-2 text-sm text-ink-muted">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
-          Convidados jogam amistosos, sem elo nem PDL, e não têm amigos nem salas privadas. O nome vale por um dia.
+          Convidados jogam sem elo nem PDL e não têm lista de amigos: chame quem quiser pelo código da party ou da sala.
+          O nome vale por um dia.
         </p>
         <Button type="submit" size="lg" className="mt-1" disabled={submitting}>
           <UserRound /> {submitting ? 'Entrando…' : 'Entrar como convidado'}

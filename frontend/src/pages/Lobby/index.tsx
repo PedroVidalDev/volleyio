@@ -113,19 +113,18 @@ export const Lobby = () => {
                 subtitle={trainingSubtitle(teamSize)}
                 onClick={openTraining}
               />
-              {guest ? (
-                // Private rooms, friends and the ranked ladder need an account.
+              <PrivateRoomPanel teamSize={teamSize} />
+              {guest && (
+                // Friends and the ranked ladder need an account.
                 <div className="flex items-center gap-3 rounded-2xl bg-ink/5 py-2.5 pr-2.5 pl-4">
                   <UserRoundPlus className="h-5 w-5 shrink-0 text-team-a-deep" />
                   <p className="flex-1 text-sm leading-snug text-ink-muted">
-                    Salas privadas, amigos e elo com PDL são para quem tem conta.
+                    Lista de amigos e elo com PDL são para quem tem conta.
                   </p>
                   <Button variant="secondary" size="sm" onClick={createAccount}>
                     Criar conta
                   </Button>
                 </div>
-              ) : (
-                <PrivateRoomPanel teamSize={teamSize} />
               )}
             </>
           )}

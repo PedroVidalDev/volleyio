@@ -68,7 +68,7 @@ export const PartyCard = ({ party, userId, onKick, onLeave }: PartyCardProps) =>
           Party com convidado: a partida rápida é amistosa e ninguém ganha nem perde PDL.
         </p>
       )}
-      <p className="px-1 text-xs leading-snug text-white/80">{partyHint(isLeader, withGuest)}</p>
+      <p className="px-1 text-xs leading-snug text-white/80">{partyHint(isLeader)}</p>
       <Button variant="secondary" size="sm" onClick={onLeave} className="self-end">
         <LogOut /> Sair da party
       </Button>

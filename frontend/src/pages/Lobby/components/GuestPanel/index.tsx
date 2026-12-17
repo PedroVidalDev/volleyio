@@ -11,8 +11,8 @@ export const GuestPanel = () => (
     </h2>
     <ReplacedNotice />
     <p className="px-1 text-sm text-ink-muted">
-      Crie uma party e passe o código para quem vai jogar com você, com ou sem conta. A party busca partida junta e fica
-      no mesmo time.
+      Crie uma party e passe o código para quem vai jogar com você, com ou sem conta. A party busca partida junta, entra
+      junto na sua sala privada e fica no mesmo time.
     </p>
     <PartyPanel />
   </aside>
