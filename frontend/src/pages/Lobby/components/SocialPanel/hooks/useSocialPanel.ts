@@ -1,4 +1,4 @@
-import { connectSocial, inviteToParty, kickFromParty, leaveParty } from '@/colyseus/social';
+import { inviteToParty } from '@/colyseus/social';
 import { useSocialStore } from '@/colyseus/socialStore';
 import { useAuthContext } from '@/contexts/AuthContext';
 
@@ -17,15 +17,9 @@ export function useSocialPanel() {
 
   return {
     friendCode: user?.friendCode ?? '',
-    userId,
-    status,
-    party,
     list,
     onlineCount: list.filter((item) => item.online).length,
     friends,
     invite: inviteToParty,
-    kick: kickFromParty,
-    leaveParty,
-    reconnect: connectSocial,
   };
 }

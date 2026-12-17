@@ -6,6 +6,7 @@ import {
   type MatchedPayload,
   type PartyFollowPayload,
   type PartyInviteView,
+  type PartyJoinPayload,
   type PartyView,
   type QueueView,
   type TeamSize,
@@ -70,6 +71,9 @@ export const kickFromParty = (userId: string) => send(SocialClientMessage.PartyK
 /** Party leader: the other members are sent to this private room. */
 export const bringPartyTo = (code: string) =>
   send(SocialClientMessage.PartyFollow, { code } satisfies PartyFollowPayload);
+/** Opens a party of my own, others join it with its code. */
+export const createParty = () => send(SocialClientMessage.PartyCreate);
+export const joinParty = (code: string) => send(SocialClientMessage.PartyJoin, { code } satisfies PartyJoinPayload);
 export const searchQuickMatch = (teamSize: TeamSize) => send(SocialClientMessage.QueueJoin, { teamSize });
 export const cancelQuickMatch = () => send(SocialClientMessage.QueueLeave);
 

@@ -1,27 +1,37 @@
-import { Radar, X, Zap } from 'lucide-react';
+import { Handshake, Radar, X, Zap } from 'lucide-react';
 
 import { Button } from '@/components/Button';
-import { teamSizeLabel } from '@/utils/teamSize';
 
 import { ModeButton } from '../ModeButton';
-import { formatWait } from './helpers';
+import { formatWait, searchTitle } from './helpers';
 import { useQuickMatch } from './hooks/useQuickMatch';
 import type { QuickMatchPanelProps } from './types';
 
 /** Search a match with other online players (the party goes together), or the running search. */
 export const QuickMatchPanel = ({ teamSize }: QuickMatchPanelProps) => {
-  const { queue, blocked, subtitle, search, cancel } = useQuickMatch(teamSize);
+  const { queue, blocked, subtitle, friendlyWarning, search, cancel } = useQuickMatch(teamSize);
 
   if (!queue) {
     return (
-      <ModeButton
-        tone="primary"
-        icon={Zap}
-        title="Partida rápida"
-        subtitle={subtitle}
-        onClick={search}
-        disabled={blocked}
-      />
+      <>
+        <ModeButton
+          tone="primary"
+          icon={Zap}
+          title="Partida rápida"
+          subtitle={subtitle}
+          onClick={search}
+          disabled={blocked}
+        />
+        {friendlyWarning && (
+          <p className="-mt-2 flex gap-2.5 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-sm leading-snug text-amber-950 ring-1 ring-amber-200">
+            <Handshake className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <span>
+              <strong className="font-semibold">Sua party tem convidado:</strong> a partida rápida é amistosa, só contra
+              grupos com convidado, e ninguém ganha nem perde PDL.
+            </span>
+          </p>
+        )}
+      </>
     );
   }
   return (
@@ -35,11 +45,12 @@ export const QuickMatchPanel = ({ teamSize }: QuickMatchPanelProps) => {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-display text-lg leading-tight font-semibold">
-          Buscando {teamSizeLabel(queue.teamSize)}…{' '}
+          {searchTitle(queue.teamSize, queue.ranked)}{' '}
           <span className="tabular-nums">{formatWait(queue.waitedSeconds)}</span>
         </span>
         <span className="block text-sm text-white/75">
-          {queue.searching} {queue.searching === 1 ? 'jogador' : 'jogadores'} na fila · bots completam o que faltar
+          {queue.searching} {queue.searching === 1 ? 'jogador' : 'jogadores'} na fila
+          {queue.ranked ? '' : ' · sem PDL'} · bots completam o que faltar
         </span>
       </span>
       <Button variant="secondary" size="sm" onClick={cancel}>

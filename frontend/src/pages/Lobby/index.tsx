@@ -1,5 +1,5 @@
 import type { TeamSize } from '@volleyio/shared';
-import { Bot, LogOut, Pencil, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Bot, LogOut, Sparkles, UserRoundPlus, Volume2, VolumeX } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 
 import { AudioSettingsPanel } from '@/components/AudioSettingsPanel';
@@ -10,8 +10,9 @@ import { ProfileModal } from '@/components/ProfileModal';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { TEAM_SIZE_OPTIONS } from '@/utils/teamSize';
 
-import { Avatar } from './components/Avatar';
+import { GuestPanel } from './components/GuestPanel';
 import { ModeButton } from './components/ModeButton';
+import { PlayerChip } from './components/PlayerChip';
 import { PrivateRoomPanel } from './components/PrivateRoomPanel';
 import { QuickMatchPanel } from './components/QuickMatchPanel';
 import { RankChip } from './components/RankChip';
@@ -31,7 +32,9 @@ const ShowcaseView = lazy(() =>
 export const Lobby = () => {
   const {
     user,
+    guest,
     logout,
+    createAccount,
     profileOpen,
     openProfile,
     closeProfile,
@@ -68,20 +71,7 @@ export const Lobby = () => {
           </p>
         )}
         {user && <RankChip points={user.rankPoints} />}
-        <button
-          type="button"
-          onClick={openProfile}
-          className="card-panel group flex cursor-pointer items-center gap-3 rounded-2xl py-1.5 pr-4 pl-1.5 transition hover:-translate-y-0.5"
-          title="Editar perfil"
-        >
-          <Avatar name={user?.name ?? ''} />
-          <span className="text-left leading-tight">
-            <span className="block font-display font-semibold text-ink">{user?.name}</span>
-            <span className="flex items-center gap-1 text-xs text-ink-muted group-hover:text-ink">
-              <Pencil className="h-3 w-3" /> Editar perfil
-            </span>
-          </span>
-        </button>
+        <PlayerChip name={user?.name ?? guest?.name ?? ''} guest={guest !== null} onEditProfile={openProfile} />
         <Button variant="secondary" size="icon" onClick={openSound} title="Som" aria-label="Som">
           {audioSettings.muted ? <VolumeX /> : <Volume2 />}
         </Button>
@@ -123,7 +113,20 @@ export const Lobby = () => {
                 subtitle={trainingSubtitle(teamSize)}
                 onClick={openTraining}
               />
-              <PrivateRoomPanel teamSize={teamSize} />
+              {guest ? (
+                // Private rooms, friends and the ranked ladder need an account.
+                <div className="flex items-center gap-3 rounded-2xl bg-ink/5 py-2.5 pr-2.5 pl-4">
+                  <UserRoundPlus className="h-5 w-5 shrink-0 text-team-a-deep" />
+                  <p className="flex-1 text-sm leading-snug text-ink-muted">
+                    Salas privadas, amigos e elo com PDL são para quem tem conta.
+                  </p>
+                  <Button variant="secondary" size="sm" onClick={createAccount}>
+                    Criar conta
+                  </Button>
+                </div>
+              ) : (
+                <PrivateRoomPanel teamSize={teamSize} />
+              )}
             </>
           )}
           {step === 'training' && (
@@ -138,13 +141,13 @@ export const Lobby = () => {
         </div>
       </section>
 
-      {/* Friends need room on the side: shown on desktop widths, where the game is played. */}
+      {/* Friends and the party need room on the side: shown on desktop widths, where the game is played. */}
       <div className="relative z-10 ml-auto hidden self-stretch pt-14 lg:flex">
-        <SocialPanel />
+        {guest ? <GuestPanel /> : <SocialPanel />}
       </div>
       <SocialToasts />
 
-      {profileOpen && <ProfileModal onClose={closeProfile} />}
+      {profileOpen && user && <ProfileModal onClose={closeProfile} />}
       {soundOpen && (
         <Modal title="Som" onClose={closeSound} placement="top-right">
           <AudioSettingsPanel settings={audioSettings} onChange={updateAudioSettings} />

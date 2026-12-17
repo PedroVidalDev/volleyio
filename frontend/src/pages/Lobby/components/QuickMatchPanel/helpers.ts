@@ -18,10 +18,18 @@ export function quickMatchBlocker(
   return '';
 }
 
-export function quickMatchSubtitle(party: PartyView | null, teamSize: TeamSize): string {
+/** Friendly when a guest searches (alone or in the party): only against other groups with a guest, no PDL. */
+export function quickMatchSubtitle(party: PartyView | null, teamSize: TeamSize, friendly: boolean): string {
   const size = party?.members.length ?? 1;
-  if (size > 1) return `Ranqueada · sua party (${size}) joga junta · ${teamSizeLabel(teamSize)}`;
+  const kind = friendly ? 'Amistosa' : 'Ranqueada';
+  if (size > 1) return `${kind} · sua party (${size}) joga junta · ${teamSizeLabel(teamSize)}`;
+  if (friendly) return `Amistosa · ${teamSizeLabel(teamSize)} com outros convidados · sem PDL`;
   return `Ranqueada · ${teamSizeLabel(teamSize)} com jogadores online · vale PDL`;
+}
+
+/** "Buscando 4x4 ranqueada…" */
+export function searchTitle(teamSize: TeamSize, ranked: boolean): string {
+  return `Buscando ${teamSizeLabel(teamSize)} ${ranked ? 'ranqueada' : 'amistosa'}…`;
 }
 
 /** 75 → "1:15". */

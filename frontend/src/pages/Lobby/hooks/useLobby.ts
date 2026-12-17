@@ -17,7 +17,7 @@ import type { LobbyStep } from '../types';
 
 export function useLobby() {
   const navigate = useNavigate();
-  const { user, logout, refreshUser } = useAuthContext();
+  const { user, guest, logout, refreshUser } = useAuthContext();
   const { settings: audioSettings, updateSettings: updateAudioSettings } = useAudioSettingsContext();
   const [profileOpen, setProfileOpen] = useState(false);
   const [soundOpen, setSoundOpen] = useState(false);
@@ -49,11 +49,19 @@ export function useLobby() {
     if (Date.now() - destination.at <= DESTINATION_TTL_MS) navigate(destinationPath(destination));
   }, [destination, navigate]);
 
+  const endSession = () => {
+    disconnectSocial();
+    logout();
+  };
+
   return {
     user,
-    logout: () => {
-      disconnectSocial();
-      logout();
+    guest,
+    logout: endSession,
+    /** Guest: leaves the guest session for the sign-up page. */
+    createAccount: () => {
+      endSession();
+      navigate('/register');
     },
     profileOpen,
     openProfile: () => setProfileOpen(true),

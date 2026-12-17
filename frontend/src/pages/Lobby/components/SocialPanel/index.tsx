@@ -1,20 +1,19 @@
-import { RefreshCw, UsersRound } from 'lucide-react';
+import { UsersRound } from 'lucide-react';
 
-import { Button } from '@/components/Button';
 import { ErrorBanner } from '@/components/ErrorBanner';
 
+import { PartyPanel } from '../PartyPanel';
+import { ReplacedNotice } from '../ReplacedNotice';
 import { AddFriendForm } from './components/AddFriendForm';
 import { FriendCode } from './components/FriendCode';
 import { FriendRow } from './components/FriendRow';
 import { PanelSection } from './components/PanelSection';
-import { PartyCard } from './components/PartyCard';
 import { RequestRow } from './components/RequestRow';
 import { useSocialPanel } from './hooks/useSocialPanel';
 
-/** Right column of the lobby: friend code, add by code, requests, party and the friends list. */
+/** Right column of the lobby for accounts: friend code, add by code, requests, party and the friends list. */
 export const SocialPanel = () => {
-  const { friendCode, userId, status, party, list, onlineCount, friends, invite, kick, leaveParty, reconnect } =
-    useSocialPanel();
+  const { friendCode, list, onlineCount, friends, invite } = useSocialPanel();
   const { overview, loaded, error, busyId, reload, accept, removeRequest, remove } = friends;
 
   return (
@@ -22,19 +21,12 @@ export const SocialPanel = () => {
       <h2 className="flex items-center gap-2 px-1 font-display text-xl font-semibold text-ink">
         <UsersRound className="h-5 w-5 text-team-a-deep" /> Amigos
       </h2>
-      {status === 'replaced' && (
-        <div className="flex items-center gap-3 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200">
-          <span className="flex-1">O VolleyIO foi aberto em outra aba.</span>
-          <Button size="sm" onClick={reconnect}>
-            <RefreshCw /> Usar aqui
-          </Button>
-        </div>
-      )}
+      <ReplacedNotice />
       <FriendCode code={friendCode} />
       <AddFriendForm onAdded={reload} />
       <ErrorBanner message={error} />
 
-      {party && <PartyCard party={party} userId={userId} onKick={kick} onLeave={leaveParty} />}
+      <PartyPanel />
 
       {overview.incoming.length > 0 && (
         <PanelSection title="Pedidos recebidos" aside={overview.incoming.length}>
