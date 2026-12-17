@@ -19,6 +19,10 @@ export const SocialClientMessage = {
   PartyKick: 'party:kick',
   /** Leader only: the other members follow the leader into a private room. */
   PartyFollow: 'party:follow',
+  /** Opens a party of my own, to share its code (guests have no friends to invite). */
+  PartyCreate: 'party:create',
+  /** Joins the party with this code (leaving mine). */
+  PartyJoin: 'party:join',
   /** Solo player or party leader: search a quick match in a format. */
   QueueJoin: 'queue:join',
   QueueLeave: 'queue:leave',
@@ -46,10 +50,14 @@ export const SocialServerMessage = {
 export interface SocialPlayer {
   id: string;
   name: string;
+  /** Played without an account: no rank or friends, and a party with a guest only plays friendly matches. */
+  guest: boolean;
 }
 
 export interface PartyView {
   id: string;
+  /** Anyone with it may join (same format as room codes). */
+  code: string;
   leaderId: string;
   members: SocialPlayer[];
   /** Friends invited and not answered yet. */
@@ -64,9 +72,14 @@ export interface PartyInviteView {
 
 export interface QueueView {
   teamSize: TeamSize;
+  /**
+   * Ranked: worth PDL, only against groups without guests. False (friendly) when a guest is in the
+   * group: only against groups that also have one, and nobody wins or loses PDL.
+   */
+  ranked: boolean;
   /** Seconds since the search started (the server refreshes this view every second). */
   waitedSeconds: number;
-  /** Players searching this format right now (including you). */
+  /** Players searching this format in the same queue (ranked or friendly) right now, including you. */
   searching: number;
 }
 
@@ -81,6 +94,9 @@ export interface PartyKickPayload {
   userId: string;
 }
 export interface PartyFollowPayload {
+  code: string;
+}
+export interface PartyJoinPayload {
   code: string;
 }
 export interface QueueJoinPayload {

@@ -18,12 +18,13 @@ import {
 } from '@volleyio/shared';
 import { container } from 'tsyringe';
 
-import type { AuthTokenPayload } from '../../auth/dtos/authToken.dto.js';
 import { AuthService } from '../../auth/services/auth.service.js';
+import type { PlayerIdentity } from '../../auth/types.js';
 import { FriendEvents } from '../../friend/events/friendEvents.js';
 import { FriendService } from '../../friend/services/friend.service.js';
-import { Matchmaker, type FoundMatch } from '../social/Matchmaker.js';
+import { Matchmaker, type FoundMatch, type IdlePlayers } from '../social/Matchmaker.js';
 import { PartyError, PartyManager, type Party } from '../social/PartyManager.js';
+import { PlayerActivity } from '../social/PlayerActivity.js';
 import type { PublicSeat } from './VolleyRoom.js';
 
 const TICK_MS = 1000;
@@ -35,23 +36,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Presence, parties, party invites and the quick-match queue for every connected player.
+ * Presence, parties, party invites and the quick-match queue for every connected player, guests
+ * included (they have no friends, so they build parties with codes). A group with a guest searches
+ * the friendly queue: it never meets a ranked group and nobody wins or loses PDL.
  * Rules live in PartyManager and Matchmaker; this room maps them to connections and messages.
  * After each action, every player whose view may have changed gets their full social state again.
  */
 export class SocialRoom extends Room {
   private readonly friends = container.resolve(FriendService);
+  private readonly activity = container.resolve(PlayerActivity);
   private readonly parties = new PartyManager();
   private readonly matchmaker = new Matchmaker();
   private readonly clientByUser = new Map<string, Client>();
-  private readonly names = new Map<string, string>();
+  private readonly players = new Map<string, PlayerIdentity>();
   private readonly friendIds = new Map<string, Set<string>>();
   private unsubscribeFriends: () => void = () => {};
 
-  static async onAuth(token: string): Promise<AuthTokenPayload> {
-    const payload = token ? await container.resolve(AuthService).verifySession(token) : undefined;
-    if (!payload) throw new ServerError(401, 'Sessão inválida ou expirada. Entre novamente.');
-    return payload;
+  static async onAuth(token: string): Promise<PlayerIdentity> {
+    const player = token ? await container.resolve(AuthService).verifyPlayer(token) : undefined;
+    if (!player) throw new ServerError(401, 'Sessão inválida ou expirada. Entre novamente.');
+    return player;
   }
 
   onCreate(): void {
@@ -61,20 +65,20 @@ export class SocialRoom extends Room {
     this.registerMessages();
   }
 
-  async onJoin(client: Client, _options: unknown, auth: AuthTokenPayload): Promise<void> {
-    const userId = auth.sub;
+  async onJoin(client: Client, _options: unknown, auth: PlayerIdentity): Promise<void> {
+    const userId = auth.id;
     const previous = this.clientByUser.get(userId);
     this.clientByUser.set(userId, client);
-    this.names.set(userId, auth.name);
+    this.players.set(userId, auth);
     // Same account in another tab: the newest connection wins.
     previous?.leave(SOCIAL_REPLACED_CLOSE_CODE);
-    this.friendIds.set(userId, new Set(await this.friends.friendIds(userId)));
+    this.friendIds.set(userId, new Set(auth.guest ? [] : await this.friends.friendIds(userId)));
     this.updatePresenceAround(userId);
     this.sync([userId]);
   }
 
   onLeave(client: Client): void {
-    const userId = (client.auth as AuthTokenPayload).sub;
+    const userId = this.userOf(client);
     if (this.clientByUser.get(userId) !== client) return;
     this.clientByUser.delete(userId);
     this.act(userId, [userId], () => {
@@ -83,7 +87,7 @@ export class SocialRoom extends Room {
     });
     this.updatePresenceAround(userId);
     this.friendIds.delete(userId);
-    this.names.delete(userId);
+    this.players.delete(userId);
   }
 
   onDispose(): void {
@@ -138,9 +142,31 @@ export class SocialRoom extends Room {
       const party = this.parties.partyOf(userId);
       const code = isRecord(payload) && typeof payload.code === 'string' ? payload.code : '';
       if (!party || party.leaderId !== userId || !ROOM_CODE_PATTERN.test(code)) return;
+      // Private rooms are for accounts: guests never get sent there (the lobby does not offer it either).
       for (const member of party.members) {
-        if (member !== userId) this.clientByUser.get(member)?.send(SocialServerMessage.Follow, { code });
+        if (member !== userId && !this.isGuest(member)) {
+          this.clientByUser.get(member)?.send(SocialServerMessage.Follow, { code });
+        }
       }
+    });
+
+    this.onMessage(SocialClientMessage.PartyCreate, (client) => {
+      const userId = this.userOf(client);
+      this.act(userId, [userId], () => this.parties.create(userId));
+    });
+
+    this.onMessage(SocialClientMessage.PartyJoin, (client, payload: unknown) => {
+      const userId = this.userOf(client);
+      const code = isRecord(payload) && typeof payload.code === 'string' ? payload.code.toUpperCase() : '';
+      if (!ROOM_CODE_PATTERN.test(code)) return this.notice(userId, 'Código de party inválido.');
+      const joined = this.act(userId, [userId], () => {
+        const party = this.parties.joinByCode(userId, code);
+        // Both parties changed (and a guest makes the new one friendly): their searches stop.
+        this.matchmaker.leave(userId);
+        this.matchmaker.leave(party.leaderId);
+        return party;
+      });
+      if (joined) this.announceNewMember(joined, userId);
     });
 
     this.onMessage(SocialClientMessage.QueueJoin, (client, payload: unknown) => {
@@ -153,8 +179,9 @@ export class SocialRoom extends Room {
       if (userIds.length > teamSize) {
         return this.notice(userId, `Sua party tem ${userIds.length} jogadores: escolha um formato maior.`);
       }
+      const ranked = this.isRanked(userIds);
       this.act(userId, userIds, () =>
-        this.matchmaker.join({ id: party?.id ?? userId, userIds, teamSize, since: Date.now() }),
+        this.matchmaker.join({ id: party?.id ?? userId, userIds, teamSize, since: Date.now(), ranked }),
       );
     });
 
@@ -164,24 +191,29 @@ export class SocialRoom extends Room {
     });
   }
 
-  /** Runs a party/queue action, turns rule errors into a notice, then re-syncs everyone involved. */
-  private act(actorId: string, userIds: string[], action: () => void): void {
+  /**
+   * Runs a party/queue action, turns rule errors into a notice, then re-syncs everyone involved.
+   * Returns what the action returned (undefined when a rule stopped it).
+   */
+  private act<T>(actorId: string, userIds: string[], action: () => T): T | undefined {
     const touched = this.involved(userIds);
+    let result: T | undefined;
     try {
-      action();
+      result = action();
     } catch (error) {
       if (!(error instanceof PartyError)) throw error;
       this.notice(actorId, error.message);
     }
     for (const id of this.involved(userIds)) touched.add(id);
     this.sync(touched);
+    return result;
   }
 
   private tick(): void {
     const now = Date.now();
     const expired = this.parties.expire(now);
     if (expired.length > 0) this.sync(this.involved(expired.flatMap((invite) => [invite.fromId, invite.toId])));
-    for (const match of this.matchmaker.takeMatches(now)) void this.launch(match);
+    for (const match of this.matchmaker.takeMatches(now, this.idlePlayers())) void this.launch(match);
     // The number of players searching changes all the time: refresh it for everyone in the queue.
     for (const userId of this.matchmaker.queuedUserIds()) {
       this.clientByUser.get(userId)?.send(SocialServerMessage.Queue, this.queueView(userId));
@@ -197,7 +229,7 @@ export class SocialRoom extends Room {
       const seats: PublicSeat[] = match.teams.flatMap((ids, index) =>
         ids.map((userId) => ({ userId, team: index === 0 ? Team.A : Team.B })),
       );
-      await matchMaker.remoteRoomCall(room.roomId, 'expectPlayers', [seats]);
+      await matchMaker.remoteRoomCall(room.roomId, 'expectPlayers', [seats, match.ranked]);
       const matched: MatchedPayload = { roomId: room.roomId };
       for (const userId of userIds) this.clientByUser.get(userId)?.send(SocialServerMessage.Matched, matched);
     } catch (error) {
@@ -205,6 +237,27 @@ export class SocialRoom extends Room {
       for (const userId of userIds) this.notice(userId, 'Não foi possível criar a partida. Tente buscar de novo.');
     }
     this.sync(userIds);
+  }
+
+  /** Online players who are neither searching nor in a match, per queue their group would search. */
+  private idlePlayers(): IdlePlayers {
+    const idle: IdlePlayers = { ranked: 0, friendly: 0 };
+    for (const userId of this.clientByUser.keys()) {
+      if (this.matchmaker.groupOf(userId) || this.activity.isPlaying(userId)) continue;
+      if (this.isRanked(this.parties.partyOf(userId)?.members ?? [userId])) idle.ranked++;
+      else idle.friendly++;
+    }
+    return idle;
+  }
+
+  /** Tells the party who came in; with a guest, that its quick matches are now friendly. */
+  private announceNewMember(party: Party, newcomerId: string): void {
+    const name = this.nameOf(newcomerId);
+    const friendlyNow = this.isGuest(newcomerId) && party.members.filter((id) => this.isGuest(id)).length === 1;
+    const message = friendlyNow
+      ? `${name} (convidado) entrou na party: a partida rápida agora é amistosa, sem PDL.`
+      : `${name} entrou na party.`;
+    for (const member of party.members) if (member !== newcomerId) this.notice(member, message);
   }
 
   /** Friendships changed (REST): reload them and refresh presence for the online players involved. */
@@ -250,6 +303,7 @@ export class SocialRoom extends Room {
   private partyView(party: Party): PartyView {
     return {
       id: party.id,
+      code: party.code,
       leaderId: party.leaderId,
       members: party.members.map((id) => this.player(id)),
       invited: this.parties.inviteesOf(party.id).map((id) => this.player(id)),
@@ -269,8 +323,9 @@ export class SocialRoom extends Room {
     return group
       ? {
           teamSize: group.teamSize,
+          ranked: group.ranked,
           waitedSeconds: Math.floor((Date.now() - group.since) / 1000),
-          searching: this.matchmaker.searching(group.teamSize),
+          searching: this.matchmaker.searching(group.teamSize, group.ranked),
         }
       : null;
   }
@@ -291,14 +346,23 @@ export class SocialRoom extends Room {
   }
 
   private userOf(client: Client): string {
-    return (client.auth as AuthTokenPayload).sub;
+    return (client.auth as PlayerIdentity).id;
   }
 
   private nameOf(userId: string): string {
-    return this.names.get(userId) ?? 'Jogador';
+    return this.players.get(userId)?.name ?? 'Jogador';
+  }
+
+  private isGuest(userId: string): boolean {
+    return this.players.get(userId)?.guest ?? false;
+  }
+
+  /** A group searches the ranked queue only without guests. */
+  private isRanked(userIds: string[]): boolean {
+    return userIds.every((id) => !this.isGuest(id));
   }
 
   private player(userId: string): SocialPlayer {
-    return { id: userId, name: this.nameOf(userId) };
+    return { id: userId, name: this.nameOf(userId), guest: this.isGuest(userId) };
   }
 }
