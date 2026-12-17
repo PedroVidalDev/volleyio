@@ -24,7 +24,7 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
   - Com gente livre no lobby, a busca espera por ela: bots completam as vagas após 20 s se houver gente dos dois lados, ou após 1 minuto sozinho.
 - **Jogar como convidado:**
   - "Entrar como convidado" no login: só um nome, sem cadastro (vale por um dia). Não pode ser o nome de uma conta.
-  - Convidados jogam a partida rápida e o treino com bots e montam party pelo código. Não têm elo, PDL, amigos nem salas privadas.
+  - Convidados jogam partida rápida, treino com bots e sala privada, e chamam quem quiser pelo código da party ou da sala. Não têm elo, PDL nem lista de amigos.
   - **Partida amistosa:** uma party com convidado (ou um convidado sozinho) só enfrenta grupos que também têm convidado, e ninguém ganha nem perde PDL, nem quem tem conta. O lobby avisa antes da busca, a busca diz "amistosa", e a partida mostra "Amistosa · sem PDL" no HUD, no menu e no fim.
 - **Ranqueada com PDL:**
   - Elos **Ferro 1-3 → Prata 1-3 → Ouro 1-3**, cada divisão com uma barra de 100 PDL. Só a partida rápida sem convidados vale PDL.
@@ -184,7 +184,7 @@ Abra **http://localhost:5173** e crie sua conta (ou clique em **Entrar como conv
 - **Formato:** escolha **2x2**, **3x3** ou **4x4** no topo do card; vale para a partida rápida, o treino e a sala que você criar.
 - **Partida rápida:** entra na fila do formato escolhido; o card mostra se ela é ranqueada ou amistosa, o tempo de espera, quantos estão na fila e o botão **Cancelar**.
 - **Amigos** (painel à direita): copie seu código, adicione o de um amigo e aceite pedidos. Com o amigo online, clique em **Convidar** para chamá-lo para a party; ele aceita pelo aviso no topo da tela.
-- **Party por código** (painel à direita, também para convidados): **Criar party** mostra o código no card da party; quem digitar o código em **Código da party** entra. Com um convidado na party, a partida rápida vira amistosa e a sala privada fica bloqueada.
+- **Party por código** (painel à direita, também para convidados): **Criar party** mostra o código no card da party; quem digitar o código em **Código da party** entra. Com um convidado na party, a partida rápida vira amistosa. Na sala privada, que nunca vale PDL, a party inteira segue o líder, convidados também.
 - **Treino com Bots:** o card do lobby mostra o formato e os controles (com **Voltar**); **Jogar** já abre a partida com o mouse capturado. Você + bots aliados contra um time de bots; **ESC** pausa.
 - **Criar sala privada:** o card do lobby vira a sala (`/room/:código`), com o código para **Copiar** e **Voltar** para sair dela. Seus amigos entram digitando o código no lobby, escolhem o time, o host ajusta o formato e clica em **Iniciar partida** (vagas livres viram bots).
 - O botão de **som** ajusta volumes (geral, música, efeitos) ou silencia o jogo; os mesmos controles ficam no menu de pausa.
@@ -210,7 +210,7 @@ Dica: use **Shift** para correr (Ctrl também funciona, mas Ctrl+W fecha a aba d
 | `DELETE` | `/friends/requests/:id`        | Recusa um pedido recebido ou cancela um enviado                                                  |
 | `DELETE` | `/friends/:friendId`           | Desfaz a amizade                                                                                 |
 
-As salas Colyseus exigem o mesmo token JWT (verificado em `onAuth`), de conta ou de convidado; o nome do jogador vem do token. As rotas REST de conta (`/users/me`, `/friends`) recusam o token de convidado, e salas privadas também.
+As salas Colyseus exigem o mesmo token JWT (verificado em `onAuth`), de conta ou de convidado; o nome do jogador vem do token. As rotas REST de conta (`/users/me`, `/friends`) recusam o token de convidado.
 A sala `social` (uma conexão por jogador durante toda a sessão) cuida da presença dos amigos, da party (convites e código), dos convites e da fila da partida rápida (ranqueada e amistosa).
 
 ### Docker (API)

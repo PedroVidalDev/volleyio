@@ -80,7 +80,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - O nome de uma conta é recusado (409), para ninguém se passar por ela. Dois convidados podem ter o mesmo nome.
   - `AuthService.verifyPlayer` aceita conta ou convidado e devolve `PlayerIdentity { id, name, guest }` (`auth/types.ts`), usado no `onAuth` das salas. `verifySession` continua só para contas, então `/users/me` e `/friends` recusam convidados (401).
 - **Salas:**
-  - Convidados jogam treino e partida rápida. Sala privada é só para contas: o `onAuth` recusa a criação (antes de a sala existir) e o `onJoin` recusa a entrada pelo código (403).
+  - Convidados jogam todos os modos: treino, partida rápida e sala privada (criam e entram pelo código, e seguem o líder da party para dentro dela). Sala privada nunca vale PDL, então nada muda nela.
   - `VolleyState.ranked`: a sala `public` recebe do matchmaker se é ranqueada (`expectPlayers(seats, ranked)`). Só uma partida ranqueada registra PDL e a penalidade de abandono; numa amistosa ninguém ganha nem perde.
 - **Party por código** (`PartyManager`):
   - Toda party tem um código (mesmo formato das salas). `create` abre uma party de um só, que fica aberta enquanto o líder espera (`keepWhenAlone`); parties criadas por convite continuam se desfazendo quando sobra uma pessoa sem convites pendentes.
@@ -97,9 +97,9 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 - **Convidados:**
   - Página `Guest/` (`/guest`, dentro do `AuthShell`): nome, o que o convidado pode jogar e o que só conta tem. O login ganhou o botão "Entrar como convidado".
   - `AuthContext` tem `guest` ao lado de `user` (um dos dois é nulo) e `loginAsGuest`. O token de convidado fica no mesmo `volleyio@token`. Ao abrir o jogo, `decodeGuest` (`storage/authToken.ts`) lê o token sem chamar o servidor, já que as salas verificam o token. O nome é decodificado como UTF-8, para acentos funcionarem, e um token vencido cai no fluxo normal de sessão inválida.
-  - Lobby do convidado: chip "Convidado · sem conta" no lugar do perfil, sem elo. Onde fica a sala privada aparece "Salas privadas, amigos e elo com PDL são para quem tem conta" com **Criar conta**, que encerra a sessão de convidado e abre o cadastro. O painel da direita (`GuestPanel`) traz a party.
+  - Lobby do convidado: chip "Convidado · sem conta" no lugar do perfil, sem elo. O card mostra a sala privada como para uma conta e, abaixo, "Lista de amigos e elo com PDL são para quem tem conta" com **Criar conta**, que encerra a sessão de convidado e abre o cadastro. O painel da direita (`GuestPanel`) traz a party.
   - `PartyPanel` (contas e convidados): fora de party, campo "Código da party" e **Criar party**. Na party, o card mostra o código com Copiar, a etiqueta "Convidado" e, se houver convidado, "Party com convidado: a partida rápida é amistosa e ninguém ganha nem perde PDL".
-  - Partida rápida: o card diz "Ranqueada · … · vale PDL" ou "Amistosa · … · sem PDL", e a busca diz "Buscando 4x4 amistosa…". Uma conta em party com convidado vê um aviso âmbar antes de buscar. Com convidado na party, "Criar sala privada" fica desabilitado com o motivo.
+  - Partida rápida: o card diz "Ranqueada · … · vale PDL" ou "Amistosa · … · sem PDL", e a busca diz "Buscando 4x4 amistosa…". Uma conta em party com convidado vê um aviso âmbar antes de buscar.
   - Partida: `matchStakes(mode, ranked)` (`'ranked' | 'friendly' | 'none'`) alimenta a etiqueta no canto do HUD ("Ranqueada · vale PDL" / "Amistosa · sem PDL"), a nota no menu (ranqueada: sair custa 30) e o fim da partida (amistosa: "ninguém ganhou nem perdeu PDL"). `ranked` é nulo no HUD até o estado chegar, para não piscar o rótulo errado.
 - **Contas:**
   - `services/` (cliente HTTP com Bearer, auth, user) e `storage/authToken.ts` (`volleyio@token`).
@@ -162,8 +162,8 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - a party com convidado busca na fila amistosa e espera enquanto um convidado está livre. Quando ele entra no treino, a party é chamada em menos de 1 s, num 4x4 amistoso (`state.ranked = false`) com 5 bots e todos no mesmo time;
   - nenhuma sala mistura as duas filas;
   - uma conta que sai da amistosa mantém 500 PDL; uma que sai da ranqueada vai de 500 para 470;
-  - convidado é recusado ao criar sala privada e ao entrar numa pelo código.
-- **Navegador** (Chrome headless, um navegador por jogador): login → convidado (nome de conta recusado) → lobby do convidado → criar party. Uma conta entra pelo código e vê o aviso âmbar e a sala privada bloqueada. O convidado busca, vê "Buscando 4x4 amistosa…" e cai na partida com "Amistosa · sem PDL" no HUD e no menu. Sem erros no console, fora o 409 esperado.
+  - sala privada com convidado (6 verificações, depois de liberar): convidado cria a sala e uma conta e outro convidado entram pelo código; a sala não é ranqueada; a conta segue o líder convidado e o convidado segue o líder conta para dentro da sala.
+- **Navegador** (Chrome headless, um navegador por jogador): login → convidado (nome de conta recusado) → lobby do convidado → criar party. Uma conta entra pelo código e vê o aviso âmbar. O convidado busca, vê "Buscando 4x4 amistosa…" e cai na partida com "Amistosa · sem PDL" no HUD e no menu. Depois, um convidado cria uma sala privada pelo lobby e chega à sala de espera. Sem erros no console, fora o 409 esperado.
 
 ### Validação da iteração de amigos, party e partida rápida
 
@@ -218,7 +218,6 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 5. **Som de rede** é uma heurística no cliente (a bola desacelera ou inverte na rede). Para precisão, o servidor pode transmitir um evento `NetHit`; `MatchEngine` já detecta via `BallEvent.NetHit`.
 6. **Música da partida** e ambiente de torcida (hoje só há música no lobby, inclusive com a sala privada aberta).
 7. **Convidados:**
-   - Decisão desta iteração: convidados não entram em sala privada (o pedido listou só partida rápida e treino). Liberar é simples: tirar a checagem de `guest` em `VolleyRoom.onAuth`/`onJoin`, o filtro em `party:follow` e os bloqueios no lobby.
    - O nome do convidado não é reservado: uma conta criada depois com o mesmo nome convive com o convidado até o token dele vencer (1 dia).
    - Ideia: transformar a sessão de convidado em conta, mantendo a party.
 8. **Segurança:**
