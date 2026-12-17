@@ -82,6 +82,16 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - Arquibancada em anel com cantos arredondados (`ExtrudeGeometry` com bevel e normais suavizadas, um único mesh com cores por vértice), azul/laranja por lado e amarela na rede.
   - Torcida instanciada (~1.300 torcedores) animada no shader: pulo e "ola", sem atualizar matrizes por frame.
   - Placas de LED rolando, torres de refletores, sol no céu, nuvens lisas e colinas ao fundo.
+- **Bonecos** (`game/entities/rigAssets.ts`): detalhes pintados por cor de vértice nas peças que já existiam, sem peças novas:
+  - camisa com painéis laterais, gola e número nas costas e no peito; manga com punho; short com listra lateral; munhequeira; joelheira, meia listrada e sola na cor do time;
+  - nariz, sobrancelhas e 6 estilos de cabelo (cachos e faixa novos).
+  - Geometrias por time, pele, cabelo e número, criadas sob demanda e compartilhadas. Camisa, short, canela, braços e cabelo usam um único material toon com brilho de contorno (rim light); o emblema separado saiu do torso. Resultado no treino 4x4: 360 → 352 draw calls, mesmo tempo de quadro.
+  - As bordas das pinturas seguem as arestas da malha (sem serrilhado).
+- **Comemoração de ponto** (`runtime.celebration`, mutável, sem re-render):
+  - o time que pontuou pula com os braços para cima e rosto feliz; o outro fica desanimado (curvado ou com as mãos nos joelhos, balançando a cabeça) e com rosto triste. As expressões trocam a geometria do rosto, sem draw call extra;
+  - chuva de confete na cor do time sobre a quadra dele (`game/effects/Confetti.tsx`: um `InstancedMesh`, invisível entre pontos);
+  - no HUD, o placar que mudou "pula" e a faixa do ponto entra comemorando (ponto seu) ou caindo e balançando (ponto do adversário);
+  - começa quando a bola cai na tela (atraso da interpolação descontado) e o vencedor segue comemorando no fim da partida.
 - **UI:** cartões brancos sólidos (`.card-panel`, a quadra atrás não tinge mais o cartão), fundo de arena noturna (`.arena-background`) nas telas sem 3D, campos preenchidos com `mist` (visíveis sobre cartões brancos), botão principal e card "Partida rápida" em azul profundo com texto branco (texto sobre amarelo cansava a leitura; o amarelo ficou só em detalhes), botões desabilitados em cinza neutro com texto legível, HUD escuro translúcido (`.hud-panel`), Inter no texto e Fredoka nos títulos, ícones `lucide-react`, animações curtas de entrada (respeitam `prefers-reduced-motion`). Componentes novos: `Logo`, `SegmentedControl`; `Button` ganhou `size`.
 - **Áudio** (`game/audio/`): `AudioManager` com SFX procedurais e música do lobby.
   - SFX: manchete, corte, bloqueio, defesa, peixinho, pulo, saque, rede, chão, apitos, jingles de ponto, vitória/derrota e estamina.

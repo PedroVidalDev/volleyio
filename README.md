@@ -32,6 +32,7 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
   - Cadastro e login com **nome, e-mail e senha** (persistidos em SQLite local), editáveis diretamente ao clicar no perfil no lobby.
   - Trocar e-mail ou senha exige a senha atual. Trocar a senha encerra as outras sessões abertas.
   - **Recuperação de conta por e-mail:** "Esqueci minha senha" envia um link de uso único, válido por 30 minutos.
+- **Comemoração de ponto:** quem pontua pula e comemora sob uma chuva de confete na cor do time; o outro time fica desanimado. O placar e a faixa do ponto têm animações próprias para ponto a favor e contra.
 - **Áudio Integrado (Web Audio API):**
   - Efeitos sonoros para todas as ações da gameplay e música de fundo para o lobby com controles de volume, funcionando nativamente e pronto para substituição por arquivos `.mp3`/`.ogg` em `frontend/public/audio/`.
 
