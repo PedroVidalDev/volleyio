@@ -77,7 +77,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 
 - **Sessão de convidado** (`auth/`):
   - `POST /auth/guest` com `{ name }` (mesmas regras do nickname) devolve `{ token, guest }`. Nada é gravado: o JWT (1 dia) leva um id `guest-<uuid>`, o nome e `guest: true`.
-  - O nome de uma conta é recusado (409), para ninguém se passar por ela. Dois convidados podem ter o mesmo nome.
+  - Qualquer nome vale, até o de uma conta ou o de outro convidado: a etiqueta "Convidado" mostra quem não tem conta.
   - `AuthService.verifyPlayer` aceita conta ou convidado e devolve `PlayerIdentity { id, name, guest }` (`auth/types.ts`), usado no `onAuth` das salas. `verifySession` continua só para contas, então `/users/me` e `/friends` recusam convidados (401).
 - **Salas:**
   - Convidados jogam todos os modos: treino, partida rápida e sala privada (criam e entram pelo código, e seguem o líder da party para dentro dela). Sala privada nunca vale PDL, então nada muda nela.
@@ -155,7 +155,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - shared: build + 14 testes
   - backend: tsc + build + 49 testes (novos: `AuthService` com convidados; `PartyManager` com código; `Matchmaker` com filas separadas e a regra de ninguém livre)
   - frontend: typecheck + lint + 12 testes (`decodeGuest` com acentos e token vencido; textos da partida rápida) + build
-- **REST via curl:** convidado 200; nome de conta 409; nome inválido 400; token de convidado em `/users/me` e `/friends` dá 401.
+- **REST via curl:** convidado 200 (também com o nome de uma conta); nome inválido 400; token de convidado em `/users/me` e `/friends` dá 401.
 - **Salas via SDK em Node** (23 verificações contra o servidor real):
   - party de convidado pelo código, com uma conta e outro convidado entrando;
   - busca solo de conta é ranqueada e espera enquanto outra conta está livre no lobby; quando essa conta busca, as duas se encontram na hora, em times opostos, com `state.ranked = true`;
@@ -163,7 +163,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - nenhuma sala mistura as duas filas;
   - uma conta que sai da amistosa mantém 500 PDL; uma que sai da ranqueada vai de 500 para 470;
   - sala privada com convidado (6 verificações, depois de liberar): convidado cria a sala e uma conta e outro convidado entram pelo código; a sala não é ranqueada; a conta segue o líder convidado e o convidado segue o líder conta para dentro da sala.
-- **Navegador** (Chrome headless, um navegador por jogador): login → convidado (nome de conta recusado) → lobby do convidado → criar party. Uma conta entra pelo código e vê o aviso âmbar. O convidado busca, vê "Buscando 4x4 amistosa…" e cai na partida com "Amistosa · sem PDL" no HUD e no menu. Depois, um convidado cria uma sala privada pelo lobby e chega à sala de espera. Sem erros no console, fora o 409 esperado.
+- **Navegador** (Chrome headless, um navegador por jogador): login → convidado → lobby do convidado → criar party. Uma conta entra pelo código e vê o aviso âmbar. O convidado busca, vê "Buscando 4x4 amistosa…" e cai na partida com "Amistosa · sem PDL" no HUD e no menu. Depois, um convidado cria uma sala privada pelo lobby e chega à sala de espera. Sem erros no console.
 
 ### Validação da iteração de amigos, party e partida rápida
 
@@ -218,7 +218,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 5. **Som de rede** é uma heurística no cliente (a bola desacelera ou inverte na rede). Para precisão, o servidor pode transmitir um evento `NetHit`; `MatchEngine` já detecta via `BallEvent.NetHit`.
 6. **Música da partida** e ambiente de torcida (hoje só há música no lobby, inclusive com a sala privada aberta).
 7. **Convidados:**
-   - O nome do convidado não é reservado: uma conta criada depois com o mesmo nome convive com o convidado até o token dele vencer (1 dia).
+   - Nome de convidado pode repetir o de uma conta. A etiqueta "Convidado" aparece na party e no chip do lobby, mas ainda não na sala de espera da sala privada nem em quadra (precisaria de um campo `guest` no estado da sala).
    - Ideia: transformar a sessão de convidado em conta, mantendo a party.
 8. **Segurança:**
    - Rate limit em `/auth/login`, `/users` e `/auth/guest`.

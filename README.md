@@ -23,7 +23,7 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
   - Ninguém fica preso numa busca vazia: se nenhum outro jogador online pode mais entrar (todos estão jogando ou buscando outro formato ou outra fila), a partida começa com bots em 5 s.
   - Com gente livre no lobby, a busca espera por ela: bots completam as vagas após 20 s se houver gente dos dois lados, ou após 1 minuto sozinho.
 - **Jogar como convidado:**
-  - "Entrar como convidado" no login: só um nome, sem cadastro (vale por um dia). Não pode ser o nome de uma conta.
+  - "Entrar como convidado" no login: só um nome, sem cadastro (vale por um dia). Qualquer nome vale; a etiqueta "Convidado" mostra quem não tem conta.
   - Convidados jogam partida rápida, treino com bots e sala privada, e chamam quem quiser pelo código da party ou da sala. Não têm elo, PDL nem lista de amigos.
   - **Partida amistosa:** uma party com convidado (ou um convidado sozinho) só enfrenta grupos que também têm convidado, e ninguém ganha nem perde PDL, nem quem tem conta. O lobby avisa antes da busca, a busca diz "amistosa", e a partida mostra "Amistosa · sem PDL" no HUD, no menu e no fim.
 - **Ranqueada com PDL:**
@@ -199,7 +199,7 @@ Dica: use **Shift** para correr (Ctrl também funciona, mas Ctrl+W fecha a aba d
 | -------- | ------------------------------ | ------------------------------------------------------------------------------------------------ |
 | `POST`   | `/users`                       | Cadastro (`name`, `email`, `password`) → `{ token, user }`                                       |
 | `POST`   | `/auth/login`                  | Login (`email`, `password`) → `{ token, user }`                                                  |
-| `POST`   | `/auth/guest`                  | Entra como convidado (`name`) → `{ token, guest }`; 409 se o nome for de uma conta               |
+| `POST`   | `/auth/guest`                  | Entra como convidado (`name`) → `{ token, guest }`                                               |
 | `GET`    | `/users/me`                    | Perfil do usuário autenticado (Bearer token)                                                     |
 | `PATCH`  | `/users/me`                    | Edita nome/e-mail/senha (e-mail e senha exigem `currentPassword`) → novo `{ token, user }`       |
 | `POST`   | `/auth/password/forgot`        | Envia o link de recuperação (`email`); sempre responde 202 com a mesma mensagem                  |
