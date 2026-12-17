@@ -48,12 +48,9 @@ export class AuthService {
 
   /**
    * Plays without an account: nothing is stored, the token alone carries a new id and the name.
-   * An account's name stays with its owner, so a guest cannot pass for them.
+   * Any name goes, an account's included: the guest flag tells them apart wherever it matters.
    */
-  async loginAsGuest({ name }: GuestLoginDto): Promise<GuestSession> {
-    if (await this.users.findByName(name)) {
-      throw new AppError(409, 'Esse nome é de uma conta. Escolha outro ou entre na sua conta.');
-    }
+  loginAsGuest({ name }: GuestLoginDto): GuestSession {
     const payload: GuestTokenPayload = { sub: `${GUEST_ID_PREFIX}${randomUUID()}`, name, guest: true };
     const token = jwt.sign(payload, env.jwtSecret, { expiresIn: GUEST_SESSION_EXPIRES_IN });
     return { token, guest: { id: payload.sub, name } };

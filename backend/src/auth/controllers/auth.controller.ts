@@ -24,9 +24,9 @@ export class AuthController {
     }
   };
 
-  loginAsGuest = async (req: Request, res: Response): Promise<void> => {
+  loginAsGuest = (req: Request, res: Response): void => {
     try {
-      res.json(await this.auth.loginAsGuest(req.body as GuestLoginDto));
+      res.json(this.auth.loginAsGuest(req.body as GuestLoginDto));
     } catch (error) {
       sendError(res, error);
     }
