@@ -142,11 +142,8 @@ export class SocialRoom extends Room {
       const party = this.parties.partyOf(userId);
       const code = isRecord(payload) && typeof payload.code === 'string' ? payload.code : '';
       if (!party || party.leaderId !== userId || !ROOM_CODE_PATTERN.test(code)) return;
-      // Private rooms are for accounts: guests never get sent there (the lobby does not offer it either).
       for (const member of party.members) {
-        if (member !== userId && !this.isGuest(member)) {
-          this.clientByUser.get(member)?.send(SocialServerMessage.Follow, { code });
-        }
+        if (member !== userId) this.clientByUser.get(member)?.send(SocialServerMessage.Follow, { code });
       }
     });
 

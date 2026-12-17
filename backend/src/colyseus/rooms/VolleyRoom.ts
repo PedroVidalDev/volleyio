@@ -62,8 +62,6 @@ let showcaseRooms = 0;
 const SPECTATOR_AUTH = { spectator: true } as const;
 type RoomAuth = PlayerIdentity | typeof SPECTATOR_AUTH;
 const INVALID_SESSION_MESSAGE = 'Sessão inválida ou expirada. Entre novamente.';
-const GUEST_PRIVATE_ROOM_MESSAGE =
-  'Salas privadas são só para contas. Crie uma conta para jogar com amigos por código.';
 
 function requestedMode(options: unknown): unknown {
   return typeof options === 'object' && options !== null ? (options as JoinOptions).mode : undefined;
@@ -79,7 +77,7 @@ function requestedMode(options: unknown): unknown {
  *   Ranked when no guest plays it: at the end every human gets PDL from the result and their stats,
  *   and leaving is a loss. With a guest it is friendly: nobody wins or loses PDL.
  * - Showcase: bots only, watched by the lobby and the login page (logged out too) as a live background.
- * Guests (players without an account) play training and quick matches, never private rooms.
+ * Guests (players without an account) play every mode; only ranked quick matches leave them out.
  * Handles the Colyseus lifecycle and messages only: game rules live in MatchEngine and BotAI.
  */
 export class VolleyRoom extends Room<{ state: VolleyState }> {
@@ -107,14 +105,10 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
   /**
    * Every join must carry a valid session JWT, of an account or a guest (the player's name comes
    * from it), except a spectator asking for the showcase. Join options are client-controlled, so
-   * onJoin turns spectators away from every other mode, and guests away from private rooms.
+   * onJoin turns spectators away from every other mode.
    */
   static async onAuth(token: string, options: unknown, _context: AuthContext): Promise<RoomAuth> {
     const player = token ? await container.resolve(AuthService).verifyPlayer(token) : undefined;
-    // Refused before a private room is even created for them.
-    if (player?.guest && requestedMode(options) === RoomMode.Private) {
-      throw new ServerError(403, GUEST_PRIVATE_ROOM_MESSAGE);
-    }
     if (player) return player;
     if (requestedMode(options) === RoomMode.Showcase) return SPECTATOR_AUTH;
     throw new ServerError(401, INVALID_SESSION_MESSAGE);
@@ -172,7 +166,6 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
     if (this.mode === RoomMode.Showcase) return;
     const auth = client.auth as RoomAuth;
     if (!('id' in auth)) throw new ServerError(401, INVALID_SESSION_MESSAGE);
-    if (auth.guest && this.mode === RoomMode.Private) throw new ServerError(403, GUEST_PRIVATE_ROOM_MESSAGE);
     const alreadyIn = this.clients.some(
       (other) => other !== client && (other.auth as PlayerIdentity | undefined)?.id === auth.id,
     );
