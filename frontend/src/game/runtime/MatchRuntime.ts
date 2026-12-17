@@ -130,6 +130,9 @@ export class MatchRuntime {
   private fpsTime = 0;
   private pingTimer = 0;
   private lastPhase = -1;
+  /** Ball-timeline moment of the point being celebrated: rigs, confetti and jingle wait for it. */
+  private celebrationStartMs = 0;
+  private pointSoundPending = false;
   private prevBallZ = 0;
   private prevBallVz = 0;
   private lastNetSoundMs = Number.NEGATIVE_INFINITY;
@@ -192,7 +195,7 @@ export class MatchRuntime {
     this.updateRemoteRender(interpTime, dt);
     this.updateBall(interpTime, serverNow, dt);
     this.effects.update(dt, this.ball.renderTimeMs);
-    if (this.celebration.team >= 0) this.celebration.time += dt;
+    this.updateCelebrationTime();
     if (this.predictor.ready) this.hud.syncStamina(dt, this.predictor.sim);
     this.updateDiagnostics(frameDt);
   }
@@ -466,10 +469,8 @@ export class MatchRuntime {
     const delay = this.clock.interpDelayMs / 1000;
     const localTeam = state.players.get(this.localId)?.team;
     if (state.phase === MatchPhase.PreServe) audio.play('whistleShort', 1, delay);
-    else if (state.phase === MatchPhase.PointScored) {
-      audio.play('whistle', 1, delay);
-      audio.play(state.lastPointTeam === localTeam ? 'pointWon' : 'pointLost', 1, delay + 0.45);
-    } else if (state.phase === MatchPhase.MatchOver) {
+    else if (state.phase === MatchPhase.PointScored) this.pointSoundPending = true;
+    else if (state.phase === MatchPhase.MatchOver) {
       audio.play(state.winnerTeam === localTeam ? 'victory' : 'defeat', 1, delay);
     }
   }
@@ -481,9 +482,28 @@ export class MatchRuntime {
     else if (state.phase === MatchPhase.MatchOver) team = state.winnerTeam;
     if (team === this.celebration.team) return;
     this.celebration.team = team;
-    // Starts when the rendered ball lands, which runs the interpolation delay behind the server.
-    this.celebration.time = -this.clock.interpDelayMs / 1000;
-    if (team >= 0) this.celebration.serial++;
+    if (team < 0) {
+      this.pointSoundPending = false;
+      return;
+    }
+    // The point is decided at this tick, the same tick the ball dies in the snapshot timeline.
+    this.celebrationStartMs = tickToMs(state.tick);
+    this.celebration.serial++;
+    this.updateCelebrationTime();
+  }
+
+  /**
+   * Celebration time follows the rendered ball, not the clock: it turns positive exactly when the
+   * ball lands on screen, wherever the ball's render time sits between interpolated and present.
+   */
+  private updateCelebrationTime(): void {
+    if (this.celebration.team < 0) return;
+    this.celebration.time = (this.ball.renderTimeMs - this.celebrationStartMs) / 1000;
+    if (!this.pointSoundPending || this.celebration.time < 0) return;
+    this.pointSoundPending = false;
+    const localTeam = this.state?.players.get(this.localId)?.team;
+    audio.play('whistle');
+    audio.play(this.celebration.team === localTeam ? 'pointWon' : 'pointLost', 1, 0.45);
   }
 
   private syncRoster(state: MatchStateView): void {
