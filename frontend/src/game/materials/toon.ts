@@ -4,6 +4,15 @@ import * as THREE from 'three';
 const GRADIENT_STEPS = [120, 190, 255];
 const OUTLINE_COLOR = '#2a2340';
 const OUTLINE_THICKNESS = 0.018;
+/**
+ * Rim light: a thin bright band along silhouettes that rounds the cel-shaded shapes. Only for
+ * characters (a floor seen at a grazing angle would light up entirely).
+ */
+const RIM_CHUNK = /* glsl */ `
+  float rimFacing = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
+  outgoingLight += vec3(0.14) * smoothstep(0.68, 0.82, rimFacing);
+  #include <opaque_fragment>
+`;
 
 let gradientMap: THREE.DataTexture | undefined;
 const toonCache = new Map<string, THREE.MeshToonMaterial>();
@@ -21,12 +30,22 @@ function getGradientMap(): THREE.DataTexture {
   return gradientMap;
 }
 
-/** Shared cel-shaded material per color (and per vertex-color usage). */
-export function toonMaterial(color: THREE.ColorRepresentation, vertexColors = false): THREE.MeshToonMaterial {
-  const key = `${new THREE.Color(color).getHexString()}:${vertexColors ? 'v' : ''}`;
+/** Shared cel-shaded material per color, vertex-color usage and rim light. */
+export function toonMaterial(
+  color: THREE.ColorRepresentation,
+  vertexColors = false,
+  rim = false,
+): THREE.MeshToonMaterial {
+  const key = `${new THREE.Color(color).getHexString()}:${vertexColors ? 'v' : ''}:${rim ? 'r' : ''}`;
   let material = toonCache.get(key);
   if (!material) {
     material = new THREE.MeshToonMaterial({ color, gradientMap: getGradientMap(), vertexColors });
+    if (rim) {
+      material.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', RIM_CHUNK);
+      };
+      material.customProgramCacheKey = () => 'toon-rim';
+    }
     toonCache.set(key, material);
   }
   return material;

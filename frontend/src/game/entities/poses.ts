@@ -10,12 +10,16 @@ import type { RenderPlayer } from '../runtime/types';
  */
 interface RigPose {
   hipsDrop: number;
+  /** Cosmetic hop (meters) of the whole body, on top of the simulated height. */
+  hop: number;
   hipsPitch: number;
   torsoPitch: number;
   torsoTwist: number;
   /** Sideways lean of the upper body (into lateral movement). */
   torsoRoll: number;
   headPitch: number;
+  /** Head turning side to side (a disappointed head shake). */
+  headYaw: number;
   armLX: number;
   armLZ: number;
   elbowL: number;
@@ -53,16 +57,26 @@ interface RigMotion {
   lateral: number;
   leanForward: number;
   leanSide: number;
+  /** Personal offset of the celebration hops, so a team does not jump in lockstep. */
+  cheerBeat: number;
+  /** Which disappointed pose this kid strikes (slumped, or hands on the knees). */
+  sulkStyle: number;
 }
+
+/** How a rig reacts to the last point: its team scored (cheer) or conceded it (sulk). */
+export const Reaction = { None: 0, Cheer: 1, Sulk: 2 } as const;
+export type Reaction = (typeof Reaction)[keyof typeof Reaction];
 
 export function createPose(): RigPose {
   return {
     hipsDrop: 0,
+    hop: 0,
     hipsPitch: 0,
     torsoPitch: 0,
     torsoTwist: 0,
     torsoRoll: 0,
     headPitch: 0,
+    headYaw: 0,
     armLX: 0,
     armLZ: 0,
     elbowL: 0,
@@ -95,6 +109,8 @@ export function createMotion(): RigMotion {
     lateral: 0,
     leanForward: 0,
     leanSide: 0,
+    cheerBeat: Math.random() * Math.PI * 2,
+    sulkStyle: Math.random() < 0.5 ? 0 : 1,
   };
 }
 
@@ -112,8 +128,22 @@ const FINISH = { armRX: -0.15, elbowR: -0.35, torsoPitch: 0.45, torsoTwist: -0.4
 
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 
-/** Computes this frame's target pose from the player's render state and the rig's memory. */
-export function computePose(p: RenderPlayer, m: RigMotion, out: RigPose): void {
+/** Cheer hops per second (radians of the hop cycle). */
+const CHEER_BEAT = 9;
+/** Seconds the disappointed head shake lasts. */
+const HEAD_SHAKE_TIME = 1.2;
+
+/**
+ * Computes this frame's target pose from the player's render state and the rig's memory, and
+ * the reaction to the last point (`reactionTime` seconds after it showed) when standing idle.
+ */
+export function computePose(
+  p: RenderPlayer,
+  m: RigMotion,
+  out: RigPose,
+  reaction: Reaction = Reaction.None,
+  reactionTime = 0,
+): void {
   locomotion(p, m, out);
   if (!p.grounded && p.action === PlayerAction.None) airborne(m, out);
 
@@ -136,6 +166,8 @@ export function computePose(p: RenderPlayer, m: RigMotion, out: RigPose): void {
       break;
     default:
       if (p.grounded && p.serving) serveReady(p, out);
+      else if (p.grounded && reaction === Reaction.Cheer) cheer(p, m, reactionTime, out);
+      else if (p.grounded && reaction === Reaction.Sulk) sulk(m, reactionTime, out);
       else if (p.grounded && p.exhausted) exhausted(out);
   }
 }
@@ -163,6 +195,8 @@ function locomotion(p: RenderPlayer, m: RigMotion, out: RigPose): void {
   const breath = Math.sin(m.time * 2.2);
 
   out.response = 18 + 10 * stride;
+  out.hop = 0;
+  out.headYaw = 0;
   out.hipsPitch = 0;
   // Footfalls (|lift| = 0) are the low points of the bob. The legs are short, so a few
   // centimeters of drop already bend the knees a lot (IK): the ready crouch fades while running.
@@ -363,6 +397,64 @@ function serveReady(p: RenderPlayer, out: RigPose): void {
   out.torsoPitch = -0.15;
   out.torsoTwist = 0.3;
   out.headPitch = -0.35;
+}
+
+/** Point won: fists pumping over the head, hopping on the spot (arms only while walking). */
+function cheer(p: RenderPlayer, m: RigMotion, t: number, out: RigPose): void {
+  const beat = t * CHEER_BEAT + m.cheerBeat;
+  const pump = Math.sin(beat);
+  out.response = 24;
+  out.armLX = -2.7 + pump * 0.22;
+  out.armRX = out.armLX;
+  out.armLZ = 0.55;
+  out.armRZ = -0.55;
+  out.elbowL = -0.35 - 0.3 * Math.max(0, -pump);
+  out.elbowR = out.elbowL;
+  out.torsoPitch = -0.12;
+  out.torsoTwist = 0;
+  out.torsoRoll = Math.sin(beat * 0.5) * 0.1;
+  out.headPitch = -0.3;
+  if (p.speed > 0.5) return;
+  // Up on the high half of the cycle, feet tucked under while in the air.
+  const air = Math.max(0, pump);
+  out.hop = air * 0.16;
+  out.hipsDrop = -0.06 * (1 - air);
+  out.kneeL = 0.15 + air * 0.6;
+  out.kneeR = out.kneeL;
+  out.legLX = -0.1 * air;
+  out.legRX = out.legLX;
+}
+
+/** Point lost: shoulders down and a head shake, either slumped or bent over with hands on the knees. */
+function sulk(m: RigMotion, t: number, out: RigPose): void {
+  out.response = 7;
+  const shake = Math.max(0, 1 - t / HEAD_SHAKE_TIME);
+  out.headYaw = Math.sin(t * 11) * 0.38 * shake;
+  out.torsoTwist = 0;
+  out.torsoRoll = 0;
+  if (m.sulkStyle === 0) {
+    out.torsoPitch = 0.36;
+    out.headPitch = 0.45;
+    out.hipsDrop = -0.03;
+    out.armLX = 0.06;
+    out.armRX = 0.06;
+    out.armLZ = 0.06;
+    out.armRZ = -0.06;
+    out.elbowL = -0.08;
+    out.elbowR = -0.08;
+    return;
+  }
+  out.torsoPitch = 0.72;
+  out.headPitch = -0.3;
+  out.hipsDrop = -0.12;
+  out.armLX = -0.8;
+  out.armRX = -0.8;
+  out.armLZ = 0.06;
+  out.armRZ = -0.06;
+  out.elbowL = -0.15;
+  out.elbowR = -0.15;
+  out.legLZ = 0.14;
+  out.legRZ = -0.14;
 }
 
 function exhausted(out: RigPose): void {

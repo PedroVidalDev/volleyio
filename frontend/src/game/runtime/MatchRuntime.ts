@@ -36,7 +36,7 @@ import { ServerClock, tickToMs } from '../prediction/ServerClock';
 import { SnapshotBuffer, type InterpolatedPose } from '../prediction/SnapshotBuffer';
 import { useHudStore } from './hudStore';
 import { MatchHudSync } from './MatchHudSync';
-import type { AimPoint, MatchRuntimeOptions, RenderPlayer, RosterEntry } from './types';
+import type { AimPoint, Celebration, MatchRuntimeOptions, RenderPlayer, RosterEntry } from './types';
 
 const MAX_FRAME_DT = 0.25;
 const MAX_INPUTS_PER_MESSAGE = 16;
@@ -96,6 +96,7 @@ export class MatchRuntime {
   readonly aim: AimPoint = { x: 0, z: 5 };
   /** Early warning of where an opposing spike is about to land (from the server's telegraph). */
   readonly telegraph = { active: false, x: 0, z: 0 };
+  readonly celebration: Celebration = { team: -1, time: 0, serial: 0 };
   readonly localRender = { x: 0, y: 0, z: 0 };
   readonly players = new Map<string, RenderPlayer>();
   /** Who is in the match: changes only on join/leave, so rigs re-render only then. */
@@ -191,6 +192,7 @@ export class MatchRuntime {
     this.updateRemoteRender(interpTime, dt);
     this.updateBall(interpTime, serverNow, dt);
     this.effects.update(dt, this.ball.renderTimeMs);
+    if (this.celebration.team >= 0) this.celebration.time += dt;
     if (this.predictor.ready) this.hud.syncStamina(dt, this.predictor.sim);
     this.updateDiagnostics(frameDt);
   }
@@ -442,6 +444,7 @@ export class MatchRuntime {
     this.syncRoster(state);
     if (state.phase !== this.lastPhase) {
       if (!this.spectator && this.lastPhase !== -1) this.playPhaseSounds(state);
+      this.updateCelebration(state);
       this.lastPhase = state.phase;
     }
 
@@ -469,6 +472,18 @@ export class MatchRuntime {
     } else if (state.phase === MatchPhase.MatchOver) {
       audio.play(state.winnerTeam === localTeam ? 'victory' : 'defeat', 1, delay);
     }
+  }
+
+  /** The scoring team celebrates the point (the winner keeps celebrating once the match is over). */
+  private updateCelebration(state: MatchStateView): void {
+    let team = -1;
+    if (state.phase === MatchPhase.PointScored) team = state.lastPointTeam;
+    else if (state.phase === MatchPhase.MatchOver) team = state.winnerTeam;
+    if (team === this.celebration.team) return;
+    this.celebration.team = team;
+    // Starts when the rendered ball lands, which runs the interpolation delay behind the server.
+    this.celebration.time = -this.clock.interpDelayMs / 1000;
+    if (team >= 0) this.celebration.serial++;
   }
 
   private syncRoster(state: MatchStateView): void {

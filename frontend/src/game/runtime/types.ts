@@ -24,6 +24,16 @@ export interface RenderPlayer {
   exhausted: boolean;
 }
 
+/** The team celebrating a point (or the match win): read by the rigs and the confetti. */
+export interface Celebration {
+  /** Celebrating team, or -1 when no one is. */
+  team: number;
+  /** Seconds since the point showed on screen (negative while the rendered ball is still in play). */
+  time: number;
+  /** Goes up on every new celebration, so effects can tell a new point from the same one. */
+  serial: number;
+}
+
 /** Static roster info: changes only when players join/leave, so React can render rigs from it. */
 export interface RosterEntry {
   id: string;

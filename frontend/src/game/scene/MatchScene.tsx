@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 
 import { CinematicCamera } from '../camera/CinematicCamera';
 import { ThirdPersonCamera } from '../camera/ThirdPersonCamera';
+import { Confetti } from '../effects/Confetti';
 import { HitBursts } from '../effects/HitBursts';
 import { Players } from '../entities/Players';
 import type { MatchRuntime } from '../runtime/MatchRuntime';
@@ -41,9 +42,10 @@ export const MatchScene = ({ runtime, showcase = false, frameShift = 0 }: MatchS
       <Lighting />
       <Court />
       <Net />
-      <Players players={runtime.players} roster={runtime.roster} />
+      <Players players={runtime.players} roster={runtime.roster} celebration={runtime.celebration} />
       <Ball ball={runtime.ball} effects={runtime.effects} />
       <HitBursts effects={runtime.effects} />
+      <Confetti celebration={runtime.celebration} />
       <LandingIndicator ball={runtime.ball} />
       <SpikeTelegraph telegraph={runtime.telegraph} />
       {showcase ? (
