@@ -21,8 +21,12 @@ export interface MatchSession {
   error: string;
 }
 
+/** How a banner feels to the local player: a point for their team, or one against it. */
+export type BannerTone = 'won' | 'lost';
+
 export interface BannerMessage {
   title: string;
   subtitle?: string;
   team?: number;
+  tone?: BannerTone;
 }

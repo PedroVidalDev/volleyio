@@ -34,6 +34,7 @@ export function getBannerMessage(match: MatchHudState): BannerMessage | null {
         title: `Ponto do ${teamName(match.lastPointTeam, match.localTeam)}`,
         subtitle: POINT_REASON_LABEL[match.pointReason],
         team: match.lastPointTeam,
+        tone: match.lastPointTeam === match.localTeam ? 'won' : 'lost',
       };
     default:
       return null;

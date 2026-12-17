@@ -26,7 +26,9 @@ export const Scoreboard = () => {
               {team === match.localTeam && <span className="ml-1 font-medium text-white/70">(você)</span>}
             </span>
             <span
-              className={`min-w-8 text-center font-display text-4xl font-bold tabular-nums ${TEAM_TEXT_CLASS[team]}`}
+              // Keyed by the score so the pop animation replays every time it changes.
+              key={scores[team]}
+              className={`min-w-8 text-center font-display text-4xl font-bold tabular-nums motion-safe:animate-score-pop ${TEAM_TEXT_CLASS[team]}`}
             >
               {scores[team]}
             </span>
