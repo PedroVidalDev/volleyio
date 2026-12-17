@@ -1,12 +1,14 @@
 import { PerfStats } from './components/PerfStats';
 import { PhaseBanner } from './components/PhaseBanner';
 import { Scoreboard } from './components/Scoreboard';
+import { StakesTag } from './components/StakesTag';
 import { StaminaBar } from './components/StaminaBar';
 import type { HudProps } from './types';
 
 /** DOM overlay on top of the canvas. Each widget subscribes to its own slice of the HUD store. */
-export const Hud = ({ runtime }: HudProps) => (
+export const Hud = ({ runtime, stakes }: HudProps) => (
   <div className="pointer-events-none absolute inset-0 select-none">
+    <StakesTag stakes={stakes} />
     <Scoreboard />
     <PhaseBanner />
     <StaminaBar />

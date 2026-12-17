@@ -1,5 +1,7 @@
-import { PointReason, Team } from '@volleyio/shared';
-import type { MatchMode } from './types';
+import { PointReason, RANK_ABANDON_DELTA, Team } from '@volleyio/shared';
+import { Handshake, Trophy, type LucideIcon } from 'lucide-react';
+
+import type { MatchMode, MatchStakes } from './types';
 
 export const TEAM_LABEL: Record<number, string> = {
   [Team.A]: 'Azul',
@@ -29,4 +31,18 @@ export const CONNECTING_LABEL: Record<MatchMode, string> = {
   training: 'Criando sala de treino…',
   private: 'Entrando na partida…',
   public: 'Entrando na partida rápida…',
+};
+
+/** How a quick match tells what it is worth: HUD tag, pause menu note and the match-over line. */
+export const STAKES_COPY: Record<Exclude<MatchStakes, 'none'>, { icon: LucideIcon; tag: string; note: string }> = {
+  ranked: {
+    icon: Trophy,
+    tag: 'Ranqueada · vale PDL',
+    note: `Ranqueada: vale PDL. Sair antes do fim conta como derrota (−${Math.abs(RANK_ABANDON_DELTA)} PDL).`,
+  },
+  friendly: {
+    icon: Handshake,
+    tag: 'Amistosa · sem PDL',
+    note: 'Amistosa: há convidados nesta partida, então ninguém ganha nem perde PDL.',
+  },
 };

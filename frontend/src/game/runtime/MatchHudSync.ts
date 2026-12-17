@@ -27,6 +27,7 @@ export class MatchHudSync {
       localIsServer: state.serverId === localId,
       localIsHost: state.hostId === localId,
       localServeState,
+      ranked: state.ranked,
     };
     const store = useHudStore.getState();
     const current = store.match;

@@ -23,11 +23,11 @@ export const Match = ({ mode }: MatchProps) => {
           <Canvas shadows="percentage" dpr={CANVAS_DPR} gl={CANVAS_GL} camera={CANVAS_CAMERA}>
             <MatchScene runtime={runtime} />
           </Canvas>
-          <Hud runtime={runtime} />
+          <Hud runtime={runtime} stakes={controls.stakes} />
           {controls.matchOver ? (
             <MatchOverOverlay
               rematch={controls.rematch}
-              ranked={mode === 'public'}
+              stakes={controls.stakes}
               onPlayAgain={controls.restart}
               onExit={controls.exit}
             />
@@ -35,6 +35,7 @@ export const Match = ({ mode }: MatchProps) => {
             controls.paused && (
               <PauseMenu
                 mode={mode}
+                stakes={controls.stakes}
                 firstTime={controls.firstTime}
                 onResume={controls.resume}
                 onResetPoint={controls.resetPoint}

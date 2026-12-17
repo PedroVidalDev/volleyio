@@ -9,7 +9,7 @@ import { useHudStore } from '@/game/runtime/hudStore';
 import type { MatchRuntime } from '@/game/runtime/MatchRuntime';
 import { isAutoStart } from '@/utils/matchStart';
 
-import { rematchMode } from '../helpers';
+import { matchStakes, rematchMode } from '../helpers';
 import type { MatchMode } from '../types';
 
 /** Pause menu / match-over flow: pointer lock in and out, training or rematch commands and navigation. */
@@ -18,6 +18,7 @@ export function useMatchControls(runtime: MatchRuntime | null, mode: MatchMode) 
   const paused = useHudStore((state) => state.paused);
   const matchOver = useHudStore((state) => state.match.phase === MatchPhase.MatchOver);
   const isHost = useHudStore((state) => state.match.localIsHost);
+  const ranked = useHudStore((state) => state.match.ranked);
   const [started, setStarted] = useState(false);
   const autoStart = isAutoStart(useLocation().state);
   // Hides the first menu while the automatic start below is trying to capture the mouse.
@@ -48,6 +49,7 @@ export function useMatchControls(runtime: MatchRuntime | null, mode: MatchMode) 
     paused: paused && !autoStarting,
     matchOver,
     rematch: rematchMode(mode, isHost),
+    stakes: matchStakes(mode, ranked),
     firstTime: !started,
     audioSettings,
     updateAudioSettings,

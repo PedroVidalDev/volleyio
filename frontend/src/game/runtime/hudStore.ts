@@ -16,6 +16,8 @@ export interface MatchHudState {
   /** Private rooms: the local player can start a rematch. */
   localIsHost: boolean;
   localServeState: number;
+  /** Quick match worth PDL (false: friendly, a guest plays it); null until the room state arrives. */
+  ranked: boolean | null;
 }
 
 interface HudStore {
@@ -47,6 +49,7 @@ export const INITIAL_MATCH_HUD: MatchHudState = {
   localIsServer: false,
   localIsHost: false,
   localServeState: 0,
+  ranked: null,
 };
 
 /**

@@ -4,11 +4,13 @@ import { AudioSettingsPanel } from '@/components/AudioSettingsPanel';
 import { Button } from '@/components/Button';
 import { ControlsList } from '@/components/ControlsList';
 
+import { STAKES_COPY } from '../../consts';
 import { PAUSE_COPY } from './consts';
 import type { PauseMenuProps } from './types';
 
 export const PauseMenu = ({
   mode,
+  stakes,
   firstTime,
   onResume,
   onResetPoint,
@@ -18,6 +20,7 @@ export const PauseMenu = ({
   onAudioChange,
 }: PauseMenuProps) => {
   const copy = PAUSE_COPY[mode];
+  const stakesCopy = stakes === 'ranked' || stakes === 'friendly' ? STAKES_COPY[stakes] : undefined;
   return (
     <div className="absolute inset-0 flex animate-fade items-center justify-center bg-ink/40 p-6 backdrop-blur-[3px]">
       <div className="card-panel grid w-full max-w-3xl animate-pop gap-8 p-7 md:grid-cols-[1fr_1.15fr]">
@@ -25,6 +28,12 @@ export const PauseMenu = ({
           <p className="eyebrow">{firstTime ? 'Pronto?' : 'Menu'}</p>
           <h2 className="-mt-2 font-display text-4xl font-bold text-ink">{firstTime ? copy.title : 'Pausado'}</h2>
           <p className="text-sm text-ink-muted">{firstTime ? copy.intro : copy.paused}</p>
+          {stakesCopy && (
+            <p className="flex gap-2 rounded-xl bg-ink/5 px-3 py-2 text-sm leading-snug font-medium text-ink">
+              <stakesCopy.icon className="mt-0.5 h-4 w-4 shrink-0 text-team-a-deep" />
+              {stakesCopy.note}
+            </p>
+          )}
           <Button size="lg" className="mt-2" onClick={onResume}>
             <Play className="fill-current" /> {firstTime ? 'Jogar' : 'Continuar'}
           </Button>

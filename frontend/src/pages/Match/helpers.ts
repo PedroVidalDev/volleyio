@@ -3,7 +3,7 @@ import { MatchPhase, ServeState, isTeamSize, type TeamSize } from '@volleyio/sha
 import type { MatchHudState } from '@/game/runtime/hudStore';
 
 import { POINT_REASON_LABEL, TEAM_LABEL } from './consts';
-import type { BannerMessage, MatchMode, RematchMode } from './types';
+import type { BannerMessage, MatchMode, MatchStakes, RematchMode } from './types';
 
 export function teamName(team: number, localTeam: number): string {
   const label = TEAM_LABEL[team] ?? '?';
@@ -50,4 +50,11 @@ export function parseTeamSize(raw: string | null): TeamSize | undefined {
 export function rematchMode(mode: MatchMode, isHost: boolean): RematchMode {
   if (mode === 'training' || (mode === 'private' && isHost)) return 'available';
   return mode === 'private' ? 'waitHost' : 'none';
+}
+
+/** Quick matches are ranked unless a guest plays them; undefined until the room says which. */
+export function matchStakes(mode: MatchMode, ranked: boolean | null): MatchStakes | undefined {
+  if (mode !== 'public') return 'none';
+  if (ranked === null) return undefined;
+  return ranked ? 'ranked' : 'friendly';
 }

@@ -8,6 +8,12 @@ export type MatchMode = 'training' | 'private' | 'public';
 /** Match over: start another one yourself, wait for the host, or only go back to the lobby. */
 export type RematchMode = 'available' | 'waitHost' | 'none';
 
+/**
+ * What the match is worth: PDL (ranked quick match), nothing because a guest plays it (friendly
+ * quick match), or nothing because the mode is never ranked (training, private room).
+ */
+export type MatchStakes = 'ranked' | 'friendly' | 'none';
+
 export interface MatchProps {
   mode: MatchMode;
 }
