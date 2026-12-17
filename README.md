@@ -25,7 +25,7 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
   - Convide amigos online para a sua **party** (até 4). O líder busca partida rápida ou cria uma sala privada, e a party entra junto.
 - **Modo de Treino com Bots (Teste Local Imediato):**
   - Escolha o formato (**2x2**, **3x3** ou **4x4**) e entre com 1 clique: você + bots aliados contra um time de bots, para treinar sem precisar de outros jogadores online.
-  - Os bots têm funções definidas em volta de você: o levantador divide as bolas entre você (quando você está na rede) e os bots da rede, os bots do fundo nunca atacam, a cobertura fica atrás e ninguém invade o seu espaço (se você chegar numa bola levantada para um bot, ele cede).
+  - Os bots têm funções definidas em volta de você: no 3x3 e no 4x4 quem está atrás da linha de ataque tem prioridade na recepção (inclusive você), e a linha da frente ataca e sobe para bloquear; no 2x2 recebe quem estiver mais perto, e quem recebe ataca. O levantador divide as bolas entre você (quando você está na rede) e os bots da rede, os bots do fundo nunca atacam, a cobertura fica atrás e ninguém invade o seu espaço (se você chegar numa bola levantada para um bot, ele cede).
 - **Salas Privadas com Código de Acesso:**
   - Crie uma sala no formato escolhido, copie o código curto e convide amigos. Tudo acontece no próprio card do lobby: o host pode trocar o formato na sala; vagas vazias são preenchidas automaticamente por bots.
 - **Contas e Perfil Simples:**

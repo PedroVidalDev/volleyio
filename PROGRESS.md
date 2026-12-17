@@ -118,6 +118,10 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 - **Bots em volta do humano** (simulação headless de 10 min com um humano parado na rede): levantadas para o humano 9/55 → 49/56; cortes de bot no 3º toque 29 → 3; bot mais próximo do humano durante o ataque dele: 1,52 m.
 - **Ataque dos bots aliados** (simulação headless de 10 min, 4x4, humano parado): cortes de bots da rede 3 → 20 em 57 levantadas; cortes de bots do fundo 4 → 0. Com um humano que corre para toda levantada (3 rodadas de 10 min em 4x4 e em 3x3): cortes de bot a menos de 1,6 m dele 27 → 0.
 - **Humano no fundo** (simulação headless de 15 min, humano parado): levantamentos que caíram sem ataque com ele no fundo: 4/9 → 0/12 em 4x4 e 5/11 → 0/4 em 3x3.
+- **Funções por linha** (`BotAI`, simulação de 15 min):
+  - **Recepção:** no 3x3/4x4, bola atrás da linha de ataque é da linha de trás (bots da frente pagam +2,5 m de "distância"). Um humano atrás da linha (ou qualquer um no 2x2) recebe toda bola que alcança andando, a menos que um bot esteja claramente mais perto. Bolas que iam no humano e um bot pegou, no 2x2: 35/39 → 0/51. Bola funda recebida pela frente no 4x4: 30% → 4%.
+  - **Bloqueio:** a frente sobe contra o ataque depois do levantamento (não mais na recepção) em 90% (4x4) e 85% (3x3) das vezes, contra 55%/40% antes. Com erro de leitura de 1,8 m ao longo da rede, só ~40% dos ataques tocam no bloqueio, e o ritmo de pontos no 4x4 continua o de antes.
+  - **2x2:** quem recebe ou defende é quem ataca; o outro levanta.
 
 ## Não concluído / próximos passos sugeridos
 

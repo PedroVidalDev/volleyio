@@ -1,4 +1,5 @@
 import {
+  ATTACK_LINE_DISTANCE,
   BUMP_ZONE,
   BallMode,
   Buttons,
@@ -38,11 +39,18 @@ const ATTACK_MAX_NET_DISTANCE = 3.5;
 const MIN_ATTACK_TICKS = 24;
 const SPIKE_JUMP_LEAD = 0.3;
 const SPIKE_JUMP_MAX_DISTANCE = 1;
-/** Chance to go up for a block, by players per team: small teams cannot leave the court empty. */
-const BLOCK_CHANCE_BY_TEAM_SIZE: Readonly<Record<number, number>> = { 2: 0.2, 3: 0.4, 4: 0.55 };
+/**
+ * Chance that a front-row bot goes up to block a set attack, by players per team. In 3v3 and 4v4
+ * blocking is the front row's job; in 2v2 a blocker would leave half the court empty.
+ */
+const BLOCK_CHANCE_BY_TEAM_SIZE: Readonly<Record<number, number>> = { 2: 0.2, 3: 0.85, 4: 0.9 };
 const BLOCK_JUMP_LEAD_MIN = 0.2;
 const BLOCK_JUMP_LEAD_RANDOM = 0.22;
-const BLOCK_X_ERROR = 0.5;
+/**
+ * Blockers read the attack roughly (meters of noise along the net): they go up on most sets, but
+ * only about 40% of attacks touch the block, so attackers (humans too) can still beat it.
+ */
+const BLOCK_X_ERROR = 1.8;
 /** Bots swing at the ball once it is this deep inside the spike zone (or starts leaving it). */
 const SPIKE_SWING_OVERLAP = 0.35;
 /** Bots only bump once the ball is reasonably centered in the zone (or starts leaving it). */
@@ -55,6 +63,19 @@ const ATTACK_X = 2.6;
 const ATTACK_APPROACH_DEPTH = 3.2;
 /** A human teammate "calls" a ball only when already this close to where it will be played. */
 const HUMAN_CLAIM_RADIUS = 1.6;
+/**
+ * Reception roles (first touch of a possession: serve receive or dig). In 3v3 and 4v4, balls behind
+ * the attack line belong to the back row: front-row bots count as this much farther away, so they
+ * only take a deep ball nobody in the back can reach. In 2v2, whoever is closest receives.
+ */
+const FRONT_ROW_RECEIVE_PENALTY = 2.5;
+/**
+ * A human with reception priority (behind the attack line, or anyone in 2v2) receives every ball
+ * they can walk to in time, unless a bot is clearly closer: ties go to the human.
+ */
+const HUMAN_RECEIVE_BONUS = 1;
+/** Slack added to the walking reach when judging whether a human can still get to a ball. */
+const HUMAN_REACH_MARGIN = 0.6;
 /** Backup bot waits this far behind the human's contact point (clear of their swing). */
 const BACKUP_OFFSET = 1.6;
 /** The backup only plays balls that dropped below this height (the human clearly missed). */
@@ -235,6 +256,7 @@ export class BotAI {
     if (!ownPossession && isClearlyOut(traj.landX, traj.landZ)) return;
     if (!ownPossession) plan.attackerId = '';
 
+    const receiving = !ownPossession;
     const nextTouch = touches + 1;
     const excludeId = ownPossession && !e.lastTouchWasBlock ? e.lastToucherId : '';
 
@@ -267,8 +289,10 @@ export class BotAI {
     const attacker =
       nextTouch === MAX_TOUCHES ? this.humanAttacker(team, plan, excludeId, (index + 1) * FIXED_DT) : undefined;
     const preferred = style === 'spike' ? plan.attackerId : '';
-    const bot = this.chooseToucher(team, cx, cz, excludeId, preferred, style === 'spike');
-    const human = attacker ?? this.humanClaim(team, plan.trueContactX, plan.trueContactZ, excludeId, bot);
+    const bot = this.chooseToucher(team, cx, cz, excludeId, preferred, style === 'spike', receiving);
+    const timeToContact = (index + 1) * FIXED_DT;
+    const human =
+      attacker ?? this.humanClaim(team, plan.trueContactX, plan.trueContactZ, excludeId, bot, receiving, timeToContact);
     const toucher = human ?? bot;
     if (!toucher) {
       // No front-row bot can attack it: play it over with a bump like any other ball.
@@ -347,7 +371,8 @@ export class BotAI {
 
   private planDefense(team: Team, plan: TeamPlan, side: CourtSide): void {
     const e = this.engine;
-    if (e.touchTeam !== otherTeam(team) || e.touchCount < 1) return;
+    // Block the attack after their set, not their reception on its way to the setter.
+    if (e.touchTeam !== otherTeam(team) || e.touchCount < 2) return;
     if (Math.random() > (BLOCK_CHANCE_BY_TEAM_SIZE[e.layout.formation.length] ?? 0.55)) return;
     const traj = e.trajectory;
     let index = -1;
@@ -408,13 +433,14 @@ export class BotAI {
     excludeId: string,
     preferredId: string,
     frontRowOnly = false,
+    receiving = false,
   ): EnginePlayer | undefined {
     let best: EnginePlayer | undefined;
     let bestCost = Number.POSITIVE_INFINITY;
     for (const p of this.engine.players) {
       if (p.team !== team || p.id === excludeId || !p.isBot) continue;
       if (frontRowOnly && !this.engine.layout.frontRow.includes(p.slot)) continue;
-      let cost = Math.hypot(p.sim.x - x, p.sim.z - z);
+      let cost = this.touchCost(p, x, z, receiving);
       if (p.id === preferredId) cost -= PREFERRED_ATTACKER_BONUS;
       if (cost < bestCost) {
         bestCost = cost;
@@ -424,9 +450,23 @@ export class BotAI {
     return best;
   }
 
+  /** Distance to the ball, plus the front-row penalty on deep receptions (3v3 and 4v4). */
+  private touchCost(p: EnginePlayer, x: number, z: number, receiving: boolean): number {
+    const distance = Math.hypot(p.sim.x - x, p.sim.z - z);
+    const deep = this.engine.layout.formation.length >= 3 && z * p.sim.side > ATTACK_LINE_DISTANCE;
+    const frontRow = this.engine.layout.frontRow.includes(p.slot);
+    return receiving && deep && frontRow ? distance + FRONT_ROW_RECEIVE_PENALTY : distance;
+  }
+
+  /** Humans behind the attack line receive first in 3v3 and 4v4; in 2v2 both players do. */
+  private hasReceivePriority(human: EnginePlayer): boolean {
+    return this.engine.layout.formation.length <= 2 || Math.abs(human.sim.z) > ATTACK_LINE_DISTANCE;
+  }
+
   /**
-   * A human teammate gets the ball only when they are already near where it will be played (and
-   * nearer than the best bot); otherwise the bots play it, exactly like a team calling "mine!".
+   * Who of the humans takes the ball instead of the best bot, exactly like a team calling "mine!".
+   * On a reception, a human with priority takes every ball they can walk to in time unless a bot is
+   * clearly closer. Otherwise a human gets it only when already right there (and nearer than the bot).
    */
   private humanClaim(
     team: Team,
@@ -434,12 +474,17 @@ export class BotAI {
     z: number,
     excludeId: string,
     bestBot: EnginePlayer | undefined,
+    receiving: boolean,
+    timeToContact: number,
   ): EnginePlayer | undefined {
-    const botDistance = bestBot ? Math.hypot(bestBot.sim.x - x, bestBot.sim.z - z) : Number.POSITIVE_INFINITY;
+    const botCost = bestBot ? this.touchCost(bestBot, x, z, receiving) : Number.POSITIVE_INFINITY;
     for (const p of this.engine.players) {
       if (p.team !== team || p.isBot || p.id === excludeId) continue;
       const distance = Math.hypot(p.sim.x - x, p.sim.z - z);
-      if (distance <= HUMAN_CLAIM_RADIUS && distance < botDistance) return p;
+      if (receiving && this.hasReceivePriority(p)) {
+        const reachable = distance <= WALK_SPEED * timeToContact + HUMAN_REACH_MARGIN;
+        if (reachable && distance - HUMAN_RECEIVE_BONUS <= botCost) return p;
+      } else if (distance <= HUMAN_CLAIM_RADIUS && distance < botCost) return p;
     }
     return undefined;
   }
@@ -468,7 +513,9 @@ export class BotAI {
       plan.contactX = plan.trueContactX;
       plan.contactZ = plan.trueContactZ;
       const current = e.getPlayer(plan.toucherId);
-      const best = this.chooseToucher(team, plan.contactX, plan.contactZ, current?.isBot ? '' : plan.toucherId, '');
+      const receiving = e.touchTeam !== team;
+      const excludeId = current?.isBot ? '' : plan.toucherId;
+      const best = this.chooseToucher(team, plan.contactX, plan.contactZ, excludeId, '', false, receiving);
       if (current?.isBot && best && best !== current) {
         const currentDist = Math.hypot(current.sim.x - plan.contactX, current.sim.z - plan.contactZ);
         const bestDist = Math.hypot(best.sim.x - plan.contactX, best.sim.z - plan.contactZ);
@@ -492,7 +539,7 @@ export class BotAI {
       }
       return;
     }
-    const reachable = Math.max(HUMAN_CLAIM_RADIUS, WALK_SPEED * Math.max(timeLeft, 0) + 0.6);
+    const reachable = Math.max(HUMAN_CLAIM_RADIUS, WALK_SPEED * Math.max(timeLeft, 0) + HUMAN_REACH_MARGIN);
     if (distance > reachable) {
       plan.toucherId = plan.backupId;
       plan.backupId = '';
