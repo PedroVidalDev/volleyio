@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { inject, injectable } from 'tsyringe';
 
 import { sendError } from '../../errors/sendError.js';
+import type { GuestLoginDto } from '../dtos/guestLogin.dto.js';
 import type { LoginDto } from '../dtos/login.dto.js';
 import type { PasswordForgotDto } from '../dtos/passwordForgot.dto.js';
 import type { PasswordResetDto } from '../dtos/passwordReset.dto.js';
@@ -18,6 +19,14 @@ export class AuthController {
   login = async (req: Request, res: Response): Promise<void> => {
     try {
       res.json(await this.auth.login(req.body as LoginDto));
+    } catch (error) {
+      sendError(res, error);
+    }
+  };
+
+  loginAsGuest = async (req: Request, res: Response): Promise<void> => {
+    try {
+      res.json(await this.auth.loginAsGuest(req.body as GuestLoginDto));
     } catch (error) {
       sendError(res, error);
     }
