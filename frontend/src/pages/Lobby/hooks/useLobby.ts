@@ -7,6 +7,7 @@ import { clearDestination, connectSocial, disconnectSocial } from '@/colyseus/so
 import { useSocialStore } from '@/colyseus/socialStore';
 import { useAudioSettingsContext } from '@/contexts/AudioSettingsContext';
 import { useAuthContext } from '@/contexts/AuthContext';
+import { useAudioBlocked } from '@/game/audio/useAudioBlocked';
 import { useGameAudio } from '@/game/audio/useGameAudio';
 import { AUTO_START_STATE } from '@/utils/matchStart';
 
@@ -27,6 +28,8 @@ export function useLobby() {
   const step: LobbyStep = roomCode ? 'room' : trainingOpen ? 'training' : 'modes';
   const destination = useSocialStore((state) => state.destination);
   useGameAudio(audioSettings, true);
+  // Browsers keep audio off until the first click or key press on the page: say so in the header.
+  const audioBlocked = useAudioBlocked() && !audioSettings.muted;
 
   // Outside a room (lobby opened, "Voltar" or the browser back button): a private room still held is left.
   useEffect(() => {
@@ -55,6 +58,7 @@ export function useLobby() {
     openSound: () => setSoundOpen(true),
     closeSound: () => setSoundOpen(false),
     audioSettings,
+    audioBlocked,
     updateAudioSettings,
     teamSize,
     setTeamSize,

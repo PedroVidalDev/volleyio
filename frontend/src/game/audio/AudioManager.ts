@@ -10,7 +10,11 @@ import { MusicLoop } from './MusicLoop';
 import { SYNTHS } from './synth';
 import type { AudioMix, SoundName } from './types';
 
-const UNLOCK_EVENTS = ['pointerdown', 'keydown'] as const;
+/**
+ * Inputs that may count as a user gesture: browsers differ (touch unlocks on release, some keys
+ * never do), so every one of them retries until the context is really running.
+ */
+const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'mousedown', 'keydown', 'touchend', 'click'] as const;
 
 /**
  * Game audio: procedural Web Audio SFX and lobby music by default, replaced per sound by
@@ -27,6 +31,18 @@ class AudioManager {
   private musicWanted = false;
   private readonly overrides = new Map<string, AudioBuffer>();
   private readonly lastPlayed = new Map<SoundName, number>();
+  private readonly blockedListeners = new Set<() => void>();
+
+  /** True while the browser holds the audio until the first interaction with the page. */
+  get blocked(): boolean {
+    return this.ctx?.state === 'suspended';
+  }
+
+  /** Notifies when `blocked` changes (for a hint in the UI); returns the unsubscribe function. */
+  subscribeBlocked(listener: () => void): () => void {
+    this.blockedListeners.add(listener);
+    return () => this.blockedListeners.delete(listener);
+  }
 
   applyMix(mix: AudioMix): void {
     this.mix = mix;
@@ -86,19 +102,26 @@ class AudioManager {
     this.updateGains();
     ctx.addEventListener('statechange', () => {
       if (ctx.state === 'running' && this.musicWanted) this.beginMusic();
+      for (const listener of this.blockedListeners) listener();
     });
-    if (ctx.state === 'suspended') this.resumeOnGesture(ctx);
+    if (ctx.state === 'suspended') {
+      this.resumeOnGesture(ctx);
+      for (const listener of this.blockedListeners) listener();
+    }
     void this.loadOverrides(ctx);
     return ctx;
   }
 
   private resumeOnGesture(ctx: AudioContext): void {
-    const resume = () => {
-      void ctx.resume();
+    const resume = () => void ctx.resume().catch(() => {});
+    const unlocked = () => {
+      if (ctx.state !== 'running') return;
       for (const type of UNLOCK_EVENTS) window.removeEventListener(type, resume, true);
+      ctx.removeEventListener('statechange', unlocked);
     };
     for (const type of UNLOCK_EVENTS) window.addEventListener(type, resume, true);
-    void ctx.resume().catch(() => {});
+    ctx.addEventListener('statechange', unlocked);
+    resume();
   }
 
   private updateGains(): void {

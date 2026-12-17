@@ -38,6 +38,7 @@ export const Lobby = () => {
     openSound,
     closeSound,
     audioSettings,
+    audioBlocked,
     updateAudioSettings,
     teamSize,
     setTeamSize,
@@ -58,6 +59,13 @@ export const Lobby = () => {
       <div className="pointer-events-none absolute inset-y-0 left-0 w-full max-w-2xl bg-linear-to-r from-ink/30 via-ink/10 to-transparent" />
 
       <header className="absolute top-4 right-4 z-20 flex animate-fade items-center gap-2">
+        {audioBlocked && (
+          // Any click or key press unlocks the audio, this hint included.
+          <p className="card-panel hidden animate-pop items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-ink md:flex">
+            <VolumeX className="h-4 w-4 text-team-a-deep" />
+            Clique em qualquer lugar para ligar o som
+          </p>
+        )}
         <button
           type="button"
           onClick={openProfile}
