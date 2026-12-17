@@ -286,7 +286,7 @@ export class MatchEngine {
   private onBallGrounded(): void {
     this.killBall();
     if (this.serveInProgress) {
-      this.awardPoint(otherTeam(this.servingTeam), PointReason.ServeFault);
+      this.awardPoint(otherTeam(this.servingTeam), PointReason.ServeFault, this.getPlayer(this.serverId));
       return;
     }
     if (isInsideCourt(this.ball.x, this.ball.z)) {
@@ -390,12 +390,12 @@ export class MatchEngine {
         this.touchTeam = player.team;
         this.touchCount = 0;
       } else if (this.lastToucherId === player.id && !this.lastTouchWasBlock) {
-        this.awardPoint(otherTeam(player.team), PointReason.DoubleTouch);
+        this.awardPoint(otherTeam(player.team), PointReason.DoubleTouch, player);
         return;
       }
       this.touchCount++;
       if (this.touchCount > MAX_TOUCHES) {
-        this.awardPoint(otherTeam(player.team), PointReason.FourTouches);
+        this.awardPoint(otherTeam(player.team), PointReason.FourTouches, player);
         return;
       }
       this.ballFromServe = false;
@@ -407,10 +407,10 @@ export class MatchEngine {
     player.sim.actionHit = true;
     applyHit(this.ball, player.sim, kind, isServe, overlap);
     this.ballVersion++;
-    this.listener.onTouch?.(player, kind);
+    this.listener.onTouch?.(player, kind, isServe);
   }
 
-  private awardPoint(team: Team, reason: PointReason): void {
+  private awardPoint(team: Team, reason: PointReason, culprit?: EnginePlayer): void {
     if (this.phase !== MatchPhase.Rally) return;
     this.score[team]++;
     this.lastPointTeam = team;
@@ -428,7 +428,7 @@ export class MatchEngine {
     if (this.score[team] >= POINTS_TO_WIN && this.score[team] - this.score[other] >= WIN_BY) {
       this.winnerTeam = team;
     }
-    this.listener.onPoint?.(team, reason);
+    this.listener.onPoint?.(team, reason, culprit);
   }
 
   /** Stops the ball where it is; it stays visible on the floor until the next rally. */

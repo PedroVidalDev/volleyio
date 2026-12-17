@@ -17,8 +17,9 @@ export interface EnginePlayer {
   starvedTicks: number;
 }
 
-/** Optional hooks for match events (stats in tests today, SFX broadcasts later). */
+/** Optional hooks for match events (touch effects, ranked stats). */
 export interface MatchEngineListener {
-  onTouch?(player: EnginePlayer, kind: HitKind): void;
-  onPoint?(team: Team, reason: PointReason): void;
+  onTouch?(player: EnginePlayer, kind: HitKind, isServe: boolean): void;
+  /** `culprit` is the player whose fault decided the point when the rally cannot tell (double touch, fourth touch, serve fault). */
+  onPoint?(team: Team, reason: PointReason, culprit?: EnginePlayer): void;
 }
