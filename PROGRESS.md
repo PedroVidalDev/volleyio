@@ -91,12 +91,14 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - o time que pontuou pula com os braços para cima e rosto feliz; o outro fica desanimado (curvado ou com as mãos nos joelhos, balançando a cabeça) e com rosto triste. As expressões trocam a geometria do rosto, sem draw call extra;
   - chuva de confete na cor do time sobre a quadra dele (`game/effects/Confetti.tsx`: um `InstancedMesh`, invisível entre pontos);
   - no HUD, o placar que mudou "pula" e a faixa do ponto entra comemorando (ponto seu) ou caindo e balançando (ponto do adversário);
-  - começa quando a bola cai na tela (atraso da interpolação descontado) e o vencedor segue comemorando no fim da partida.
+  - começa no quadro em que a bola toca o chão na tela: o tempo da comemoração segue a linha do tempo da bola (não o relógio), e o apito e o jingle do ponto esperam o mesmo instante. O vencedor segue comemorando no fim da partida.
+- **Relógio do servidor no cliente** (`ServerClock`): quando a página trava (cena montando ao abrir o treino), a primeira mensagem chega atrasada e o resto da fila chega de uma vez. Antes o relógio levava ~25 s para alcançar o servidor, com o mundo (bola e bots) desenhado mais de 1 s atrasado; agora uma diferença acima de 250 ms é corrigida na hora (teste em `ServerClock.test.ts`).
 - **UI:** cartões brancos sólidos (`.card-panel`, a quadra atrás não tinge mais o cartão), fundo de arena noturna (`.arena-background`) nas telas sem 3D, campos preenchidos com `mist` (visíveis sobre cartões brancos), botão principal e card "Partida rápida" em azul profundo com texto branco (texto sobre amarelo cansava a leitura; o amarelo ficou só em detalhes), botões desabilitados em cinza neutro com texto legível, HUD escuro translúcido (`.hud-panel`), Inter no texto e Fredoka nos títulos, ícones `lucide-react`, animações curtas de entrada (respeitam `prefers-reduced-motion`). Componentes novos: `Logo`, `SegmentedControl`; `Button` ganhou `size`.
 - **Áudio** (`game/audio/`): `AudioManager` com SFX procedurais e música do lobby.
   - SFX: manchete, corte, bloqueio, defesa, peixinho, pulo, saque, rede, chão, apitos, jingles de ponto, vitória/derrota e estamina.
   - Override por arquivo em `public/audio/<nome>.ogg|.mp3`.
   - Volumes Geral, Música e Efeitos, mais mudo, em `AudioSettingsContext` (persistido), editáveis no lobby (botão de som) e no menu de pausa.
+  - O navegador só libera som depois do primeiro clique ou tecla na página. O destravamento tenta em qualquer interação (clique, toque, tecla) até o áudio tocar de fato, e o lobby mostra "Clique em qualquer lugar para ligar o som" enquanto isso.
 - O roster de jogadores agora pertence a cada `MatchRuntime` (store zustand vanilla), não mais ao HUD global.
 
 ### Validação da iteração de amigos, party e partida rápida
