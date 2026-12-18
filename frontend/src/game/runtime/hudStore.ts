@@ -1,4 +1,4 @@
-import { MatchPhase, NO_TEAM, PointReason, STAMINA_MAX, type RankResult } from '@volleyio/shared';
+import { MatchPhase, NO_TEAM, PointReason, STAMINA_MAX, TutorialMiss, type RankResult } from '@volleyio/shared';
 import { create } from 'zustand';
 
 export interface MatchHudState {
@@ -18,6 +18,10 @@ export interface MatchHudState {
   localServeState: number;
   /** Quick match worth PDL (false: friendly, a guest plays it); null until the room state arrives. */
   ranked: boolean | null;
+  /** Tutorial: current step (TutorialStep), whether it was just done, why the last try missed (TutorialMiss). */
+  tutorialStep: number;
+  tutorialStepDone: boolean;
+  tutorialMiss: number;
 }
 
 interface HudStore {
@@ -50,6 +54,9 @@ export const INITIAL_MATCH_HUD: MatchHudState = {
   localIsHost: false,
   localServeState: 0,
   ranked: null,
+  tutorialStep: 0,
+  tutorialStepDone: false,
+  tutorialMiss: TutorialMiss.None,
 };
 
 /**

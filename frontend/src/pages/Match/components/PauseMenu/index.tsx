@@ -1,4 +1,4 @@
-import { Keyboard, LogOut, Play, RefreshCcw, RotateCcw, Volume2 } from 'lucide-react';
+import { Keyboard, LogOut, Play, RefreshCcw, RotateCcw, SkipForward, Volume2 } from 'lucide-react';
 
 import { AudioSettingsPanel } from '@/components/AudioSettingsPanel';
 import { Button } from '@/components/Button';
@@ -15,6 +15,7 @@ export const PauseMenu = ({
   onResume,
   onResetPoint,
   onRestart,
+  onSkipTutorialStep,
   onExit,
   audioSettings,
   onAudioChange,
@@ -46,6 +47,11 @@ export const PauseMenu = ({
                 <RefreshCcw /> Reiniciar partida
               </Button>
             </>
+          )}
+          {!firstTime && mode === 'tutorial' && (
+            <Button variant="secondary" onClick={onSkipTutorialStep}>
+              <SkipForward /> Pular este passo
+            </Button>
           )}
           <Button variant="ghost" className="mt-auto" onClick={onExit}>
             <LogOut /> {copy.exit}

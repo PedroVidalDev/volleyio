@@ -12,5 +12,7 @@ export interface PauseMenuProps {
   onResume: () => void;
   onResetPoint: () => void;
   onRestart: () => void;
+  /** Tutorial: counts the current step as done. */
+  onSkipTutorialStep: () => void;
   onExit: () => void;
 }

@@ -17,6 +17,7 @@ import { Lighting } from './Lighting';
 import { Net } from './Net';
 import { Sky } from './Sky';
 import { SpikeTelegraph } from './SpikeTelegraph';
+import { TutorialSetZone } from './TutorialSetZone';
 
 interface MatchSceneProps {
   runtime: MatchRuntime;
@@ -41,6 +42,7 @@ export const MatchScene = ({ runtime, showcase = false, frameShift = 0 }: MatchS
       <Arena />
       <Lighting />
       <Court />
+      <TutorialSetZone />
       <Net />
       <Players players={runtime.players} roster={runtime.roster} celebration={runtime.celebration} />
       <Ball ball={runtime.ball} effects={runtime.effects} />

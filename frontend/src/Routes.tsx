@@ -46,6 +46,16 @@ export const AppRoutes = () => (
       }
     />
     <Route
+      path="/tutorial"
+      element={
+        <AuthGuard>
+          <Suspense fallback={matchFallback}>
+            <Match mode="tutorial" />
+          </Suspense>
+        </AuthGuard>
+      }
+    />
+    <Route
       path="/room/:code/play"
       element={
         <AuthGuard>

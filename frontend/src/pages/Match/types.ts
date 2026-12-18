@@ -2,8 +2,11 @@ import type { RefObject } from 'react';
 
 import type { MatchRuntime } from '@/game/runtime/MatchRuntime';
 
-/** Training: you + bots, pausable. Private: the room joined from the lobby. Public: a quick match. */
-export type MatchMode = 'training' | 'private' | 'public';
+/**
+ * Training: you + bots, pausable. Private: the room joined from the lobby. Public: a quick match.
+ * Tutorial: you alone on the court, one drill per step, pausable.
+ */
+export type MatchMode = 'training' | 'private' | 'public' | 'tutorial';
 
 /** Match over: start another one yourself, wait for the host, or only go back to the lobby. */
 export type RematchMode = 'available' | 'waitHost' | 'none';

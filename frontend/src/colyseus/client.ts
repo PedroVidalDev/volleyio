@@ -22,7 +22,7 @@ function getClient(): Client {
 
 export type MatchRoom = Room<unknown, MatchStateView>;
 
-function create(mode: RoomMode, teamSize: TeamSize): Promise<MatchRoom> {
+function create(mode: RoomMode, teamSize?: TeamSize): Promise<MatchRoom> {
   const options: JoinOptions = { mode, teamSize };
   return getClient().create(ROOM_NAME, options) as Promise<unknown> as Promise<MatchRoom>;
 }
@@ -30,6 +30,11 @@ function create(mode: RoomMode, teamSize: TeamSize): Promise<MatchRoom> {
 /** You + bots against a bots team, just for you (2v2, 3v3 or 4v4). */
 export function createTrainingRoom(teamSize: TeamSize): Promise<MatchRoom> {
   return create(RoomMode.Training, teamSize);
+}
+
+/** The interactive tutorial: you alone on the court, one drill per step. */
+export function createTutorialRoom(): Promise<MatchRoom> {
+  return create(RoomMode.Tutorial);
 }
 
 /** New private room; its access code is the room id. */

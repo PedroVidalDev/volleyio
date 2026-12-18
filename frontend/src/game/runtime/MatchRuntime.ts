@@ -220,6 +220,11 @@ export class MatchRuntime {
     this.room.send(ClientMessage.TrainingRestart);
   }
 
+  /** Tutorial: the current step counts as done. */
+  skipTutorialStep(): void {
+    this.room.send(ClientMessage.TutorialSkip);
+  }
+
   /** Private rooms: the host starts another match once one is over. */
   requestRematch(): void {
     this.room.send(ClientMessage.RoomStart);

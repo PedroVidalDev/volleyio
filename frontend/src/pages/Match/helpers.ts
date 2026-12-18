@@ -47,6 +47,11 @@ export function parseTeamSize(raw: string | null): TeamSize | undefined {
   return isTeamSize(size) ? size : undefined;
 }
 
+/** Training and tutorial rooms are created by the match page, just for the player, and left with it. */
+export function isOwnRoom(mode: MatchMode): boolean {
+  return mode === 'training' || mode === 'tutorial';
+}
+
 export function rematchMode(mode: MatchMode, isHost: boolean): RematchMode {
   if (mode === 'training' || (mode === 'private' && isHost)) return 'available';
   return mode === 'private' ? 'waitHost' : 'none';
