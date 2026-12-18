@@ -8,8 +8,11 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
 
 - **Gameplay Frenética e Manual em 2x2, 3x3 ou 4x4:**
   - Controle total da direção de cada toque pela mira do mouse em terceira pessoa.
-  - Ações completas: **Receber (Manchete)**, **Peixinho (Dive)**, **Pulo (normal/carregado)**, **Pulo Bloqueio**, **Pulo Corte**, **Corrida (Sprint)** e **Saque**.
-  - **Barra de Estamina:** gerencie energia em rallies intensos (corrida, peixinho, pulo alto, corte e bloqueio consomem estamina; zerar causa breve exaustão).
+  - Ações completas: **Receber (Manchete)**, **Levantamento (E)**, **Peixinho (Dive)**, **Pulo**, **Pulo Bloqueio**, **Pulo Corte**, **Corrida (Sprint)** e **Saque**, numa quadra de 10 × 20 m.
+  - **Força por tempo segurado:** segure e solte **Espaço** (pulo), **E** (levantamento) e o **clique esquerdo no ar** (corte). Quanto mais tempo segura, mais alto o pulo, mais alta a bola levantada e mais forte o corte, e mais estamina gasta. Um anel ao lado do seu jogador enche com a carga.
+  - **A força pesa do outro lado também:** corte com 75% de carga ou mais passa pelo bloqueio (desviado, mais lento), e quem recebe uma bola forte com menos de 60% de estamina manda o passe torto e longo.
+  - **Rally cada vez mais frenético:** cada toque deixa a bola um pouco mais rápida (até 1,5×, mesma trajetória em menos tempo); o ponto seguinte recomeça no ritmo normal.
+  - **Barra de Estamina:** gerencie energia em rallies intensos (corrida, peixinho, pulo, corte, levantamento e bloqueio consomem estamina, mais quanto mais forte; zerar causa breve exaustão, e exausto você só carrega um pouco).
   - **Leitura Espacial em 3D:** indicador dinâmico do ponto de queda da bola no chão + sombra projetada + seta flutuante sobre a cabeça do jogador local.
   - **Tutorial na quadra:** você entra numa quadra só sua e aprende jogando, em 9 passos: andar, correr, pular, saque, recepção, peixinho, levantamento, bloqueio e corte. A cada passo, um cartão no topo diz o que fazer (com as teclas). Quando o movimento sai certo, o servidor confirma, o passo ganha um check na lista à direita e a próxima situação começa. Na primeira entrada no lobby (conta ou convidado) um convite sugere o tutorial; depois ele fica no botão **Tutorial: como jogar**.
 - **Lobby estilo Minecraft:**

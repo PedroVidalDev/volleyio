@@ -97,10 +97,10 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 - **Contrato em `shared/`:** `RoomMode.Tutorial`, `TutorialStep` (andar, correr, pular, saque, recepção, peixinho, levantamento, bloqueio, corte), `TutorialMiss` (por que a última tentativa não valeu), a mensagem `tutorial:skip` e `TUTORIAL_SET_ZONE_DEPTH`. O estado da sala ganhou `tutorialStep`, `tutorialStepDone` e `tutorialMiss`.
 - **`MatchEngine` em modo exercício (`drills`):** quem roda o exercício controla a jogada com `holdPlay` (bola parada no chão), `startServe` (um jogador saca do seu lugar, sem mexer nos outros) e `launchBall` (bola em voo, como se um time já tivesse tocado N vezes; recalcula a trajetória prevista para os bots). Ponto encerra a jogada, mas não soma placar, não roda o time e nenhum rally começa sozinho. Fora do modo exercício nada muda.
 - **`TutorialDirector`** (`colyseus/simulation/`, com testes): um humano (time azul) sozinho na quadra e um atacante laranja no banco. Cada passo monta a sua situação e confere o movimento pelo próprio motor, no servidor:
-  - andar 4 m, correr 1 s em velocidade de corrida, pular;
+  - andar 4 m, correr 1 s em velocidade de corrida, pular alto (pulo carregado de 1,1 m ou mais; um pulo fraco avisa para segurar mais);
   - saque que vira ponto; recepção de um saque que cai perto de você (manchete ou peixinho valem);
   - peixinho numa bola baixa que cai 4 m ao lado (manchete não vale);
-  - levantamento de um passe vindo do fundo, mirado na faixa junto à rede do seu lado;
+  - levantamento (tecla E) de um passe vindo do fundo, mirado na faixa junto à rede do seu lado;
   - bloqueio: o atacante sai do banco, recebe um levantamento e corta de verdade (`BotAI`); vale o toque de bloqueio;
   - corte de um levantamento na rede, como terceiro toque.
     Acertou: o passo fica feito e o próximo começa 1,8 s depois. Errou: `tutorialMiss` diz o motivo (bola caiu, toque errado, levantamento longe da rede, saque que não valeu) e a bola vem de novo. Erro do próprio atacante só repete. `skip()` dá o passo como feito.
@@ -169,6 +169,21 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - fim da partida rápida (`MatchOverOverlay/components/RankResultPanel`): PDL ganho ou perdido com a explicação ("Vitória +20 · Boa atuação +4"), barra e contador correndo (o contador escreve direto no DOM a cada quadro, sem re-render) e as estatísticas do jogador;
   - mudança de divisão (`RankChangeStage`, em portal no `body`): promoção com raios dourados girando, o emblema antigo estourando, o novo pousando com brilho e faíscas; rebaixamento com a tela escurecendo, cinzas caindo, o emblema tremendo, perdendo a cor, rachando e caindo, e o novo surgindo apagado sob "REBAIXADO". Fecha sozinha ou com um clique;
   - sons `rankUp` (fanfarra) e `rankDown` (sino fúnebre tocando três vezes, cada vez mais grave), sincronizados com as cenas. O ruído procedural agora repete o buffer em sons longos.
+
+### Gameplay: quadra maior, força por carga e rally mais rápido
+
+- **Quadra 10 × 20 m** (cerca de 11% maior): rede, zona livre, formações 2x2/3x3/4x4, ponto de saque, alvos dos bots e posições do tutorial acompanham. A arquibancada e a órbita da câmera do lobby abriram para a câmera em terceira pessoa continuar livre.
+- **Segura e solta** (`shared/physics/player.ts`): Espaço, E e o clique esquerdo no ar carregam enquanto seguros e agem ao soltar. `PlayerSim` ganhou `charge`, `chargeTime` e `power`; o pulo vai de 0,75 m a 1,6 m (carga cheia em 0,45 s), o corte de 12 a 22 m/s (0,4 s; saque viagem de 12 a 18 m/s) e o levantamento de 3,6 a 7,6 m de altura (0,7 s). O custo de estamina cresce com a força, e exausto a carga para em 25%. O impulso de "segurar para subir mais" saiu.
+- **Levantamento de verdade:** toque `HitKind.Set` (tecla E, `Buttons.SetHeld`), com zona acima da cabeça e pose própria; a manchete continua no clique esquerdo. Novos botões: `PrimaryHeld` e `SetHeld`; `JumpPressed` saiu. O input do navegador segura cada toque rápido por ao menos um tick, então um toque curto ainda carrega e dispara.
+- **Força pesa na defesa** (`shared/physics/hits.ts`): a bola guarda a força do último corte ou saque viagem (`force`). Corte com 75% ou mais passa pelo bloqueio, mais lento e desviado. Manchete, peixinho ou levantamento de bola forte com menos de 60% de estamina sai torto e longo, para o lado do braço em que a bola bateu; descansado, o passe sai limpo.
+- **Rally frenético:** `pace` multiplica o tempo da bola; cada toque depois do saque soma 3% (até 1,5×) e cada jogada recomeça em 1. `pace` e `force` vão no estado da bola, e o cliente prevê os mesmos caminhos e toques.
+- **Bots:** carregam o pulo e soltam na hora da decolagem, seguram o corte no ar o bastante para a força escolhida (mais fraca quando cansados), levantam o segundo toque com E e sobem para o bloqueio com pulo carregado.
+- **Anel de força** (`game/effects/ChargeRing.tsx`): só no seu jogador, de frente para a câmera, enche de amarelo a vermelho, pulsa quando cheio e some ao soltar. Lê a carga prevista localmente, sem custo de rede.
+- **Correções:**
+  - quando os inputs de um cliente atrasam, o servidor simulava o jogador parado, o que soltava os botões e disparava a carga sozinho; agora o servidor mantém os botões de carga do último input;
+  - um jogador recém-sentado podia chegar ao cliente sem posição (o patch saía antes da primeira sincronização do motor). A velocidade de animação virava NaN para sempre e o boneco sumia (visto no tutorial). `createPlayerState` agora já preenche posição, direção, ação e estamina.
+- Controles (lobby e pausa) e textos do tutorial explicam a carga; o passo de pular pede pulo carregado e o de levantamento exige a tecla E.
+- **Validação:** shared 23 testes (novos: pulo pela carga, custo e limite de exausto, corte que carrega no ar, levantamento com E, corte mais forte, levantamento mais alto, ritmo do rally, bloqueio vencido, passe torto de quem está cansado); backend typecheck + build + 64 testes (novos: lacuna de inputs não dispara carga; pulo fraco no tutorial; levantamento só com E; um bot no lugar do jogador levanta com E; estado de jogador novo já com posição); frontend typecheck + lint + 20 testes + build. Partidas só de bots (10 min por formato): de 13 a 31 toques por ponto para 9 a 13, rally mais longo de 52 a 96 toques para 26 a 30. No navegador: andar, correr e pulo carregado (segurar e soltar Espaço) marcam no tutorial; o anel aparece ao lado do jogador e enche ao segurar Espaço e E; no passo do levantamento o boneco aparece e a dica certa surge quando a bola cai. Sem erros no console.
 
 ### Mensagens de erro para o jogador
 
