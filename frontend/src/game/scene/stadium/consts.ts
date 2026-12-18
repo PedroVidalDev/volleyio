@@ -1,9 +1,9 @@
 /**
  * Stadium bowl around the court (metres). The inner edge clears every camera position: players
- * reach |x| 9 / |z| 15 and the third-person camera trails 5.4 m behind them.
+ * reach |x| 10 / |z| 16 and the third-person camera trails 5.4 m behind them.
  */
-export const INNER_HALF_WIDTH = 14.6;
-export const INNER_HALF_LENGTH = 21.5;
+export const INNER_HALF_WIDTH = 15.6;
+export const INNER_HALF_LENGTH = 22.5;
 export const CORNER_RADIUS = 7;
 export const TIER_COUNT = 9;
 export const TIER_DEPTH = 1.05;

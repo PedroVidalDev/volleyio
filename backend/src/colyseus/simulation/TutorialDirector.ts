@@ -47,7 +47,7 @@ const HUMAN_SPOT = {
 /** How far to the side of the human the dive drill's ball lands. */
 const DIVE_BALL_OFFSET = 4;
 const ATTACKER_SPOT = { x: 0, depth: 2.6 } as const;
-const BENCH_SPOT = { x: 7, depth: 3 } as const;
+const BENCH_SPOT = { x: 8, depth: 3 } as const;
 const RESTING_BALL = { x: 2.5, depth: 7 } as const;
 
 type Stage = 'intro' | 'playing' | 'done' | 'retry' | 'finished';
@@ -255,7 +255,7 @@ export class TutorialDirector {
     const toX = clampX(human.sim.x + (this.random() - 0.5) * 2.4);
     const toZ = human.sim.z + (this.random() - 0.5) * 2 * side;
     const fromX = (this.random() - 0.5) * 3;
-    return { ball: lob(fromX, 2.6, -side * 9.6, toX, toZ, 5.2), touchTeam: OPPONENT_TEAM, touchCount: 1 };
+    return { ball: lob(fromX, 2.6, -side * 10.6, toX, toZ, 5.4), touchTeam: OPPONENT_TEAM, touchCount: 1 };
   }
 
   /** A quick low ball from a tip at the net, landing well to one side: a dive reaches it in time. */

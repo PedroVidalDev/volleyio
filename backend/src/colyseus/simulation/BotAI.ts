@@ -2,6 +2,7 @@ import {
   ATTACK_LINE_DISTANCE,
   BUMP_ZONE,
   BallMode,
+  COURT_HALF_WIDTH,
   Buttons,
   DIVE_COST,
   FIXED_DT,
@@ -35,7 +36,7 @@ const TEAMS: ReadonlyArray<Team> = [Team.A, Team.B];
 const BUMP_CONTACT_HEIGHT = 1.15;
 const SPIKE_CONTACT_HEIGHT = 3.45;
 const SPIKE_MIN_CONTACT_HEIGHT = 2.6;
-const ATTACK_MAX_NET_DISTANCE = 3.5;
+const ATTACK_MAX_NET_DISTANCE = 3.8;
 const MIN_ATTACK_TICKS = 24;
 const SPIKE_JUMP_LEAD = 0.3;
 const SPIKE_JUMP_MAX_DISTANCE = 1;
@@ -51,6 +52,8 @@ const BLOCK_JUMP_LEAD_RANDOM = 0.22;
  * only about 40% of attacks touch the block, so attackers (humans too) can still beat it.
  */
 const BLOCK_X_ERROR = 1.8;
+/** Blockers stay this far inside the antennas. */
+const BLOCK_X_LIMIT = COURT_HALF_WIDTH - 0.5;
 /** Bots swing at the ball once it is this deep inside the spike zone (or starts leaving it). */
 const SPIKE_SWING_OVERLAP = 0.35;
 /** Bots only bump once the ball is reasonably centered in the zone (or starts leaving it). */
@@ -59,8 +62,8 @@ const SERVE_JUMP_CONTACT_HEIGHT = 3.4;
 const SERVE_FLOAT_CONTACT_HEIGHT = 1.6;
 const SETTER_SPOT = { x: 0.8, depth: 1.9 } as const;
 const SET_DEPTH = 0.9;
-const ATTACK_X = 2.6;
-const ATTACK_APPROACH_DEPTH = 3.2;
+const ATTACK_X = 2.9;
+const ATTACK_APPROACH_DEPTH = 3.5;
 /** A human teammate "calls" a ball only when already this close to where it will be played. */
 const HUMAN_CLAIM_RADIUS = 1.6;
 /**
@@ -87,8 +90,8 @@ const BACKUP_SAVE_HEIGHT = 0.85;
  * a sprint can still get them there; once it cannot, a front-row bot attacks it instead.
  */
 const HUMAN_SET_SHARE = 0.5;
-const HUMAN_ATTACK_MAX_DEPTH = 4.6;
-const HUMAN_SET_MAX_X = 3.4;
+const HUMAN_ATTACK_MAX_DEPTH = 5.1;
+const HUMAN_SET_MAX_X = 3.8;
 const HUMAN_SET_NOISE = 0.25;
 const HUMAN_ATTACK_REACH_MARGIN = 1.5;
 /** Attack coverage: the backup hangs back this deep behind the human's spike... */
@@ -399,7 +402,7 @@ export class BotAI {
     }
     if (!blocker) return;
     plan.blockerId = blocker.id;
-    plan.blockX = Math.max(-4, Math.min(4, attackX + aimNoise(BLOCK_X_ERROR)));
+    plan.blockX = Math.max(-BLOCK_X_LIMIT, Math.min(BLOCK_X_LIMIT, attackX + aimNoise(BLOCK_X_ERROR)));
     plan.blockTick = e.tick + index + 1;
     plan.blockLead = BLOCK_JUMP_LEAD_MIN + Math.random() * BLOCK_JUMP_LEAD_RANDOM;
   }
