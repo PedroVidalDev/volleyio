@@ -11,7 +11,7 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
   - Ações completas: **Receber (Manchete)**, **Peixinho (Dive)**, **Pulo (normal/carregado)**, **Pulo Bloqueio**, **Pulo Corte**, **Corrida (Sprint)** e **Saque**.
   - **Barra de Estamina:** gerencie energia em rallies intensos (corrida, peixinho, pulo alto, corte e bloqueio consomem estamina; zerar causa breve exaustão).
   - **Leitura Espacial em 3D:** indicador dinâmico do ponto de queda da bola no chão + sombra projetada + seta flutuante sobre a cabeça do jogador local.
-  - **Tutorial "Como jogar":** abre sozinho na primeira entrada no lobby (conta ou convidado) e ensina saque, recepção, peixinho, levantamento, bloqueio e corte, tecla por tecla. Depois fica no botão **Tutorial: como jogar** do lobby.
+  - **Tutorial na quadra:** você entra numa quadra só sua e aprende jogando, em 9 passos: andar, correr, pular, saque, recepção, peixinho, levantamento, bloqueio e corte. A cada passo, um cartão no topo diz o que fazer (com as teclas). Quando o movimento sai certo, o servidor confirma, o passo ganha um check na lista à direita e a próxima situação começa. Na primeira entrada no lobby (conta ou convidado) um convite sugere o tutorial; depois ele fica no botão **Tutorial: como jogar**.
 - **Lobby estilo Minecraft:**
   - Cena 3D ativa ao fundo exibindo uma **partida 4x4 em tempo real entre bots** enquanto você navega pelos menus.
   - A mesma partida ao vivo aparece atrás da sala privada e na **tela de login/cadastro**: prévia do jogo à esquerda, com um texto de apresentação embaixo, e o formulário à direita (antes de entrar, só dá para assistir).
@@ -111,7 +111,7 @@ volleyio/
     └── src/
         ├── colyseus/                 # Cliente Colyseus, salas de partida e conexão social (presença, party, fila)
         ├── components/               # Componentes UI reutilizáveis (pastas fractais em PascalCase)
-        ├── contexts/                 # AuthContext (sessão), AudioSettingsContext (volumes) e TutorialContext (tutorial aberto/visto)
+        ├── contexts/                 # AuthContext (sessão), AudioSettingsContext (volumes) e TutorialContext (convite do tutorial)
         ├── game/                     # Cena 3D (quadra, bonecos, câmera, predição, bots do lobby e AudioManager)
         ├── guards/AuthGuard/         # Proteção de rotas autenticadas
         ├── pages/                    # AuthShell/ (moldura do login), Login/, Register/, Guest/, ForgotPassword/, ResetPassword/, Lobby/ (modos, treino e sala privada no mesmo card), Match/
@@ -188,7 +188,7 @@ Abra **http://localhost:5173** e crie sua conta (ou clique em **Entrar como conv
 - **Party por código** (painel à direita, também para convidados): **Criar party** mostra o código no card da party; quem digitar o código em **Código da party** entra. Com um convidado na party, a partida rápida vira amistosa. Na sala privada, que nunca vale PDL, a party inteira segue o líder, convidados também.
 - **Treino com Bots:** o card do lobby mostra o formato e os controles (com **Voltar**); **Jogar** já abre a partida com o mouse capturado. Você + bots aliados contra um time de bots; **ESC** pausa.
 - **Criar sala privada:** o card do lobby vira a sala (`/room/:código`), com o código para **Copiar** e **Voltar** para sair dela. Seus amigos entram digitando o código no lobby, escolhem o time, o host ajusta o formato e clica em **Iniciar partida** (vagas livres viram bots).
-- **Tutorial: como jogar** (abaixo do código da sala): uma lição por fundamento, com as teclas e uma dica; a última leva direto ao **Treino com Bots**. Na primeira entrada no lobby ele abre sozinho, e o navegador lembra disso (`volleyio@tutorialSeen`); para vê-lo abrir sozinho de novo, apague essa chave do localStorage.
+- **Tutorial: como jogar** (abaixo do código da sala): abre o tutorial na quadra (`/tutorial`). Siga o cartão do topo; cada passo feito ganha um check na lista à direita. Errou? O cartão diz o que mudar e a bola vem de novo. Travou num passo? **ESC** → **Pular este passo**. No fim, **Treinar com bots** ou **Voltar ao lobby**. Na primeira entrada no lobby um convite sugere o tutorial, e o navegador lembra da resposta (`volleyio@tutorialSeen`); para ver o convite de novo, apague essa chave do localStorage.
 - O botão de **som** ajusta volumes (geral, música, efeitos) ou silencia o jogo; os mesmos controles ficam no menu de pausa.
 
 Para testar com mais de um jogador na mesma máquina, use outra janela anônima (ou outro navegador) com outra conta.

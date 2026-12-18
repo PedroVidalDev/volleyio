@@ -9,7 +9,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 
 - Workspaces `shared/`, `backend/` e `frontend/`; `npm run dev` sobe tudo.
 - Física determinística compartilhada (bola, jogador, toques, trajetória) e protocolo de rede.
-- Modos de sala: `RoomMode.Training | Private | Showcase | Public` (Public = partida rápida).
+- Modos de sala: `RoomMode.Training | Private | Showcase | Public | Tutorial` (Public = partida rápida).
 - Contratos da sala social em `types/social.ts`: mensagens, `PartyView`, `QueueView` e `MAX_PARTY_SIZE`.
 - Mensagens `room:switchTeam` e `room:start`; alfabeto e tamanho do código de sala.
 
@@ -92,13 +92,29 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - A cada segundo a `SocialRoom` conta os jogadores livres de cada fila: online, sem buscar e fora de partida, pela composição da party.
   - Sem ninguém livre para a fila, a busca começa com bots após `NOBODY_LEFT_AFTER_MS` (5 s). Os grupos que sobraram por não caber também viram partidas com bots. Com alguém livre, valem os tempos de antes (20 s com gente dos dois lados, 60 s sozinho).
 
+### 2.4 Tutorial na quadra
+
+- **Contrato em `shared/`:** `RoomMode.Tutorial`, `TutorialStep` (andar, correr, pular, saque, recepção, peixinho, levantamento, bloqueio, corte), `TutorialMiss` (por que a última tentativa não valeu), a mensagem `tutorial:skip` e `TUTORIAL_SET_ZONE_DEPTH`. O estado da sala ganhou `tutorialStep`, `tutorialStepDone` e `tutorialMiss`.
+- **`MatchEngine` em modo exercício (`drills`):** quem roda o exercício controla a jogada com `holdPlay` (bola parada no chão), `startServe` (um jogador saca do seu lugar, sem mexer nos outros) e `launchBall` (bola em voo, como se um time já tivesse tocado N vezes; recalcula a trajetória prevista para os bots). Ponto encerra a jogada, mas não soma placar, não roda o time e nenhum rally começa sozinho. Fora do modo exercício nada muda.
+- **`TutorialDirector`** (`colyseus/simulation/`, com testes): um humano (time azul) sozinho na quadra e um atacante laranja no banco. Cada passo monta a sua situação e confere o movimento pelo próprio motor, no servidor:
+  - andar 4 m, correr 1 s em velocidade de corrida, pular;
+  - saque que vira ponto; recepção de um saque que cai perto de você (manchete ou peixinho valem);
+  - peixinho numa bola baixa que cai 4 m ao lado (manchete não vale);
+  - levantamento de um passe vindo do fundo, mirado na faixa junto à rede do seu lado;
+  - bloqueio: o atacante sai do banco, recebe um levantamento e corta de verdade (`BotAI`); vale o toque de bloqueio;
+  - corte de um levantamento na rede, como terceiro toque.
+    Acertou: o passo fica feito e o próximo começa 1,8 s depois. Errou: `tutorialMiss` diz o motivo (bola caiu, toque errado, levantamento longe da rede, saque que não valeu) e a bola vem de novo. Erro do próprio atacante só repete. `skip()` dá o passo como feito.
+- **`VolleyRoom`:** modo `tutorial` com um cliente só, privado e pausável como o treino; formato 2x2 (as duas vagas são de rede, então o atacante ataca). Repassa toques e pontos ao diretor e sincroniza o progresso a cada tick.
+
 ### 3. Frontend
 
-- **Tutorial "Como jogar":**
-  - `TutorialModal` (`pages/Lobby/components/`): uma aba por fundamento, na ordem saque, recepção, peixinho, levantamento, bloqueio e corte (as setas do teclado trocam de aba). Cada lição traz para que serve, as teclas de cada jeito de fazer (`Kbd`, o mesmo visual da lista de controles) e uma dica. Os textos seguem as regras do jogo: o saque viagem mirado perto da rede para nela, o bloqueio não conta como toque e não pega saque, ninguém toca duas vezes seguidas, e o peixinho não sai com pouca estamina.
-  - A última lição oferece **Treinar com bots** (abre o treino do lobby; fora da sala privada) e **Bora jogar!**.
-  - `TutorialContext`: o tutorial começa aberto enquanto o navegador não o viu e grava `volleyio@tutorialSeen` (`storage/tutorial.ts`) ao fechar (X, Esc, clique fora ou um dos botões finais). Sem localStorage disponível, conta como visto, para não reabrir a cada visita. O lobby só lê `open`, e o botão **Tutorial: como jogar**, abaixo do código da sala, reabre.
-  - `Modal` ganhou `size` (`md` padrão, `lg` para o tutorial).
+- **Tutorial na quadra:**
+  - Rota `/tutorial` (página `Match` no modo `tutorial`, sala criada por `createTutorialRoom` e deixada ao sair, como no treino).
+  - HUD do tutorial (`Hud/components/TutorialGuide`), no lugar do placar e dos avisos da partida: cartão no topo com o passo, o objetivo, as teclas (`Kbd`) e a dica do último erro; ao acertar vira "Boa! … concluído". À direita, a lista dos 9 passos, que ganha um check a cada passo feito.
+  - Faixa amarela na quadra (`game/scene/TutorialSetZone`) durante o levantamento, mostrando onde mirar.
+  - Menu de pausa com **Pular este passo**. Ao terminar, `TutorialDoneOverlay` leva ao **Treino com bots** ou ao lobby.
+  - Lobby: **Tutorial: como jogar** abre a rota direto, com o mouse já capturado. Na primeira visita, `TutorialInvite` sugere o tutorial (**Começar tutorial** / **Agora não**). Dentro de uma sala privada o convite só aponta para o menu, porque começar sairia da sala. `TutorialContext` expõe `inviteOpen` e `dismissInvite`, que grava `volleyio@tutorialSeen` (`storage/tutorial.ts`).
+  - O tutorial em modal (`TutorialModal`, com lições em abas) e o `size` do `Modal` saíram: o tutorial agora é jogado.
 - **Convidados:**
   - Página `Guest/` (`/guest`, dentro do `AuthShell`): nome, o que o convidado pode jogar e o que só conta tem. O login ganhou o botão "Entrar como convidado".
   - `AuthContext` tem `guest` ao lado de `user` (um dos dois é nulo) e `loginAsGuest`. O token de convidado fica no mesmo `volleyio@token`. Ao abrir o jogo, `decodeGuest` (`storage/authToken.ts`) lê o token sem chamar o servidor, já que as salas verificam o token. O nome é decodificado como UTF-8, para acentos funcionarem, e um token vencido cai no fluxo normal de sessão inválida.
@@ -154,10 +170,11 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - mudança de divisão (`RankChangeStage`, em portal no `body`): promoção com raios dourados girando, o emblema antigo estourando, o novo pousando com brilho e faíscas; rebaixamento com a tela escurecendo, cinzas caindo, o emblema tremendo, perdendo a cor, rachando e caindo, e o novo surgindo apagado sob "REBAIXADO". Fecha sozinha ou com um clique;
   - sons `rankUp` (fanfarra) e `rankDown` (sino fúnebre tocando três vezes, cada vez mais grave), sincronizados com as cenas. O ruído procedural agora repete o buffer em sons longos.
 
-### Validação da iteração do tutorial
+### Validação da iteração do tutorial na quadra
 
-- frontend: typecheck + lint + 16 testes (novos: `storage/tutorial` com storage bloqueado; troca de aba pelas setas) + build.
-- **Navegador** (Chrome headless, 12 verificações): o tutorial abre sozinho na primeira entrada de um convidado e de uma conta; as 6 abas estão na ordem pedida; as setas trocam de aba dando a volta; "Próximo" chega ao Corte; "Treinar com bots" fecha e abre o treino; a chave fica `true` no localStorage; depois de recarregar, não abre de novo; o botão do lobby reabre na primeira lição; Esc e X fecham. Sem erros no console.
+- shared: build. backend: typecheck + build + 58 testes (novos, `TutorialDirector`: andar/correr/pular marcam e avançam; um bot no lugar do jogador faz ace no saque e recebe a bola seguinte; bola não jogada vira `Dropped`, não soma placar e é lançada de novo; peixinho exige mergulho; levantamento só vale perto da rede, do seu lado; o atacante sai do banco e corta de verdade; volta ao banco e o tutorial termina; nenhum rally começa sozinho). frontend: typecheck + lint + 14 testes + build.
+- **Sala real pelo SDK** (15 verificações): modo `tutorial`, um humano e um bot no banco, sem placar; andar marca o passo e passa para "Correr"; a pausa congela a sala; no saque você está com a bola atrás da linha de fundo; na recepção a bola vem do outro lado, cai, `tutorialMiss` explica e o placar continua 0 a 0; no bloqueio o atacante está na rede do lado laranja; no fim o passo é 9 e o atacante volta ao banco.
+- **Navegador** (Chrome headless, 14 verificações): convite na primeira visita de um convidado; **Começar tutorial** abre `/tutorial` e grava a chave; cartão "Ande pela quadra" e a lista dos 9 passos à direita, sem placar; o mouse é capturado; andando com D, o cartão vira "Boa! Andar concluído", o passo ganha check e "Correr" começa; **Pular este passo** pelo menu chega ao levantamento (com a faixa amarela); depois do último passo, a tela de conclusão leva ao treino; sem convite na visita seguinte; o botão do lobby abre o tutorial direto. Sem erros no console.
 
 ### Validação da iteração de convidados
 
