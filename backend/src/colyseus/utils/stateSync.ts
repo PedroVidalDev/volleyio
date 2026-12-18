@@ -43,6 +43,8 @@ export function syncStateFromEngine(state: VolleyState, engine: MatchEngine): vo
   ballState.vy = ball.vy;
   ballState.vz = ball.vz;
   ballState.mode = ball.mode;
+  ballState.pace = ball.pace;
+  ballState.force = ball.force;
 
   for (const player of engine.players) {
     const view = state.players.get(player.id);

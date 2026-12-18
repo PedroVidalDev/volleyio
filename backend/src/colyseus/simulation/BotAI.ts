@@ -320,7 +320,7 @@ export class BotAI {
     let cz = traj.zs[index];
     plan.trueContactX = cx;
     plan.trueContactZ = cz;
-    const incomingSpeed = Math.hypot(e.ball.vx, e.ball.vz);
+    const incomingSpeed = Math.hypot(e.ball.vx, e.ball.vz) * e.ball.pace;
     const hardBall = !ownPossession && incomingSpeed > HARD_BALL_SPEED;
     if (hardBall) {
       plan.readyTick += Math.floor(Math.random() * HARD_BALL_EXTRA_REACTION_TICKS);
@@ -1049,9 +1049,10 @@ export class BotAI {
   /** Zone overlap against where the ball will be next tick. */
   private nextTickOverlap(bot: EnginePlayer, kind: HitKind): number {
     const b = this.engine.ball;
-    const nx = b.x + b.vx * FIXED_DT;
-    const ny = b.y + b.vy * FIXED_DT;
-    const nz = b.z + b.vz * FIXED_DT;
+    const dt = FIXED_DT * b.pace;
+    const nx = b.x + b.vx * dt;
+    const ny = b.y + b.vy * dt;
+    const nz = b.z + b.vz * dt;
     return hitZoneOverlap(bot.sim, kind, nx, ny, nz);
   }
 }

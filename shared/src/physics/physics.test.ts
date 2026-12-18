@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FIXED_DT, PLAYER_GRAVITY } from '../constants/physics.js';
+import { FIXED_DT, PLAYER_GRAVITY, RALLY_PACE_MAX } from '../constants/physics.js';
 import {
   DIVE_COST,
   JUMP_CHARGE_TIME,
@@ -93,6 +93,61 @@ describe('ball hits', () => {
       return Math.max(...trajectory.ys.subarray(0, trajectory.count));
     };
     expect(apex(1)).toBeGreaterThan(apex(0) + 3);
+  });
+
+  it('a faster rally follows the same path, only sooner', () => {
+    const flight = (pace: number) => {
+      const ball = createBall();
+      Object.assign(ball, { x: 0, y: 1, z: -6, vx: 1, vy: 6, vz: 3, mode: BallMode.Flight, pace });
+      return predictTrajectory(ball, createTrajectory());
+    };
+    const normal = flight(1);
+    const fast = flight(1.5);
+    expect(fast.landX).toBeCloseTo(normal.landX, 1);
+    expect(fast.landZ).toBeCloseTo(normal.landZ, 1);
+    expect(fast.count / normal.count).toBeCloseTo(1 / 1.5, 1);
+  });
+
+  it('every touch after the serve speeds the rally up a little, up to a cap', () => {
+    const ball = createBall();
+    Object.assign(ball, { x: 0, y: 1, z: -6, mode: BallMode.Flight });
+    const player = createPlayerSim(-1);
+    Object.assign(player, { x: 0, z: -6.4, aimX: 0, aimZ: 5 });
+    applyHit(ball, player, HitKind.Bump, true, 0);
+    expect(ball.pace).toBe(1);
+    applyHit(ball, player, HitKind.Bump, false, 0);
+    expect(ball.pace).toBeGreaterThan(1);
+    for (let i = 0; i < 100; i++) applyHit(ball, player, HitKind.Bump, false, 0);
+    expect(ball.pace).toBe(RALLY_PACE_MAX);
+  });
+
+  it('a strong spike goes through the block; a weaker one is stopped', () => {
+    const blockedVz = (force: number): number => {
+      const ball = createBall();
+      Object.assign(ball, { x: 0, y: 3, z: -0.3, vx: 0, vy: -5, vz: 15, mode: BallMode.Flight, force });
+      const blocker = createPlayerSim(1);
+      Object.assign(blocker, { x: 0, y: 0.8, z: 0.4 });
+      applyHit(ball, blocker, HitKind.Block, false, 0);
+      return ball.vz;
+    };
+    expect(blockedVz(0.4)).toBeLessThan(0);
+    expect(blockedVz(0.9)).toBeGreaterThan(5);
+  });
+
+  it('a tired player passes a hard ball off line; a rested one passes it clean', () => {
+    const missedBy = (stamina: number, force: number): number => {
+      const ball = createBall();
+      Object.assign(ball, { x: 0.3, y: 1, z: -6, vx: 0, vy: -4, vz: -15, mode: BallMode.Flight, force });
+      const player = createPlayerSim(-1);
+      Object.assign(player, { x: 0, z: -6.4, yaw: 0, aimX: 1, aimZ: -2, stamina });
+      applyHit(ball, player, HitKind.Bump, false, 0);
+      const trajectory = predictTrajectory(ball, createTrajectory());
+      return Math.hypot(trajectory.landX - 1, trajectory.landZ + 2);
+    };
+    expect(missedBy(100, 1)).toBeLessThan(0.2);
+    expect(missedBy(10, 0)).toBeLessThan(0.2);
+    expect(missedBy(10, 1)).toBeGreaterThan(2);
+    expect(missedBy(10, 1)).toBeGreaterThan(missedBy(40, 1));
   });
 
   it('a ball driven into the net bounces back to its own side', () => {

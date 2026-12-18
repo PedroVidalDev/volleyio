@@ -106,6 +106,8 @@ export class BallPredictor {
     s.vy = view.vy;
     s.vz = view.vz;
     s.mode = view.mode as BallMode;
+    s.pace = view.pace;
+    s.force = view.force;
     this.times[slot] = time;
     this.serial++;
 
@@ -306,7 +308,7 @@ export class BallPredictor {
   private isDiscontinuous(a: BallSim, b: BallSim, dtSeconds: number): boolean {
     if (a.mode !== b.mode) return true;
     if (b.mode !== BallMode.Flight) return false;
-    const dvy = b.vy - (a.vy - BALL_GRAVITY * dtSeconds);
+    const dvy = b.vy - (a.vy - BALL_GRAVITY * dtSeconds * a.pace);
     return Math.abs(b.vx - a.vx) + Math.abs(b.vz - a.vz) + Math.abs(dvy) > VELOCITY_JUMP;
   }
 

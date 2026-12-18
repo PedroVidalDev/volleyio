@@ -65,6 +65,9 @@ const TOSS_START_HEIGHT = 1.5;
 /** A spike counts as imminent once the ball is this close to an airborne attacker's spike zone. */
 const TELEGRAPH_RANGE = 2.6;
 
+/** Where and how fast a drill ball starts; it always starts at normal pace and with no force. */
+export type BallLaunch = Pick<BallSim, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz'>;
+
 function createInput(): PlayerInput {
   return { seq: 0, mx: 0, mz: 0, ax: 0, az: 0, buttons: 0 };
 }
@@ -216,7 +219,7 @@ export class MatchEngine {
    * Drills: puts the ball in flight from `from` (position and velocity), as if `touchTeam` had
    * already touched it `touchCount` times (NO_TEAM and 0 for a ball nobody played yet).
    */
-  launchBall(from: Omit<BallSim, 'mode'>, touchTeam: number, touchCount: number): void {
+  launchBall(from: BallLaunch, touchTeam: number, touchCount: number): void {
     this.endPossession();
     this.touchTeam = touchTeam;
     this.touchCount = touchCount;
@@ -231,6 +234,8 @@ export class MatchEngine {
     ball.vx = from.vx;
     ball.vy = from.vy;
     ball.vz = from.vz;
+    ball.pace = 1;
+    ball.force = 0;
     this.ballVersion++;
     // Bots plan from the predicted trajectory: it must match the new ball before the next tick.
     predictTrajectory(this.ball, this.trajectory);
@@ -300,6 +305,7 @@ export class MatchEngine {
     if (events & PlayerEvent.TossRequest) this.tryToss(player);
   }
 
+  /** Every play starts here: the ball back to normal pace, with no force. */
   private placeBallInServerHand(): void {
     const server = this.getPlayer(this.serverId);
     if (!server) return;
@@ -310,6 +316,8 @@ export class MatchEngine {
     this.ball.vx = 0;
     this.ball.vy = 0;
     this.ball.vz = 0;
+    this.ball.pace = 1;
+    this.ball.force = 0;
   }
 
   private tryToss(player: EnginePlayer): void {

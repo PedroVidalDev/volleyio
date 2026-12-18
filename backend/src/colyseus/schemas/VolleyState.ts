@@ -27,6 +27,8 @@ export const BallState = schema(
     vy: t.float32(),
     vz: t.float32(),
     mode: t.uint8(),
+    pace: t.float32(),
+    force: t.float32(),
   },
   'BallState',
 );

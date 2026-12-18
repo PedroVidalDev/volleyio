@@ -14,10 +14,9 @@ import {
   teamSide,
   teleportPlayer,
   yawTowardNet,
-  type BallSim,
 } from '@volleyio/shared';
 
-import type { MatchEngine } from './MatchEngine.js';
+import type { BallLaunch, MatchEngine } from './MatchEngine.js';
 import type { EnginePlayer } from './types.js';
 
 /** The human plays team A: every spot below is a distance from the net (depth) on one side. */
@@ -55,7 +54,7 @@ type Stage = 'intro' | 'playing' | 'done' | 'retry' | 'finished';
 
 /** A ball about to be launched: position and velocity, plus who already touched it how many times. */
 interface DrillLaunch {
-  ball: Omit<BallSim, 'mode'>;
+  ball: BallLaunch;
   touchTeam: number;
   touchCount: number;
 }

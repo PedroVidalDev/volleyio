@@ -23,6 +23,8 @@ export interface BallView {
   readonly vy: number;
   readonly vz: number;
   readonly mode: number;
+  readonly pace: number;
+  readonly force: number;
 }
 
 export interface PlayerCollectionView {

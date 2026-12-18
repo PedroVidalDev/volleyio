@@ -1,6 +1,9 @@
 import { NET_HEIGHT } from '../constants/court.js';
-import { BALL_GRAVITY, BALL_RADIUS } from '../constants/physics.js';
+import { BALL_GRAVITY, BALL_RADIUS, RALLY_PACE_MAX, RALLY_PACE_STEP } from '../constants/physics.js';
 import {
+  BEATEN_BLOCK_DEFLECTION,
+  BEATEN_BLOCK_SPEED_KEPT,
+  BLOCK_BREAK_FORCE,
   BLOCK_REBOUND_BASE,
   BLOCK_REBOUND_FACTOR,
   BLOCK_SOFT_THRESHOLD,
@@ -23,12 +26,15 @@ import {
   SET_APEX_MIN,
   SET_MAX_DISTANCE,
   SET_ZONE,
+  SHANK_MAX_ANGLE,
+  SHANK_MAX_STRETCH,
   SPIKE_ACTIVE_TIME,
   SPIKE_MAX_DISTANCE,
   SPIKE_MIN_DISTANCE,
   SPIKE_SPEED_MAX,
   SPIKE_SPEED_MIN,
   SPIKE_ZONE,
+  STEADY_RECEIVE_STAMINA,
 } from '../constants/player.js';
 import type { BallSim } from '../types/ball.js';
 import { HitKind } from '../types/hit.js';
@@ -106,37 +112,74 @@ export function hitZoneOverlap(p: PlayerSim, kind: HitKind, bx: number, by: numb
 /**
  * Applies the outgoing ball velocity for a contact, sending it toward the player's aim point.
  * `overlap` is the normalized zone overlap from hitZoneOverlap (only blocks use it). Spikes and
- * sets are as strong as the player's charged `power`.
+ * sets are as strong as the player's charged `power`. Strength matters on the other side too: a
+ * strong spike goes through the block, and a tired player passes a hard ball off line. Every touch
+ * after the serve also makes the rally a little faster.
  */
 export function applyHit(ball: BallSim, p: PlayerSim, kind: HitKind, isServe: boolean, overlap: number): void {
+  const strain = receiveStrain(ball, p);
+  const blockBeaten = kind === HitKind.Block && ball.force >= BLOCK_BREAK_FORCE;
   switch (kind) {
     case HitKind.Bump: {
       if (isServe) {
         clampTarget(ball, p, SERVE_MIN_DISTANCE, SERVE_MAX_DISTANCE);
         applyLob(ball, target.x, target.z, FLOAT_SERVE_APEX);
-        return;
+        break;
       }
       const dist = clampTarget(ball, p, 0, BUMP_MAX_DISTANCE);
+      shankTarget(ball, p, strain);
       applyLob(ball, target.x, target.z, Math.min(BUMP_APEX_MAX, BUMP_APEX_BASE + dist * BUMP_APEX_PER_METER));
-      return;
+      break;
     }
     case HitKind.Dig:
       clampTarget(ball, p, 0, DIG_MAX_DISTANCE);
+      shankTarget(ball, p, strain);
       applyLob(ball, target.x, target.z, DIG_APEX);
-      return;
+      break;
     case HitKind.Spike:
       clampTarget(ball, p, SPIKE_MIN_DISTANCE, SPIKE_MAX_DISTANCE);
       applyDrive(ball, target.x, target.z, spikeSpeed(p.power, isServe));
-      return;
+      break;
     case HitKind.Set:
       clampTarget(ball, p, 0, SET_MAX_DISTANCE);
+      shankTarget(ball, p, strain);
       applyLob(ball, target.x, target.z, lerp(SET_APEX_MIN, SET_APEX_MAX, p.power));
-      return;
+      break;
     case HitKind.Block:
-      if (overlap >= BLOCK_SOFT_THRESHOLD) applySoftBlock(ball, p);
+      if (blockBeaten) applyBeatenBlock(ball, p);
+      else if (overlap >= BLOCK_SOFT_THRESHOLD) applySoftBlock(ball, p);
       else applyBlock(ball, p);
-      return;
+      break;
   }
+  // A beaten block leaves the ball as hard as it was; any other touch but a spike takes the force out.
+  if (kind === HitKind.Spike) ball.force = p.power;
+  else if (!blockBeaten) ball.force = 0;
+  if (!isServe) ball.pace = Math.min(RALLY_PACE_MAX, ball.pace + RALLY_PACE_STEP);
+}
+
+/** How badly `p` handles the incoming ball: 0 for a clean pass, up to 1 when exhausted against a full spike. */
+function receiveStrain(ball: BallSim, p: PlayerSim): number {
+  if (ball.force <= 0) return 0;
+  const fatigue = p.exhausted ? 1 : Math.max(0, (STEADY_RECEIVE_STAMINA - p.stamina) / STEADY_RECEIVE_STAMINA);
+  return ball.force * fatigue;
+}
+
+/**
+ * A strained pass flies off line, to the side of the arms the ball hit, and long.
+ * Rotates and stretches `target` around the ball.
+ */
+function shankTarget(ball: BallSim, p: PlayerSim, strain: number): void {
+  if (strain <= 0) return;
+  // Positive when the ball meets the player's left side: (cos yaw, -sin yaw) points to their left.
+  const lateral = (ball.x - p.x) * Math.cos(p.yaw) - (ball.z - p.z) * Math.sin(p.yaw);
+  const angle = strain * SHANK_MAX_ANGLE * (lateral < 0 ? -1 : 1);
+  const stretch = 1 + strain * SHANK_MAX_STRETCH;
+  const dx = (target.x - ball.x) * stretch;
+  const dz = (target.z - ball.z) * stretch;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  target.x = ball.x + dx * cos + dz * sin;
+  target.z = ball.z - dx * sin + dz * cos;
 }
 
 /** Clamps the aim point to a distance range from the ball, writing it into `target`. */
@@ -205,6 +248,13 @@ function applyDrive(ball: BallSim, toX: number, toZ: number, speed: number): voi
   ball.vx = dx / time;
   ball.vz = dz / time;
   ball.vy = (BALL_RADIUS - ball.y) / time + 0.5 * BALL_GRAVITY * time;
+}
+
+/** Beaten block: the spike goes through the hands into the blocker's half, slowed and pushed off line. */
+function applyBeatenBlock(ball: BallSim, blocker: PlayerSim): void {
+  ball.vx = ball.vx * BEATEN_BLOCK_SPEED_KEPT + (ball.x - blocker.x) * BEATEN_BLOCK_DEFLECTION;
+  ball.vy *= BEATEN_BLOCK_SPEED_KEPT;
+  ball.vz *= BEATEN_BLOCK_SPEED_KEPT;
 }
 
 /** Soft block: the ball pops up off the fingertips and keeps going into the blocker's half. */

@@ -3,7 +3,7 @@ import { BALL_GRAVITY, BALL_RADIUS, NET_BODY_RESTITUTION, NET_TAPE_RESTITUTION }
 import { BallEvent, BallMode, type BallSim } from '../types/ball.js';
 
 export function createBall(): BallSim {
-  return { x: 0, y: BALL_RADIUS, z: 0, vx: 0, vy: 0, vz: 0, mode: BallMode.Dead };
+  return { x: 0, y: BALL_RADIUS, z: 0, vx: 0, vy: 0, vz: 0, mode: BallMode.Dead, pace: 1, force: 0 };
 }
 
 export function copyBall(from: BallSim, to: BallSim): BallSim {
@@ -14,11 +14,14 @@ export function copyBall(from: BallSim, to: BallSim): BallSim {
   to.vy = from.vy;
   to.vz = from.vz;
   to.mode = from.mode;
+  to.pace = from.pace;
+  to.force = from.force;
   return to;
 }
 
 /**
- * Advances a ball in flight by one fixed step: gravity, net (body + top tape) and ground.
+ * Advances a ball in flight by one fixed step: gravity, net (body + top tape) and ground. The ball's
+ * pace scales its time, so a faster rally follows the same paths, only quicker.
  * Returns BallEvent flags. Pure and deterministic: used by the server, the client and the bots.
  */
 export function stepBall(ball: BallSim, dt: number): number {
@@ -28,10 +31,11 @@ export function stepBall(ball: BallSim, dt: number): number {
   const prevY = ball.y;
   const prevZ = ball.z;
 
-  ball.vy -= BALL_GRAVITY * dt;
-  ball.x += ball.vx * dt;
-  ball.y += ball.vy * dt;
-  ball.z += ball.vz * dt;
+  const t = dt * ball.pace;
+  ball.vy -= BALL_GRAVITY * t;
+  ball.x += ball.vx * t;
+  ball.y += ball.vy * t;
+  ball.z += ball.vz * t;
 
   let events = 0;
   const crossed = prevZ < 0 !== ball.z < 0;

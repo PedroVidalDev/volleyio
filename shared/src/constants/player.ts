@@ -59,6 +59,18 @@ export const SPIKE_MIN_DISTANCE = 1.5;
 export const SPIKE_MAX_DISTANCE = 18;
 export const BLOCK_REBOUND_BASE = 3;
 export const BLOCK_REBOUND_FACTOR = 0.35;
+/** A spike at least this strong goes through the block: slowed and pushed off line, but not stopped. */
+export const BLOCK_BREAK_FORCE = 0.75;
+export const BEATEN_BLOCK_SPEED_KEPT = 0.65;
+export const BEATEN_BLOCK_DEFLECTION = 3;
+/**
+ * Hard balls (spikes, jump serves) are hard to pass when tired: below this stamina a bump, dig or set
+ * of a hard ball flies off line (up to this angle, in radians) and long, worse the harder and the
+ * more tired. Rested players pass them cleanly.
+ */
+export const STEADY_RECEIVE_STAMINA = 60;
+export const SHANK_MAX_ANGLE = 1.3;
+export const SHANK_MAX_STRETCH = 0.5;
 /** Set arc height from the weakest to the fullest charge. */
 export const SET_APEX_MIN = 3.6;
 export const SET_APEX_MAX = 7.6;

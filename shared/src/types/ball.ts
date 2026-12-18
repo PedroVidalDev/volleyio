@@ -13,6 +13,10 @@ export interface BallSim {
   vy: number;
   vz: number;
   mode: BallMode;
+  /** Time scale: every touch of a rally speeds the ball up a little (same path, just faster). */
+  pace: number;
+  /** 0..1: how hard the last attack hit it (spike or jump serve power); 0 after a soft touch. */
+  force: number;
 }
 
 /** Event flags returned by stepBall. */
