@@ -20,6 +20,8 @@ import { RoomPanel } from './components/RoomPanel';
 import { SocialPanel } from './components/SocialPanel';
 import { SocialToasts } from './components/SocialToasts';
 import { TrainingPanel } from './components/TrainingPanel';
+import { TutorialButton } from './components/TutorialButton';
+import { TutorialModal } from './components/TutorialModal';
 import { BACKGROUND_FRAME_SHIFT } from './consts';
 import { trainingSubtitle } from './helpers';
 import { useLobby } from './hooks/useLobby';
@@ -52,6 +54,10 @@ export const Lobby = () => {
     closeTraining,
     startTraining,
     closeRoom,
+    tutorialOpen,
+    openTutorial,
+    closeTutorial,
+    practiceAfterTutorial,
   } = useLobby();
 
   return (
@@ -114,6 +120,7 @@ export const Lobby = () => {
                 onClick={openTraining}
               />
               <PrivateRoomPanel teamSize={teamSize} />
+              <TutorialButton onClick={openTutorial} />
               {guest && (
                 // Friends and the ranked ladder need an account.
                 <div className="flex items-center gap-3 rounded-2xl bg-ink/5 py-2.5 pr-2.5 pl-4">
@@ -147,6 +154,7 @@ export const Lobby = () => {
       <SocialToasts />
 
       {profileOpen && user && <ProfileModal onClose={closeProfile} />}
+      {tutorialOpen && <TutorialModal onClose={closeTutorial} onPractice={practiceAfterTutorial} />}
       {soundOpen && (
         <Modal title="Som" onClose={closeSound} placement="top-right">
           <AudioSettingsPanel settings={audioSettings} onChange={updateAudioSettings} />

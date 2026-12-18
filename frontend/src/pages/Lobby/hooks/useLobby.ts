@@ -7,6 +7,7 @@ import { clearDestination, connectSocial, disconnectSocial } from '@/colyseus/so
 import { useSocialStore } from '@/colyseus/socialStore';
 import { useAudioSettingsContext } from '@/contexts/AudioSettingsContext';
 import { useAuthContext } from '@/contexts/AuthContext';
+import { useTutorialContext } from '@/contexts/TutorialContext';
 import { useAudioBlocked } from '@/game/audio/useAudioBlocked';
 import { useGameAudio } from '@/game/audio/useGameAudio';
 import { AUTO_START_STATE } from '@/utils/matchStart';
@@ -19,6 +20,8 @@ export function useLobby() {
   const navigate = useNavigate();
   const { user, guest, logout, refreshUser } = useAuthContext();
   const { settings: audioSettings, updateSettings: updateAudioSettings } = useAudioSettingsContext();
+  // Open by itself on the first lobby visit in this browser, account or guest.
+  const tutorial = useTutorialContext();
   const [profileOpen, setProfileOpen] = useState(false);
   const [soundOpen, setSoundOpen] = useState(false);
   const [teamSize, setTeamSize] = useState<TeamSize>(DEFAULT_TEAM_SIZE);
@@ -78,6 +81,16 @@ export function useLobby() {
     roomCode,
     openTraining: () => setTrainingOpen(true),
     closeTraining: () => setTrainingOpen(false),
+    tutorialOpen: tutorial.open,
+    openTutorial: tutorial.openTutorial,
+    closeTutorial: tutorial.closeTutorial,
+    /** Last lesson of the tutorial: straight to the training setup (not offered inside a private room). */
+    practiceAfterTutorial: roomCode
+      ? undefined
+      : () => {
+          tutorial.closeTutorial();
+          setTrainingOpen(true);
+        },
     startTraining: () => navigate(`/training?size=${teamSize}`, { state: AUTO_START_STATE }),
     closeRoom: () => navigate('/', { replace: true }),
   };
