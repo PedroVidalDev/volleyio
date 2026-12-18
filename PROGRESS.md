@@ -170,6 +170,15 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - mudança de divisão (`RankChangeStage`, em portal no `body`): promoção com raios dourados girando, o emblema antigo estourando, o novo pousando com brilho e faíscas; rebaixamento com a tela escurecendo, cinzas caindo, o emblema tremendo, perdendo a cor, rachando e caindo, e o novo surgindo apagado sob "REBAIXADO". Fecha sozinha ou com um clique;
   - sons `rankUp` (fanfarra) e `rankDown` (sino fúnebre tocando três vezes, cada vez mais grave), sincronizados com as cenas. O ruído procedural agora repete o buffer em sons longos.
 
+### Mensagens de erro para o jogador
+
+- Nenhuma mensagem para quem desenvolve chega à tela: as que falavam de backend e `npm run dev` saíram.
+- Servidor fora do ar ou sem internet (`services/client.ts`, `OFFLINE_MESSAGE`, usado também pelas salas): "Não foi possível conectar ao jogo. Confira sua internet e tente de novo em instantes."
+- REST: recusas (4xx) mostram a mensagem do servidor, que já é escrita para o jogador. Falhas (5xx) nunca mostram o que veio com elas, que pode ser um crash ou a página de um proxy: "Algo deu errado do nosso lado. Tente de novo em instantes." O backend responde o mesmo texto no 500.
+- Salas (`describeRoomError`): só as recusas das nossas salas (status 4xx, em português) aparecem como vieram. Os erros do Colyseus (códigos 520+ e 4000+, em inglês) viram "Sala não encontrada. Confira o código.", "A partida dessa sala já começou ou ela está cheia." ou "Não foi possível entrar na partida. Tente de novo em instantes.". Antes, uma mensagem desconhecida aparecia crua.
+- Validação (`validateData`): campo ausente ou de tipo errado responde "Preencha este campo." no lugar do texto padrão do Zod em inglês. Mensagens de sala ajustadas: "Esse modo de jogo não está disponível agora." e "Muitas partidas abertas agora. Tente de novo em instantes.". A partida que cai mostra "A conexão com a partida caiu. Volte ao lobby e entre de novo."
+- Validação: backend 61 testes (novos: `validateData`); frontend 20 (novos: `request` sem servidor, recusa e falha 5xx; `describeRoomError` com rede fora, recusa nossa e erros do Colyseus). No navegador (7 verificações), com o servidor cortado: login, convidado e partida mostram a mensagem amigável, sem termos técnicos; com o servidor de volta, código de sala inexistente diz "Sala não encontrada".
+
 ### Validação da iteração do tutorial na quadra
 
 - shared: build. backend: typecheck + build + 58 testes (novos, `TutorialDirector`: andar/correr/pular marcam e avançam; um bot no lugar do jogador faz ace no saque e recebe a bola seguinte; bola não jogada vira `Dropped`, não soma placar e é lançada de novo; peixinho exige mergulho; levantamento só vale perto da rede, do seu lado; o atacante sai do banco e corta de verdade; volta ao banco e o tutorial termina; nenhum rally começa sozinho). frontend: typecheck + lint + 14 testes + build.
