@@ -43,6 +43,13 @@ export interface RosterEntry {
   isLocal: boolean;
 }
 
+/** What the local player is charging right now (read by the power ring). */
+export interface LocalCharge {
+  active: boolean;
+  /** 0..1: strength the action would have if released now (kept after release for the fade-out). */
+  power: number;
+}
+
 export interface AimPoint {
   x: number;
   z: number;

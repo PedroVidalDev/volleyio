@@ -1,5 +1,6 @@
 import {
   BallMode,
+  ChargeKind,
   ClientMessage,
   FIXED_DT,
   HitKind,
@@ -10,6 +11,7 @@ import {
   ServerMessage,
   isRankResult,
   activeHitKind,
+  chargePower,
   decodeTouchEvent,
   type InputWire,
   type MatchStateView,
@@ -37,7 +39,7 @@ import { ServerClock, tickToMs } from '../prediction/ServerClock';
 import { SnapshotBuffer, type InterpolatedPose } from '../prediction/SnapshotBuffer';
 import { useHudStore } from './hudStore';
 import { MatchHudSync } from './MatchHudSync';
-import type { AimPoint, Celebration, MatchRuntimeOptions, RenderPlayer, RosterEntry } from './types';
+import type { AimPoint, Celebration, LocalCharge, MatchRuntimeOptions, RenderPlayer, RosterEntry } from './types';
 
 const MAX_FRAME_DT = 0.25;
 const MAX_INPUTS_PER_MESSAGE = 16;
@@ -99,6 +101,7 @@ export class MatchRuntime {
   readonly telegraph = { active: false, x: 0, z: 0 };
   readonly celebration: Celebration = { team: -1, time: 0, serial: 0 };
   readonly localRender = { x: 0, y: 0, z: 0 };
+  readonly localCharge: LocalCharge = { active: false, power: 0 };
   readonly players = new Map<string, RenderPlayer>();
   /** Who is in the match: changes only on join/leave, so rigs re-render only then. */
   readonly roster = createStore<RosterEntry[]>(() => []);
@@ -326,6 +329,8 @@ export class MatchRuntime {
     render.holdingBall = sim.serveState === ServeState.Holding;
     render.serving = sim.serveState !== ServeState.None;
     this.smoothSpeed(render, prevX, prevZ, dt);
+    this.localCharge.active = sim.charge !== ChargeKind.None;
+    if (this.localCharge.active) this.localCharge.power = chargePower(sim);
 
     if (!this.cameraInitialized) {
       // Start looking across the net from wherever the player spawned.

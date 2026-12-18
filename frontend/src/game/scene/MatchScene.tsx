@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 
 import { CinematicCamera } from '../camera/CinematicCamera';
 import { ThirdPersonCamera } from '../camera/ThirdPersonCamera';
+import { ChargeRing } from '../effects/ChargeRing';
 import { Confetti } from '../effects/Confetti';
 import { HitBursts } from '../effects/HitBursts';
 import { Players } from '../entities/Players';
@@ -56,6 +57,8 @@ export const MatchScene = ({ runtime, showcase = false, frameShift = 0 }: MatchS
         <>
           <AimReticle aim={runtime.aim} />
           <ThirdPersonCamera runtime={runtime} />
+          {/* After the camera: the ring faces this frame's camera. */}
+          <ChargeRing charge={runtime.localCharge} anchor={runtime.localRender} />
         </>
       )}
       {/* Compile every shader up front (hidden effects included): no hitch the first time one shows. */}
