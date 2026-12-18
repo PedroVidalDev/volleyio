@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "npm run build --workspace=shared && concurrently -k -n shared,backend,frontend -c magenta,cyan,yellow \"npm run dev --workspace=shared\" \"npm run dev --workspace=backend\" \"npm run dev --workspace=frontend\"",
     "build": "npm run build --workspace=shared && npm run build --workspace=backend && npm run build --workspace=frontend",
+    "deploy": "sh scripts/deploy.sh",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "lint": "npm run lint --workspace=frontend"

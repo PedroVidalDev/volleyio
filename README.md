@@ -87,6 +87,7 @@ volleyio/
 ├── AGENTS.md                         # Diretrizes de arquitetura e padrões de código
 ├── PROMPT.md                         # Especificação completa e plano de implementação
 ├── package.json                      # Workspaces e script unificado de dev local
+├── scripts/deploy.sh                 # Deploy do frontend (`npm run deploy`)
 ├── .env.example                      # Todas as variáveis a definir antes do deploy
 ├── docker-compose.yml                # API + Mailpit (SMTP local) para rodar tudo numa máquina
 ├── docker-compose.prod.yml           # Só a API, para a VM de produção
@@ -233,7 +234,7 @@ docker compose -f docker-compose.prod.yml up -d --build   # VM: só a API
 
 - **Na subida:** a imagem aplica as migrações (`prisma migrate deploy`) e inicia o servidor na porta 2567 (REST + WebSocket). A porta do host é `PORT`, e o `/health` serve de healthcheck.
 - **HTTPS:** coloque um proxy reverso (Caddy, Nginx) na frente, com upgrade de WebSocket. Gere o frontend com `VITE_SERVER_URL` apontando para esse endereço.
-- **Frontend:** é estático (`npm run build --workspace=frontend` gera `frontend/dist`) e pode ficar em qualquer hospedagem estática.
+- **Frontend:** é estático (`npm run build --workspace=frontend` gera `frontend/dist`) e pode ficar em qualquer hospedagem estática. Na VM, `npm run deploy` faz tudo em sequência e para no primeiro erro: `npm ci`, build do `shared`, build do frontend com a URL da API de produção (`https://volleyioapi.pedrovidaldev.com.br`) e `rsync` para `/var/www/volleyio`.
 - **Backup:** faça backup do volume `volleyio-data`.
 
 ### Sons personalizados
@@ -248,6 +249,7 @@ Coloque arquivos `.ogg`/`.mp3` em `frontend/public/audio/` com os nomes listados
 | ---------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `npm run dev`                            | Inicia backend (Colyseus + API) e frontend (Vite) simultaneamente em modo local               |
 | `npm run build`                          | Compila `shared`, `backend` e `frontend`                                                      |
+| `npm run deploy`                         | Gera o frontend de produção e publica em `/var/www/volleyio` (pede `sudo`)                    |
 | `npm run lint --workspace=frontend`      | Executa o ESLint no frontend                                                                  |
 | `npm run typecheck`                      | Valida tipagem TypeScript de todos os workspaces                                              |
 | `npm test`                               | Testes (física compartilhada, motor de partida/bots e predição da bola no cliente) com Vitest |
