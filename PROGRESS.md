@@ -197,6 +197,13 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 - Controles (lobby e pausa) e textos do tutorial explicam a carga; o passo de pular pede pulo carregado e o de levantamento exige a tecla E.
 - **Validação:** shared 27 testes (novos: pulo pela carga, custo e limite de exausto, corte que carrega no ar, levantamento com E, corte mais forte, levantamento mais alto, ritmo do rally, passe torto de quem está cansado, saque viagem forte mirado curto passa a rede; bloqueio perfeito devolve até corte de 100%, borda das mãos vencida por corte forte e subindo a bola de corte fraco, bloqueio alto demais sobe a bola pelo corpo, corte mais forte sobe mais fundo); backend typecheck + build + 66 testes (novos: lacuna de inputs não dispara carga; pulo fraco no tutorial; levantamento só com E; um bot no lugar do jogador levanta com E; estado de jogador novo já com posição; bots cortam forte e levantam alto, com aleatoriedade fixa; o bot que bloqueou deixa a bola para o colega mesmo sendo o mais perto); frontend typecheck + lint + 20 testes + build. Partidas só de bots (10 min por formato): de 13 a 31 toques por ponto para 8 a 12, rally mais longo de 52 a 96 toques para 23 a 40; com o topo da força mais alto, mais pontos terminam em corte que cai dentro (de 72 para 84 nos três formatos). Saque viagem com carga cheia mirado de 3 a 9,5 m: de 60% na rede para 0%. No navegador: andar, correr e pulo carregado (segurar e soltar Espaço) marcam no tutorial; o anel aparece ao lado do jogador e enche ao segurar Espaço e E; no passo do levantamento o boneco aparece e a dica certa surge quando a bola cai. Sem erros no console.
 
+### Esconder a mira (F5)
+
+- **F5** esconde ou mostra a mira: o círculo no centro da tela (`Hud/components/Crosshair`) e o anel no chão para onde ela aponta (`AimReticle`). A previsão de onde a bola cai e o aviso do corte adversário continuam na tela.
+- O interruptor fica no `hudStore` (`aimHidden`, `toggleAim`) e vale de uma partida para a outra; recarregar a página mostra a mira de novo. Durante a partida o F5 não recarrega a página (`useAimHotkey` chama `preventDefault`), que tiraria o jogador da partida.
+- A lista de controles (lobby e pausa) mostra o F5, e a nota de força explica o bloqueio novo: corte forte passa pela ponta das mãos, bloqueio bem colocado e na hora certa devolve até o mais forte.
+- Validação: frontend typecheck + lint + 20 testes + build. No navegador, numa partida de treino: F5 esconde a mira, a página não recarrega e o mouse continua capturado; F5 de novo mostra a mira; sem erros no console.
+
 ### Mensagens de erro para o jogador
 
 - Nenhuma mensagem para quem desenvolve chega à tela: as que falavam de backend e `npm run dev` saíram.

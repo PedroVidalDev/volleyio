@@ -32,10 +32,13 @@ interface HudStore {
   paused: boolean;
   /** Quick match over: the PDL it was worth, once the server recorded it. */
   rankResult: RankResult | null;
+  /** F5 hides the aim (crosshair and floor ring); it stays hidden from one match to the next. */
+  aimHidden: boolean;
   setMatch: (match: MatchHudState) => void;
   setStamina: (stamina: number, exhausted: boolean) => void;
   setPaused: (paused: boolean) => void;
   setRankResult: (result: RankResult) => void;
+  toggleAim: () => void;
   reset: () => void;
 }
 
@@ -69,10 +72,12 @@ export const useHudStore = create<HudStore>((set) => ({
   exhausted: false,
   paused: true,
   rankResult: null,
+  aimHidden: false,
   setMatch: (match) => set({ match }),
   setStamina: (stamina, exhausted) => set({ stamina, exhausted }),
   setPaused: (paused) => set({ paused }),
   setRankResult: (rankResult) => set({ rankResult }),
+  toggleAim: () => set((state) => ({ aimHidden: !state.aimHidden })),
   reset: () =>
     set({ match: INITIAL_MATCH_HUD, stamina: STAMINA_MAX, exhausted: false, paused: true, rankResult: null }),
 }));

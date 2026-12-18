@@ -8,6 +8,7 @@ import { MatchOverOverlay } from './components/MatchOverOverlay';
 import { PauseMenu } from './components/PauseMenu';
 import { TutorialDoneOverlay } from './components/TutorialDoneOverlay';
 import { CANVAS_CAMERA, CANVAS_DPR, CANVAS_GL, CONNECTING_LABEL } from './consts';
+import { useAimHotkey } from './hooks/useAimHotkey';
 import { useMatchControls } from './hooks/useMatchControls';
 import { useMatchSession } from './hooks/useMatchSession';
 import type { MatchProps } from './types';
@@ -19,6 +20,7 @@ import type { MatchProps } from './types';
 export const Match = ({ mode }: MatchProps) => {
   const { hostRef, runtime, status, error } = useMatchSession(mode);
   const controls = useMatchControls(runtime, mode);
+  useAimHotkey();
 
   return (
     <div ref={hostRef} className="relative h-full w-full bg-sky">
