@@ -11,6 +11,7 @@ import {
   JUMP_CHARGE_TIME,
   JUMP_VELOCITY_MAX,
   JUMP_VELOCITY_MIN,
+  PLAYER_GRAVITY,
   MAX_TOUCHES,
   MatchPhase,
   NET_PLAYER_GAP,
@@ -42,14 +43,12 @@ import type { EnginePlayer } from './types.js';
 const TEAMS: ReadonlyArray<Team> = [Team.A, Team.B];
 
 const BUMP_CONTACT_HEIGHT = 1.15;
-const SPIKE_CONTACT_HEIGHT = 3.45;
 const SPIKE_MIN_CONTACT_HEIGHT = 2.6;
 const ATTACK_MAX_NET_DISTANCE = 3.8;
 const MIN_ATTACK_TICKS = 24;
-const SPIKE_JUMP_LEAD = 0.3;
 /** A spiker starts charging the jump only this close to the take-off spot (it keeps running in). */
 const SPIKE_CHARGE_MAX_DISTANCE = 2;
-/** Attackers charge most of the jump (about 1.9 m high). */
+/** Attackers charge most of the jump. */
 const ATTACK_JUMP_POWER = 0.85;
 /**
  * Blockers take off at this speed (about 1.65 m high), whatever the jump range: their timing is tuned
@@ -64,6 +63,12 @@ const TIRED_SWING_POWER = 0.3;
 const TIRED_STAMINA = 30;
 /** Charges start this much earlier than needed, so the release is never cut short. */
 const CHARGE_MARGIN = 0.05;
+/** An attack jump's take-off speed: charged for ATTACK_JUMP_POWER plus the margin (about 2.1 m high). */
+const ATTACK_JUMP_VELOCITY =
+  JUMP_VELOCITY_MIN +
+  (JUMP_VELOCITY_MAX - JUMP_VELOCITY_MIN) * Math.min(1, ATTACK_JUMP_POWER + CHARGE_MARGIN / JUMP_CHARGE_TIME);
+/** Spikers meet the ball at the top of the jump, with the hands at their highest. */
+const SPIKE_CONTACT_HEIGHT = ATTACK_JUMP_VELOCITY ** 2 / (2 * PLAYER_GRAVITY) + SPIKE_ZONE.up;
 /**
  * Chance that a front-row bot goes up to block a set attack, by players per team. In 3v3 and 4v4
  * blocking is the front row's job; in 2v2 a blocker would leave half the court empty.
@@ -85,9 +90,14 @@ const BUMP_SWING_OVERLAP = 0.8;
 /** Setters let go of E once the ball is this deep inside the set zone (or starts leaving it). */
 const SET_SWING_OVERLAP = 0.7;
 const SET_CONTACT_HEIGHT = 2.1;
-/** Setters charge for an arc that peaks at about this height. */
-const SET_APEX = 5.4;
-const SET_POWER = (SET_APEX - SET_APEX_MIN) / (SET_APEX_MAX - SET_APEX_MIN);
+/**
+ * Sets go high, so the other side has time to read them and move the block. A quick set is rare,
+ * and only to a bot attacker standing right next to the setter (like a middle's quick).
+ */
+const HIGH_SET_APEX = 7;
+const QUICK_SET_APEX = 4.2;
+const QUICK_SET_MAX_DISTANCE = 2;
+const QUICK_SET_CHANCE = 0.3;
 const SERVE_JUMP_CONTACT_HEIGHT = 3.4;
 const SERVE_FLOAT_CONTACT_HEIGHT = 1.6;
 const SETTER_SPOT = { x: 0.8, depth: 1.9 } as const;
@@ -212,6 +222,22 @@ function jumpChargeTime(power: number): number {
 }
 
 /** How hard a bot swings a spike or jump serve: a random swing, or a weak one when tired. */
+/**
+ * Seconds from take-off until the spike zone comes down to `contactHeight` (the top of the jump when
+ * that height is out of reach). Spikers meet the ball at the top or on the way down, never on the
+ * way up, so they always have time in the air to charge the swing.
+ */
+function spikeJumpLead(contactHeight: number): number {
+  const apexTime = ATTACK_JUMP_VELOCITY / PLAYER_GRAVITY;
+  const drop = SPIKE_CONTACT_HEIGHT - contactHeight;
+  return drop > 0 ? apexTime + Math.sqrt((2 * drop) / PLAYER_GRAVITY) : apexTime;
+}
+
+/** Set charge for an arc that peaks at `apex`. */
+function setPowerFor(apex: number): number {
+  return (apex - SET_APEX_MIN) / (SET_APEX_MAX - SET_APEX_MIN);
+}
+
 function swingPower(bot: EnginePlayer): number {
   if (bot.sim.stamina < TIRED_STAMINA) return TIRED_SWING_POWER;
   return SWING_POWER_MIN + Math.random() * SWING_POWER_RANDOM;
@@ -305,9 +331,11 @@ export class BotAI {
     if (!ownPossession && isClearlyOut(traj.landX, traj.landZ)) return;
     if (!ownPossession) plan.attackerId = '';
 
-    const receiving = !ownPossession;
+    // A ball off our own block is received like a dig, by the back row: never by the blocker, who is
+    // still landing at the net.
+    const receiving = !ownPossession || e.lastTouchWasBlock;
     const nextTouch = touches + 1;
-    const excludeId = ownPossession && !e.lastTouchWasBlock ? e.lastToucherId : '';
+    const excludeId = ownPossession ? e.lastToucherId : '';
 
     let style: TouchStyle = 'bump';
     let index = -1;
@@ -357,7 +385,7 @@ export class BotAI {
     plan.backupId = human && bot ? bot.id : '';
     plan.humanAttack = attacker !== undefined;
     plan.style = style;
-    plan.power = style === 'spike' ? swingPower(toucher) : SET_POWER;
+    plan.power = style === 'spike' ? swingPower(toucher) : setPowerFor(HIGH_SET_APEX);
     plan.contactTick = e.tick + index + 1;
     plan.contactX = cx;
     plan.contactY = cy;
@@ -378,11 +406,17 @@ export class BotAI {
     } else if (nextTouch === 2) {
       const attacker = this.chooseAttacker(team, toucher.id);
       plan.attackerId = attacker?.id ?? '';
+      const nextToSetter = attacker && Math.hypot(attacker.sim.x - cx, attacker.sim.z - cz) <= QUICK_SET_MAX_DISTANCE;
       if (attacker && !attacker.isBot) {
         // Feed the human: a clean set right in front of them, along the net.
         const x = Math.max(-HUMAN_SET_MAX_X, Math.min(HUMAN_SET_MAX_X, attacker.sim.x));
         plan.aimX = x + aimNoise(HUMAN_SET_NOISE);
         plan.aimZ = SET_DEPTH * side + aimNoise(HUMAN_SET_NOISE) * 0.5;
+      } else if (attacker && nextToSetter && Math.random() < QUICK_SET_CHANCE) {
+        // Quick set: low and short, to the attacker right beside the setter.
+        plan.power = setPowerFor(QUICK_SET_APEX);
+        plan.aimX = attacker.sim.x + aimNoise(AIM_NOISE.set);
+        plan.aimZ = SET_DEPTH * side + aimNoise(AIM_NOISE.set) * 0.5;
       } else {
         const homeX = attacker ? formationPosition(this.engine.layout, side, attacker.slot, this.spot).x : ATTACK_X;
         plan.aimX = Math.sign(homeX || 1) * ATTACK_X + aimNoise(AIM_NOISE.set);
@@ -720,8 +754,8 @@ export class BotAI {
     const timeLeft = index >= 0 ? (index + 1) * FIXED_DT : 0;
     if (mem.serveJump) {
       if (!sim.grounded) this.swingSpike(bot, mem, mem.servePower, timeLeft);
-      else if (index >= 0 && timeLeft <= SPIKE_JUMP_LEAD + jumpChargeTime(ATTACK_JUMP_POWER)) {
-        this.chargeJump(bot, timeLeft, SPIKE_JUMP_LEAD);
+      else if (index >= 0 && timeLeft <= spikeJumpLead(contactHeight) + jumpChargeTime(ATTACK_JUMP_POWER)) {
+        this.chargeJump(bot, timeLeft, spikeJumpLead(contactHeight));
       }
     } else if (e.ball.vy < 0 && this.bumpReady(bot, mem)) {
       input.buttons |= Buttons.PrimaryPressed;
@@ -779,14 +813,15 @@ export class BotAI {
       this.swingSpike(bot, mem, plan.power, timeLeft);
       return;
     }
+    const lead = spikeJumpLead(plan.contactY);
     if (sim.charge !== ChargeKind.Jump) {
-      if (timeLeft > SPIKE_JUMP_LEAD + jumpChargeTime(ATTACK_JUMP_POWER)) return;
+      if (timeLeft > lead + jumpChargeTime(ATTACK_JUMP_POWER)) return;
       if (dist > SPIKE_CHARGE_MAX_DISTANCE || sim.action !== PlayerAction.None) {
         this.replanNow(bot.team); // approach failed: fall back to a bump next tick
         return;
       }
     }
-    this.chargeJump(bot, timeLeft, SPIKE_JUMP_LEAD);
+    this.chargeJump(bot, timeLeft, lead);
   }
 
   /** Holds E (charged for the plan's arc) and lets go as the ball drops into the set zone. */
@@ -815,7 +850,11 @@ export class BotAI {
       if (!this.spikeSwingReady(bot, mem)) bot.botInput.buttons |= Buttons.PrimaryHeld;
       return;
     }
-    if (timeLeft <= power * SPIKE_CHARGE_TIME + CHARGE_MARGIN) bot.botInput.buttons |= Buttons.PrimaryHeld;
+    if (timeLeft <= power * SPIKE_CHARGE_TIME + CHARGE_MARGIN) {
+      // A new swing: the ball may already be in reach, so forget how close it came on the last one.
+      mem.lastSpikeOverlap = 2;
+      bot.botInput.buttons |= Buttons.PrimaryHeld;
+    }
   }
 
   private tryDive(bot: EnginePlayer, plan: TeamPlan, timeLeft: number): boolean {
