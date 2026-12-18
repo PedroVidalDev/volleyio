@@ -1,6 +1,7 @@
 import {
   BallMode,
   Buttons,
+  ChargeKind,
   MatchPhase,
   ServeState,
   TEAM_LAYOUTS,
@@ -86,5 +87,21 @@ describe('MatchEngine', () => {
       encodeInput({ seq: 4, mx: 1, mz: 0, ax: 0, az: 0, buttons: 0 }),
     ]);
     expect(human.inputQueue.map((i) => i.seq)).toEqual([3, 4]);
+  });
+
+  it('a gap in the inputs keeps a charge held instead of firing it', () => {
+    const engine = new MatchEngine();
+    const human = engine.addPlayer('human', 'Human', Team.A, false, 0);
+    let seq = 1;
+    const send = (buttons: number): void => {
+      engine.enqueueInputs('human', [encodeInput({ seq: seq++, mx: 0, mz: 0, ax: 0, az: 5, buttons })]);
+      engine.step();
+    };
+    for (let i = 0; i < 10; i++) send(Buttons.JumpHeld);
+    for (let i = 0; i < 60; i++) engine.step();
+    expect(human.sim.grounded).toBe(true);
+    expect(human.sim.charge).toBe(ChargeKind.Jump);
+    send(0);
+    expect(human.sim.grounded).toBe(false);
   });
 });

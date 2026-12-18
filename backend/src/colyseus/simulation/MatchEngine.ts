@@ -2,6 +2,7 @@ import {
   BALL_RADIUS,
   BallEvent,
   BallMode,
+  Buttons,
   DEFAULT_TEAM_SIZE,
   FIXED_DT,
   HitKind,
@@ -55,6 +56,8 @@ const MAX_QUEUED_INPUTS = 30;
 const QUEUE_CATCH_UP_THRESHOLD = 4;
 /** After this many ticks without input, simulate the player idle (tab hidden, lag spike). */
 const STARVATION_TICKS = 15;
+/** Held buttons that charge an action, which would fire if a gap in the inputs released them. */
+const CHARGE_BUTTONS = Buttons.JumpHeld | Buttons.PrimaryHeld | Buttons.SetHeld;
 const BLOCK_NET_DISTANCE = 1.6;
 const OWN_SIDE_TOLERANCE = 0.3;
 const HELD_BALL_HEIGHT = 1.15;
@@ -128,6 +131,7 @@ export class MatchEngine {
       lastReceivedSeq: -1,
       ack: 0,
       starvedTicks: 0,
+      heldButtons: 0,
     };
     this.players.push(player);
     this.initialSlots.set(id, slot);
@@ -275,6 +279,7 @@ export class MatchEngine {
       if (player.starvedTicks > STARVATION_TICKS) {
         this.idleInput.ax = player.sim.aimX;
         this.idleInput.az = player.sim.aimZ;
+        this.idleInput.buttons = player.heldButtons;
         this.applyInput(player, this.idleInput);
       }
       return;
@@ -286,6 +291,7 @@ export class MatchEngine {
       if (!input) break;
       this.applyInput(player, input);
       player.ack = input.seq;
+      player.heldButtons = input.buttons & CHARGE_BUTTONS;
     }
   }
 

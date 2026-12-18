@@ -15,6 +15,8 @@ export interface EnginePlayer {
   lastReceivedSeq: number;
   ack: number;
   starvedTicks: number;
+  /** Charge buttons held in the last input: a gap in the inputs keeps them held (nothing fires). */
+  heldButtons: number;
 }
 
 /** Optional hooks for match events (touch effects, ranked stats). */
