@@ -9,6 +9,8 @@ import {
   FIXED_DT,
   HitKind,
   JUMP_CHARGE_TIME,
+  JUMP_VELOCITY_MAX,
+  JUMP_VELOCITY_MIN,
   MAX_TOUCHES,
   MatchPhase,
   NET_PLAYER_GAP,
@@ -47,9 +49,14 @@ const MIN_ATTACK_TICKS = 24;
 const SPIKE_JUMP_LEAD = 0.3;
 /** A spiker starts charging the jump only this close to the take-off spot (it keeps running in). */
 const SPIKE_CHARGE_MAX_DISTANCE = 2;
-/** Bots charge most of the jump for attacks and blocks (about 1.45 m and 1.4 m high). */
+/** Attackers charge most of the jump (about 1.9 m high). */
 const ATTACK_JUMP_POWER = 0.85;
-const BLOCK_JUMP_POWER = 0.8;
+/**
+ * Blockers take off at this speed (about 1.65 m high), whatever the jump range: their timing is tuned
+ * for it, and a higher block goes up past the ball.
+ */
+const BLOCK_JUMP_VELOCITY = 8.3;
+const BLOCK_JUMP_POWER = (BLOCK_JUMP_VELOCITY - JUMP_VELOCITY_MIN) / (JUMP_VELOCITY_MAX - JUMP_VELOCITY_MIN);
 /** Spike and jump serve power: a random swing in this range, and a weak one when tired. */
 const SWING_POWER_MIN = 0.45;
 const SWING_POWER_RANDOM = 0.5;

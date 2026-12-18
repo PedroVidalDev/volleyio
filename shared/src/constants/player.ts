@@ -15,9 +15,9 @@ export const SPIKE_CHARGE_TIME = 0.4;
 export const SET_CHARGE_TIME = 0.7;
 export const EXHAUSTED_MAX_POWER = 0.25;
 
-/** Take-off speed from the weakest to the fullest jump (about 0.75 m to 1.9 m high). */
+/** Take-off speed from the weakest to the fullest jump (about 0.75 m to 2.2 m high). */
 export const JUMP_VELOCITY_MIN = 5.6;
-export const JUMP_VELOCITY_MAX = 9;
+export const JUMP_VELOCITY_MAX = 9.6;
 
 /** Action windows (seconds) — how long a hit zone stays active after the button press. */
 export const BUMP_ACTIVE_TIME = 0.3;
