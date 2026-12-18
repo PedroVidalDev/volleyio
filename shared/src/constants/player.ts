@@ -15,9 +15,9 @@ export const SPIKE_CHARGE_TIME = 0.4;
 export const SET_CHARGE_TIME = 0.7;
 export const EXHAUSTED_MAX_POWER = 0.25;
 
-/** Take-off speed from the weakest to the fullest jump (about 0.75 m to 1.6 m high). */
+/** Take-off speed from the weakest to the fullest jump (about 0.75 m to 1.9 m high). */
 export const JUMP_VELOCITY_MIN = 5.6;
-export const JUMP_VELOCITY_MAX = 8.2;
+export const JUMP_VELOCITY_MAX = 9;
 
 /** Action windows (seconds) — how long a hit zone stays active after the button press. */
 export const BUMP_ACTIVE_TIME = 0.3;
@@ -54,7 +54,7 @@ export const DIG_APEX = 4.2;
 export const DIG_MAX_DISTANCE = 8;
 /** Spike speed from the weakest to the fullest swing. */
 export const SPIKE_SPEED_MIN = 12;
-export const SPIKE_SPEED_MAX = 22;
+export const SPIKE_SPEED_MAX = 26;
 export const SPIKE_MIN_DISTANCE = 1.5;
 export const SPIKE_MAX_DISTANCE = 18;
 export const BLOCK_REBOUND_BASE = 3;
@@ -73,7 +73,7 @@ export const SHANK_MAX_ANGLE = 1.3;
 export const SHANK_MAX_STRETCH = 0.5;
 /** Set arc height from the weakest to the fullest charge. */
 export const SET_APEX_MIN = 3.6;
-export const SET_APEX_MAX = 7.6;
+export const SET_APEX_MAX = 8.4;
 export const SET_MAX_DISTANCE = 9;
 
 /** Serve. */
@@ -82,4 +82,4 @@ export const TOSS_FORWARD_SPEED = 0.35;
 export const FLOAT_SERVE_APEX = 4.3;
 /** Jump serve speed from the weakest to the fullest swing. */
 export const JUMP_SERVE_SPEED_MIN = 12;
-export const JUMP_SERVE_SPEED_MAX = 18;
+export const JUMP_SERVE_SPEED_MAX = 21;
