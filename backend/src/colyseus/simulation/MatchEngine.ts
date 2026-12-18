@@ -1,4 +1,5 @@
 import {
+  BALL_RADIUS,
   BallEvent,
   BallMode,
   DEFAULT_TEAM_SIZE,
@@ -40,6 +41,7 @@ import {
   teamSide,
   teleportPlayer,
   yawTowardNet,
+  type BallSim,
   type PlayerInput,
   type Point2,
   type TeamLayout,
@@ -100,6 +102,11 @@ export class MatchEngine {
   winnerTeam: number = NO_TEAM;
   /** Increments whenever the ball trajectory changes discontinuously (touch, toss, net, reset). */
   ballVersion = 0;
+  /**
+   * Drills (tutorial): the owner runs play with holdPlay, startServe and launchBall. A point ends
+   * the play but keeps no score and never rotates, and no rally starts by itself.
+   */
+  drills = false;
 
   private readonly bots = new BotAI(this);
   private readonly idleInput = createInput();
@@ -172,6 +179,59 @@ export class MatchEngine {
     this.startRally();
   }
 
+  /** Drills: no play running, the ball resting on the floor at (x, z). */
+  holdPlay(x: number, z: number): void {
+    this.endPossession();
+    this.phase = MatchPhase.Waiting;
+    this.phaseTime = 0;
+    this.killBall();
+    this.ball.x = x;
+    this.ball.y = BALL_RADIUS;
+    this.ball.z = z;
+  }
+
+  /** Drills: `playerId` serves from their service spot, ball in hand; nobody else moves. */
+  startServe(playerId: string): void {
+    const server = this.getPlayer(playerId);
+    if (!server) return;
+    this.endPossession();
+    this.phase = MatchPhase.PreServe;
+    this.phaseTime = 0;
+    this.servingTeam = server.team;
+    this.serverId = server.id;
+    const side = server.sim.side;
+    const pos = servePosition(side, this.spot);
+    teleportPlayer(server.sim, pos.x, pos.z, yawTowardNet(side));
+    server.sim.serveState = ServeState.Holding;
+    this.ball.mode = BallMode.Held;
+    this.placeBallInServerHand();
+    this.ballVersion++;
+  }
+
+  /**
+   * Drills: puts the ball in flight from `from` (position and velocity), as if `touchTeam` had
+   * already touched it `touchCount` times (NO_TEAM and 0 for a ball nobody played yet).
+   */
+  launchBall(from: Omit<BallSim, 'mode'>, touchTeam: number, touchCount: number): void {
+    this.endPossession();
+    this.touchTeam = touchTeam;
+    this.touchCount = touchCount;
+    this.lastTouchTeam = touchTeam;
+    this.phase = MatchPhase.Rally;
+    this.phaseTime = 0;
+    const ball = this.ball;
+    ball.mode = BallMode.Flight;
+    ball.x = from.x;
+    ball.y = from.y;
+    ball.z = from.z;
+    ball.vx = from.vx;
+    ball.vy = from.vy;
+    ball.vz = from.vz;
+    this.ballVersion++;
+    // Bots plan from the predicted trajectory: it must match the new ball before the next tick.
+    predictTrajectory(this.ball, this.trajectory);
+  }
+
   step(): void {
     if (this.paused) return;
     this.tick++;
@@ -190,6 +250,7 @@ export class MatchEngine {
   }
 
   private updatePhase(): void {
+    if (this.drills) return;
     if (this.phase === MatchPhase.Waiting && this.phaseTime >= MATCH_START_DELAY_SECONDS) {
       this.phase = MatchPhase.PreServe;
       this.phaseTime = 0;
@@ -412,14 +473,18 @@ export class MatchEngine {
 
   private awardPoint(team: Team, reason: PointReason, culprit?: EnginePlayer): void {
     if (this.phase !== MatchPhase.Rally) return;
-    this.score[team]++;
     this.lastPointTeam = team;
     this.pointReason = reason;
     this.phase = MatchPhase.PointScored;
     this.phaseTime = 0;
     this.serveInProgress = false;
     for (const p of this.players) p.sim.serveState = ServeState.None;
+    if (!this.drills) this.scorePoint(team);
+    this.listener.onPoint?.(team, reason, culprit);
+  }
 
+  private scorePoint(team: Team): void {
+    this.score[team]++;
     if (team !== this.servingTeam) {
       this.rotate(team);
       this.servingTeam = team;
@@ -428,7 +493,6 @@ export class MatchEngine {
     if (this.score[team] >= POINTS_TO_WIN && this.score[team] - this.score[other] >= WIN_BY) {
       this.winnerTeam = team;
     }
-    this.listener.onPoint?.(team, reason, culprit);
   }
 
   /** Stops the ball where it is; it stays visible on the floor until the next rally. */
@@ -449,13 +513,7 @@ export class MatchEngine {
   private startRally(): void {
     this.phase = MatchPhase.PreServe;
     this.phaseTime = 0;
-    this.touchTeam = NO_TEAM;
-    this.touchCount = 0;
-    this.lastToucherId = '';
-    this.lastTouchTeam = NO_TEAM;
-    this.lastTouchWasBlock = false;
-    this.serveInProgress = false;
-    this.ballFromServe = false;
+    this.endPossession();
 
     const server = this.players.find((p) => p.team === this.servingTeam && p.slot === this.layout.serverSlot);
     this.serverId = server?.id ?? '';
@@ -469,5 +527,18 @@ export class MatchEngine {
     this.ball.mode = BallMode.Held;
     this.placeBallInServerHand();
     this.ballVersion++;
+  }
+
+  /** Clears who touched the ball and any serve, before a new play. */
+  private endPossession(): void {
+    this.touchTeam = NO_TEAM;
+    this.touchCount = 0;
+    this.lastToucherId = '';
+    this.lastTouchTeam = NO_TEAM;
+    this.lastTouchWasBlock = false;
+    this.serveInProgress = false;
+    this.ballFromServe = false;
+    this.serverId = '';
+    for (const p of this.players) p.sim.serveState = ServeState.None;
   }
 }
