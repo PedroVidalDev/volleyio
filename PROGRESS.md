@@ -94,6 +94,11 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 
 ### 3. Frontend
 
+- **Tutorial "Como jogar":**
+  - `TutorialModal` (`pages/Lobby/components/`): uma aba por fundamento, na ordem saque, recepção, peixinho, levantamento, bloqueio e corte (as setas do teclado trocam de aba). Cada lição traz para que serve, as teclas de cada jeito de fazer (`Kbd`, o mesmo visual da lista de controles) e uma dica. Os textos seguem as regras do jogo: o saque viagem mirado perto da rede para nela, o bloqueio não conta como toque e não pega saque, ninguém toca duas vezes seguidas, e o peixinho não sai com pouca estamina.
+  - A última lição oferece **Treinar com bots** (abre o treino do lobby; fora da sala privada) e **Bora jogar!**.
+  - `TutorialContext`: o tutorial começa aberto enquanto o navegador não o viu e grava `volleyio@tutorialSeen` (`storage/tutorial.ts`) ao fechar (X, Esc, clique fora ou um dos botões finais). Sem localStorage disponível, conta como visto, para não reabrir a cada visita. O lobby só lê `open`, e o botão **Tutorial: como jogar**, abaixo do código da sala, reabre.
+  - `Modal` ganhou `size` (`md` padrão, `lg` para o tutorial).
 - **Convidados:**
   - Página `Guest/` (`/guest`, dentro do `AuthShell`): nome, o que o convidado pode jogar e o que só conta tem. O login ganhou o botão "Entrar como convidado".
   - `AuthContext` tem `guest` ao lado de `user` (um dos dois é nulo) e `loginAsGuest`. O token de convidado fica no mesmo `volleyio@token`. Ao abrir o jogo, `decodeGuest` (`storage/authToken.ts`) lê o token sem chamar o servidor, já que as salas verificam o token. O nome é decodificado como UTF-8, para acentos funcionarem, e um token vencido cai no fluxo normal de sessão inválida.
@@ -148,6 +153,11 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - fim da partida rápida (`MatchOverOverlay/components/RankResultPanel`): PDL ganho ou perdido com a explicação ("Vitória +20 · Boa atuação +4"), barra e contador correndo (o contador escreve direto no DOM a cada quadro, sem re-render) e as estatísticas do jogador;
   - mudança de divisão (`RankChangeStage`, em portal no `body`): promoção com raios dourados girando, o emblema antigo estourando, o novo pousando com brilho e faíscas; rebaixamento com a tela escurecendo, cinzas caindo, o emblema tremendo, perdendo a cor, rachando e caindo, e o novo surgindo apagado sob "REBAIXADO". Fecha sozinha ou com um clique;
   - sons `rankUp` (fanfarra) e `rankDown` (sino fúnebre tocando três vezes, cada vez mais grave), sincronizados com as cenas. O ruído procedural agora repete o buffer em sons longos.
+
+### Validação da iteração do tutorial
+
+- frontend: typecheck + lint + 16 testes (novos: `storage/tutorial` com storage bloqueado; troca de aba pelas setas) + build.
+- **Navegador** (Chrome headless, 12 verificações): o tutorial abre sozinho na primeira entrada de um convidado e de uma conta; as 6 abas estão na ordem pedida; as setas trocam de aba dando a volta; "Próximo" chega ao Corte; "Treinar com bots" fecha e abre o treino; a chave fica `true` no localStorage; depois de recarregar, não abre de novo; o botão do lobby reabre na primeira lição; Esc e X fecham. Sem erros no console.
 
 ### Validação da iteração de convidados
 
