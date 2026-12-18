@@ -1,4 +1,4 @@
-import { Client, type Room } from '@colyseus/sdk';
+import { Client, ErrorCode, MatchMakeError, type Room } from '@colyseus/sdk';
 import {
   ROOM_NAME,
   RoomMode,
@@ -8,7 +8,7 @@ import {
   type TeamSize,
 } from '@volleyio/shared';
 
-import { SERVER_URL } from '@/services/client';
+import { OFFLINE_MESSAGE, SERVER_URL } from '@/services/client';
 import { getToken } from '@/storage/authToken';
 
 let client: Client | undefined;
@@ -58,12 +58,18 @@ export function joinShowcaseRoom(): Promise<MatchRoom> {
   return getClient().joinOrCreate(ROOM_NAME, options) as Promise<unknown> as Promise<MatchRoom>;
 }
 
-/** Friendly message for a failed create/join. */
+/**
+ * Message for a failed create/join, always written for the player. Only our rooms' own refusals
+ * (an HTTP 4xx status, in Portuguese) are shown as they come; Colyseus' errors (codes 520+ and
+ * 4000+, in English) and network failures get a message of ours.
+ */
 export function describeRoomError(reason: unknown): string {
-  const message = reason instanceof Error ? reason.message : '';
-  if (/not found/i.test(message)) return 'Sala não encontrada. Confira o código.';
-  if (/locked|full/i.test(message)) return 'A partida dessa sala já começou ou ela está cheia.';
-  if (/fetch|network|ECONNREFUSED/i.test(message) || message === '')
-    return 'Não foi possível conectar ao servidor. Verifique se o backend está rodando.';
-  return message;
+  if (!(reason instanceof MatchMakeError) || typeof reason.code !== 'number') return OFFLINE_MESSAGE;
+  if (reason.code >= 400 && reason.code < 500) return reason.message;
+  if (reason.code === ErrorCode.MATCHMAKE_INVALID_ROOM_ID) {
+    return /locked/i.test(reason.message)
+      ? 'A partida dessa sala já começou ou ela está cheia.'
+      : 'Sala não encontrada. Confira o código.';
+  }
+  return 'Não foi possível entrar na partida. Tente de novo em instantes.';
 }
