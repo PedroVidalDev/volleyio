@@ -2,6 +2,7 @@ import { STAMINA_MAX } from '@volleyio/shared';
 
 import { PlayerState, type VolleyState } from '../schemas/VolleyState.js';
 import type { MatchEngine } from '../simulation/MatchEngine.js';
+import type { TutorialDirector } from '../simulation/TutorialDirector.js';
 import type { EnginePlayer } from '../simulation/types.js';
 
 export function createPlayerState(player: EnginePlayer): PlayerState {
@@ -54,4 +55,11 @@ export function syncStateFromEngine(state: VolleyState, engine: MatchEngine): vo
     view.action = sim.action;
     view.stamina = Math.round((sim.stamina / STAMINA_MAX) * 100);
   }
+}
+
+/** Tutorial progress, for the client's prompt card and checklist. */
+export function syncTutorialState(state: VolleyState, tutorial: TutorialDirector): void {
+  state.tutorialStep = tutorial.step;
+  state.tutorialStepDone = tutorial.stepDone;
+  state.tutorialMiss = tutorial.miss;
 }

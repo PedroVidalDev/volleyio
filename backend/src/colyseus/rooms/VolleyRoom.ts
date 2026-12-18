@@ -26,10 +26,11 @@ import { RankService } from '../../rank/services/rank.service.js';
 import { BallState, VolleyState } from '../schemas/VolleyState.js';
 import { MatchEngine } from '../simulation/MatchEngine.js';
 import { MatchStats } from '../simulation/MatchStats.js';
+import { TutorialDirector } from '../simulation/TutorialDirector.js';
 import type { EnginePlayer } from '../simulation/types.js';
 import { PlayerActivity } from '../social/PlayerActivity.js';
 import { generateRoomCode } from '../utils/roomCode.js';
-import { createPlayerState, syncStateFromEngine } from '../utils/stateSync.js';
+import { createPlayerState, syncStateFromEngine, syncTutorialState } from '../utils/stateSync.js';
 
 /**
  * State patches and self-state go out from the simulation loop every 2 ticks (30Hz), instead of
@@ -45,8 +46,16 @@ const MAX_SHOWCASE_ROOMS = 4;
 const SHOWCASE_RESTART_SECONDS = 6;
 /** Quick match: players who have not joined by then are replaced by bots. */
 const PUBLIC_JOIN_TIMEOUT_MS = 12_000;
+/** The tutorial seats one opponent; in the 2v2 layout every slot is in the front row, so it attacks. */
+const TUTORIAL_TEAM_SIZE: TeamSize = 2;
 const BOT_NAMES = ['Ace', 'Spike', 'Dig', 'Block', 'Libero', 'Smash', 'Tip', 'Pancake'];
 const ROOM_MODES: readonly string[] = Object.values(RoomMode);
+
+/** The showcase is always 4v4 and the tutorial 2v2; the other modes take the requested format. */
+function roomTeamSize(mode: RoomMode, requested: unknown): TeamSize {
+  if (mode === RoomMode.Tutorial) return TUTORIAL_TEAM_SIZE;
+  return mode !== RoomMode.Showcase && isTeamSize(requested) ? requested : DEFAULT_TEAM_SIZE;
+}
 
 /** Who may join a quick-match room, and on which team (decided by the social room's matchmaker). */
 export interface PublicSeat {
@@ -68,8 +77,9 @@ function requestedMode(options: unknown): unknown {
 }
 
 /**
- * Authoritative 2v2/3v3/4v4 room in one of four modes:
+ * Authoritative 2v2/3v3/4v4 room in one of five modes:
  * - Training: one human + bots vs bots, starts at once, can be paused.
+ * - Tutorial: one human alone on the court, playing the drills of a TutorialDirector. Pausable.
  * - Private: joined by code; humans pick teams in a waiting phase until the host starts, then
  *   bots fill the empty slots (and take over players who leave mid-match).
  * - Public (quick match): created by the matchmaker for the players it found; only they can join,
@@ -86,9 +96,15 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
     onTouch: (player, kind, isServe) => {
       this.stats.onTouch(player, kind, isServe);
       this.broadcastTouch(player, kind);
+      this.tutorial?.onTouch(player, kind, isServe);
     },
-    onPoint: (team, reason, culprit) => this.stats.onPoint(team, reason, this.engine.players, culprit),
+    onPoint: (team, reason, culprit) => {
+      this.stats.onPoint(team, reason, this.engine.players, culprit);
+      this.tutorial?.onPoint(team);
+    },
   });
+  /** Tutorial mode, once its player is seated. */
+  private tutorial?: TutorialDirector;
   private readonly touchEvent: TouchEvent = { tick: 0, kind: 0, team: 0, x: 0, y: 0, z: 0 };
   private mode: RoomMode = RoomMode.Training;
   private ticksSinceSend = 0;
@@ -126,15 +142,17 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
     state.hostId = '';
     state.started = false;
     state.ranked = false;
+    state.tutorialStep = 0;
+    state.tutorialStepDone = false;
+    state.tutorialMiss = 0;
     this.state = state;
-    // The showcase is always 4v4; the other modes take the requested format.
-    const teamSize = mode !== RoomMode.Showcase && isTeamSize(options.teamSize) ? options.teamSize : DEFAULT_TEAM_SIZE;
+    const teamSize = roomTeamSize(mode, options.teamSize);
     this.setTeamSize(teamSize);
     // Schema fields have no defaults: fill tick, phase, scores... before anyone can see the state
     // (quick-match players watch the court before the match starts).
     syncStateFromEngine(state, this.engine);
 
-    if (mode === RoomMode.Training) {
+    if (mode === RoomMode.Training || mode === RoomMode.Tutorial) {
       this.maxClients = 1;
       void this.setPrivate(true);
     } else if (mode === RoomMode.Private) {
@@ -185,7 +203,8 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
       this.seated.delete(id);
       this.activity.leave(playerId);
     }
-    if (this.mode === RoomMode.Training || this.mode === RoomMode.Showcase) {
+    if (this.mode === RoomMode.Training || this.mode === RoomMode.Tutorial || this.mode === RoomMode.Showcase) {
+      this.tutorial = undefined;
       this.engine.removePlayer(id);
       this.state.players.delete(id);
       return;
@@ -236,6 +255,15 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
       return;
     }
 
+    if (this.mode === RoomMode.Tutorial) {
+      this.addHuman(sessionId, player.name, Team.A, 0);
+      const attacker = this.addBot(Team.B, 0);
+      this.tutorial = new TutorialDirector(this.engine, sessionId, attacker.id);
+      this.tutorial.start();
+      this.state.started = true;
+      return;
+    }
+
     if (this.mode === RoomMode.Public) {
       const seat = this.expectedSeats.get(player.id);
       if (seat === undefined || this.state.started) throw new ServerError(403, 'Essa partida já começou ou não é sua.');
@@ -275,8 +303,9 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
       if (isInputBatch(payload)) this.engine.enqueueInputs(client.sessionId, payload);
     });
     this.onMessage(ClientMessage.TrainingPause, (_client, paused: unknown) => {
-      if (this.mode === RoomMode.Training) this.engine.paused = paused === true;
+      if (this.mode === RoomMode.Training || this.mode === RoomMode.Tutorial) this.engine.paused = paused === true;
     });
+    this.onMessage(ClientMessage.TutorialSkip, () => this.tutorial?.skip());
     this.onMessage(ClientMessage.TrainingResetPoint, () => {
       if (this.mode === RoomMode.Training) this.engine.resetPoint();
     });
@@ -349,13 +378,16 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
 
   private fillWithBots(): void {
     for (const team of [Team.A, Team.B]) {
-      for (let slot = this.freeSlot(team); slot !== undefined; slot = this.freeSlot(team)) {
-        const id = `bot-${this.botCount}`;
-        const bot = this.engine.addPlayer(id, BOT_NAMES[this.botCount % BOT_NAMES.length], team, true, slot);
-        this.state.players.set(id, createPlayerState(bot));
-        this.botCount++;
-      }
+      for (let slot = this.freeSlot(team); slot !== undefined; slot = this.freeSlot(team)) this.addBot(team, slot);
     }
+  }
+
+  private addBot(team: Team, slot: number): EnginePlayer {
+    const id = `bot-${this.botCount}`;
+    const bot = this.engine.addPlayer(id, BOT_NAMES[this.botCount % BOT_NAMES.length], team, true, slot);
+    this.state.players.set(id, createPlayerState(bot));
+    this.botCount++;
+    return bot;
   }
 
   private startMatch(): void {
@@ -368,6 +400,10 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
   private update(): void {
     if (this.state.started) {
       this.engine.step();
+      if (this.tutorial) {
+        this.tutorial.update();
+        syncTutorialState(this.state, this.tutorial);
+      }
       syncStateFromEngine(this.state, this.engine);
       if (this.mode === RoomMode.Public && this.engine.phase === MatchPhase.MatchOver) this.recordRankedResults();
       const showcaseOver = this.mode === RoomMode.Showcase && this.engine.phase === MatchPhase.MatchOver;
