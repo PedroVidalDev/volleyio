@@ -21,7 +21,7 @@ import { SocialPanel } from './components/SocialPanel';
 import { SocialToasts } from './components/SocialToasts';
 import { TrainingPanel } from './components/TrainingPanel';
 import { TutorialButton } from './components/TutorialButton';
-import { TutorialModal } from './components/TutorialModal';
+import { TutorialInvite } from './components/TutorialInvite';
 import { BACKGROUND_FRAME_SHIFT } from './consts';
 import { trainingSubtitle } from './helpers';
 import { useLobby } from './hooks/useLobby';
@@ -54,10 +54,9 @@ export const Lobby = () => {
     closeTraining,
     startTraining,
     closeRoom,
-    tutorialOpen,
-    openTutorial,
-    closeTutorial,
-    practiceAfterTutorial,
+    tutorialInviteOpen,
+    dismissTutorialInvite,
+    startTutorial,
   } = useLobby();
 
   return (
@@ -120,7 +119,7 @@ export const Lobby = () => {
                 onClick={openTraining}
               />
               <PrivateRoomPanel teamSize={teamSize} />
-              <TutorialButton onClick={openTutorial} />
+              <TutorialButton onClick={startTutorial} />
               {guest && (
                 // Friends and the ranked ladder need an account.
                 <div className="flex items-center gap-3 rounded-2xl bg-ink/5 py-2.5 pr-2.5 pl-4">
@@ -154,7 +153,10 @@ export const Lobby = () => {
       <SocialToasts />
 
       {profileOpen && user && <ProfileModal onClose={closeProfile} />}
-      {tutorialOpen && <TutorialModal onClose={closeTutorial} onPractice={practiceAfterTutorial} />}
+      {tutorialInviteOpen && (
+        // Inside a private room the invitation only points to the lobby menu: starting would leave the room.
+        <TutorialInvite onClose={dismissTutorialInvite} onStart={roomCode ? undefined : startTutorial} />
+      )}
       {soundOpen && (
         <Modal title="Som" onClose={closeSound} placement="top-right">
           <AudioSettingsPanel settings={audioSettings} onChange={updateAudioSettings} />

@@ -20,7 +20,7 @@ export function useLobby() {
   const navigate = useNavigate();
   const { user, guest, logout, refreshUser } = useAuthContext();
   const { settings: audioSettings, updateSettings: updateAudioSettings } = useAudioSettingsContext();
-  // Open by itself on the first lobby visit in this browser, account or guest.
+  // Invites to the tutorial on the first lobby visit in this browser, account or guest.
   const tutorial = useTutorialContext();
   const [profileOpen, setProfileOpen] = useState(false);
   const [soundOpen, setSoundOpen] = useState(false);
@@ -81,16 +81,12 @@ export function useLobby() {
     roomCode,
     openTraining: () => setTrainingOpen(true),
     closeTraining: () => setTrainingOpen(false),
-    tutorialOpen: tutorial.open,
-    openTutorial: tutorial.openTutorial,
-    closeTutorial: tutorial.closeTutorial,
-    /** Last lesson of the tutorial: straight to the training setup (not offered inside a private room). */
-    practiceAfterTutorial: roomCode
-      ? undefined
-      : () => {
-          tutorial.closeTutorial();
-          setTrainingOpen(true);
-        },
+    tutorialInviteOpen: tutorial.inviteOpen,
+    dismissTutorialInvite: tutorial.dismissInvite,
+    startTutorial: () => {
+      tutorial.dismissInvite();
+      navigate('/tutorial', { state: AUTO_START_STATE });
+    },
     startTraining: () => navigate(`/training?size=${teamSize}`, { state: AUTO_START_STATE }),
     closeRoom: () => navigate('/', { replace: true }),
   };

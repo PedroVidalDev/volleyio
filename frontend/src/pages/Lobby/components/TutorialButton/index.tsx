@@ -2,7 +2,7 @@ import { ChevronRight, GraduationCap } from 'lucide-react';
 
 import type { TutorialButtonProps } from './types';
 
-/** Lighter lobby entry for the tutorial, under the room code form. */
+/** Lighter lobby entry for the interactive tutorial, under the room code form. */
 export const TutorialButton = ({ onClick }: TutorialButtonProps) => (
   <button
     type="button"
@@ -14,7 +14,9 @@ export const TutorialButton = ({ onClick }: TutorialButtonProps) => (
     </span>
     <span className="min-w-0 flex-1">
       <span className="block font-display leading-tight font-semibold text-ink">Tutorial: como jogar</span>
-      <span className="block text-xs text-ink-muted">Saque, recepção, peixinho, levantamento, bloqueio e corte</span>
+      <span className="block text-xs text-ink-muted">
+        Na quadra: saque, recepção, peixinho, levantamento, bloqueio e corte
+      </span>
     </span>
     <ChevronRight className="h-5 w-5 shrink-0 text-ink/40 transition group-hover:translate-x-1 group-hover:text-ink" />
   </button>

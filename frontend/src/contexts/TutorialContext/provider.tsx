@@ -5,19 +5,15 @@ import { hasSeenTutorial, markTutorialSeen } from '@/storage/tutorial';
 import { TutorialContext } from '.';
 import type { TutorialContextValue, TutorialProviderProps } from './types';
 
-/** The how-to-play tutorial: open on the first lobby visit (account or guest), then on request. */
+/** The invitation to the interactive tutorial: open on the first lobby visit (account or guest) only. */
 export const TutorialProvider = ({ children }: TutorialProviderProps) => {
-  const [open, setOpen] = useState(() => !hasSeenTutorial());
+  const [inviteOpen, setInviteOpen] = useState(() => !hasSeenTutorial());
 
-  const openTutorial = useCallback(() => setOpen(true), []);
-  const closeTutorial = useCallback(() => {
+  const dismissInvite = useCallback(() => {
     markTutorialSeen();
-    setOpen(false);
+    setInviteOpen(false);
   }, []);
 
-  const value = useMemo<TutorialContextValue>(
-    () => ({ open, openTutorial, closeTutorial }),
-    [open, openTutorial, closeTutorial],
-  );
+  const value = useMemo<TutorialContextValue>(() => ({ inviteOpen, dismissInvite }), [inviteOpen, dismissInvite]);
   return <TutorialContext.Provider value={value}>{children}</TutorialContext.Provider>;
 };

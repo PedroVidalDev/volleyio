@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 
 export interface TutorialContextValue {
-  /** Starts open until this browser has seen the tutorial once; the lobby shows it while open. */
-  open: boolean;
-  openTutorial(): void;
-  /** Closes it and remembers it was seen, so it no longer opens by itself. */
-  closeTutorial(): void;
+  /** Open until this browser has answered the tutorial invitation once; the lobby shows it while open. */
+  inviteOpen: boolean;
+  /** Closes the invitation (to start the tutorial or not) and remembers it, so it no longer opens. */
+  dismissInvite(): void;
 }
 
 export interface TutorialProviderProps {
