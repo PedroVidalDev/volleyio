@@ -9,5 +9,5 @@ export function sendError(res: Response, error: unknown): void {
     return;
   }
   console.error(error);
-  res.status(500).json({ message: 'Erro interno do servidor.' });
+  res.status(500).json({ message: 'Algo deu errado do nosso lado. Tente de novo em instantes.' });
 }

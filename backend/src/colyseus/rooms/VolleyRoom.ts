@@ -132,7 +132,7 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
 
   onCreate(options: JoinOptions): void {
     const mode = options?.mode;
-    if (!ROOM_MODES.includes(mode)) throw new ServerError(400, 'Modo de sala inválido.');
+    if (!ROOM_MODES.includes(mode)) throw new ServerError(400, 'Esse modo de jogo não está disponível agora.');
     this.mode = mode;
 
     const state = new VolleyState();
@@ -166,7 +166,8 @@ export class VolleyRoom extends Room<{ state: VolleyState }> {
       this.maxClients = teamSize * 2;
       void this.setPrivate(true);
     } else {
-      if (showcaseRooms >= MAX_SHOWCASE_ROOMS) throw new ServerError(503, 'Muitas partidas de vitrine abertas.');
+      if (showcaseRooms >= MAX_SHOWCASE_ROOMS)
+        throw new ServerError(503, 'Muitas partidas abertas agora. Tente de novo em instantes.');
       showcaseRooms++;
       this.countedAsShowcase = true;
       this.maxClients = SHOWCASE_MAX_CLIENTS;
