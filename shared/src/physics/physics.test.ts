@@ -1,20 +1,47 @@
 import { describe, expect, it } from 'vitest';
 
 import { FIXED_DT, PLAYER_GRAVITY } from '../constants/physics.js';
-import { DIVE_COST, JUMP_VELOCITY } from '../constants/player.js';
+import {
+  DIVE_COST,
+  JUMP_CHARGE_TIME,
+  JUMP_VELOCITY_MAX,
+  JUMP_VELOCITY_MIN,
+  SET_CHARGE_TIME,
+} from '../constants/player.js';
 import { NET_PLAYER_GAP } from '../constants/court.js';
 import { BallEvent, BallMode } from '../types/ball.js';
 import { HitKind } from '../types/hit.js';
 import { Buttons, type PlayerInput } from '../types/input.js';
-import { PlayerAction } from '../types/player.js';
+import { ChargeKind, PlayerAction, type PlayerSim } from '../types/player.js';
 import { decodeInput, decodeSelfState, encodeSelfState } from '../protocol/wire.js';
 import { createBall, stepBall } from './ball.js';
-import { applyHit } from './hits.js';
-import { createPlayerSim, stepPlayer } from './player.js';
+import { activeHitKind, applyHit } from './hits.js';
+import { chargePower, createPlayerSim, stepPlayer } from './player.js';
 import { createTrajectory, predictTrajectory } from './trajectory.js';
 
 function input(partial: Partial<PlayerInput> = {}): PlayerInput {
   return { seq: 0, mx: 0, mz: 0, ax: 0, az: 5, buttons: 0, ...partial };
+}
+
+/** Holds `button` for `ticks` ticks, then lets go (the release tick fires the action). */
+function holdAndRelease(p: PlayerSim, button: number, ticks: number): void {
+  for (let i = 0; i < ticks; i++) stepPlayer(p, input({ buttons: button }), FIXED_DT);
+  stepPlayer(p, input(), FIXED_DT);
+}
+
+function apexOfJump(chargeTicks: number): number {
+  const p = createPlayerSim(-1);
+  holdAndRelease(p, Buttons.JumpHeld, chargeTicks);
+  let max = p.y;
+  for (let i = 0; i < 90; i++) {
+    stepPlayer(p, input(), FIXED_DT);
+    max = Math.max(max, p.y);
+  }
+  return max;
+}
+
+function horizontalSpeed(ball: { vx: number; vz: number }): number {
+  return Math.hypot(ball.vx, ball.vz);
 }
 
 describe('ball hits', () => {
@@ -41,6 +68,33 @@ describe('ball hits', () => {
     expect(trajectory.landZ).toBeLessThan(7);
   });
 
+  it('a fuller spike drives the ball faster to the same spot', () => {
+    const speed = (power: number): number => {
+      const ball = createBall();
+      Object.assign(ball, { x: 0, y: 3.4, z: -1, mode: BallMode.Flight });
+      const player = createPlayerSim(-1);
+      Object.assign(player, { x: 0, y: 1.2, z: -1.3, aimX: 1, aimZ: 7, power });
+      applyHit(ball, player, HitKind.Spike, false, 0);
+      return horizontalSpeed(ball);
+    };
+    expect(speed(1)).toBeGreaterThan(speed(0) * 1.5);
+  });
+
+  it('a fuller set goes higher and still lands on the aim point', () => {
+    const apex = (power: number): number => {
+      const ball = createBall();
+      Object.assign(ball, { x: 1, y: 2, z: -2, mode: BallMode.Flight });
+      const player = createPlayerSim(-1);
+      Object.assign(player, { x: 1, z: -2.3, aimX: -2.5, aimZ: -0.9, power });
+      applyHit(ball, player, HitKind.Set, false, 0);
+      const trajectory = predictTrajectory(ball, createTrajectory());
+      expect(trajectory.landX).toBeCloseTo(-2.5, 1);
+      expect(trajectory.landZ).toBeCloseTo(-0.9, 1);
+      return Math.max(...trajectory.ys.subarray(0, trajectory.count));
+    };
+    expect(apex(1)).toBeGreaterThan(apex(0) + 3);
+  });
+
   it('a ball driven into the net bounces back to its own side', () => {
     const ball = createBall();
     Object.assign(ball, { x: 0, y: 1.5, z: -1, vx: 0, vy: 0, vz: 12, mode: BallMode.Flight });
@@ -53,21 +107,54 @@ describe('ball hits', () => {
 });
 
 describe('player movement', () => {
-  it('a tap jump reaches the expected apex and holding jumps higher', () => {
-    const apex = (held: boolean): number => {
+  it('the jump takes off on release, as high as the time Space was held', () => {
+    const p = createPlayerSim(-1);
+    for (let i = 0; i < 10; i++) stepPlayer(p, input({ buttons: Buttons.JumpHeld }), FIXED_DT);
+    expect(p.grounded).toBe(true);
+    expect(p.charge).toBe(ChargeKind.Jump);
+
+    const apex = (velocity: number): number => (velocity * velocity) / (2 * PLAYER_GRAVITY);
+    const tap = apexOfJump(1);
+    const full = apexOfJump(Math.ceil(JUMP_CHARGE_TIME / FIXED_DT) + 10);
+    expect(Math.abs(tap - apex(JUMP_VELOCITY_MIN))).toBeLessThan(0.1);
+    expect(Math.abs(full - apex(JUMP_VELOCITY_MAX))).toBeLessThan(0.1);
+    expect(apexOfJump(Math.round(JUMP_CHARGE_TIME / 2 / FIXED_DT))).toBeGreaterThan(tap + 0.3);
+  });
+
+  it('a stronger jump costs more stamina, and an exhausted player only gets a weak charge', () => {
+    const cost = (chargeTicks: number): number => {
       const p = createPlayerSim(-1);
-      let max = 0;
-      stepPlayer(p, input({ buttons: Buttons.JumpPressed | (held ? Buttons.JumpHeld : 0) }), FIXED_DT);
-      for (let i = 0; i < 90; i++) {
-        stepPlayer(p, input({ buttons: held ? Buttons.JumpHeld : 0 }), FIXED_DT);
-        max = Math.max(max, p.y);
-      }
-      return max;
+      holdAndRelease(p, Buttons.JumpHeld, chargeTicks);
+      return 100 - p.stamina;
     };
-    const tap = apex(false);
-    const analyticApex = (JUMP_VELOCITY * JUMP_VELOCITY) / (2 * PLAYER_GRAVITY);
-    expect(Math.abs(tap - analyticApex)).toBeLessThan(analyticApex * 0.1);
-    expect(apex(true)).toBeGreaterThan(tap + 0.3);
+    expect(cost(40)).toBeGreaterThan(cost(1) * 2);
+
+    const tired = createPlayerSim(-1);
+    tired.exhausted = true;
+    tired.stamina = 5;
+    for (let i = 0; i < 40; i++) stepPlayer(tired, input({ buttons: Buttons.JumpHeld }), FIXED_DT);
+    expect(chargePower(tired)).toBeLessThanOrEqual(0.25);
+  });
+
+  it('the spike charges in the air while the click is held and swings on release', () => {
+    const p = createPlayerSim(-1);
+    holdAndRelease(p, Buttons.JumpHeld, 20);
+    for (let i = 0; i < 12; i++) stepPlayer(p, input({ buttons: Buttons.PrimaryHeld }), FIXED_DT);
+    expect(p.charge).toBe(ChargeKind.Spike);
+    expect(p.action).toBe(PlayerAction.None);
+    stepPlayer(p, input(), FIXED_DT);
+    expect(p.action).toBe(PlayerAction.Spike);
+    expect(p.power).toBeGreaterThan(0.4);
+    expect(activeHitKind(p)).toBe(HitKind.Spike);
+  });
+
+  it('holding E charges a set on the ground, released as a set touch', () => {
+    const p = createPlayerSim(-1);
+    holdAndRelease(p, Buttons.SetHeld, Math.round(SET_CHARGE_TIME / FIXED_DT));
+    expect(p.grounded).toBe(true);
+    expect(p.action).toBe(PlayerAction.Set);
+    expect(p.power).toBeCloseTo(1, 1);
+    expect(activeHitKind(p)).toBe(HitKind.Set);
   });
 
   it('players can never cross the net', () => {
@@ -100,6 +187,9 @@ describe('wire protocol', () => {
       exhausted: true,
       action: PlayerAction.Spike,
       airActionUsed: true,
+      charge: ChargeKind.Spike,
+      chargeTime: 0.2,
+      power: 0.75,
     });
     const copy = createPlayerSim(-1);
     expect(decodeSelfState(encodeSelfState(77, p), copy)).toBe(77);
@@ -112,6 +202,6 @@ describe('wire protocol', () => {
     expect(decodeInput([1, 2, 3], out)).toBe(false);
     expect(decodeInput([-1, 0, 0, 0, 0, 0], out)).toBe(false);
     expect(decodeInput([5, 99, Number.NaN, 1e9, -1e9, 255], out)).toBe(true);
-    expect(out).toEqual({ seq: 5, mx: 1, mz: 0, ax: 40, az: -40, buttons: 31 });
+    expect(out).toEqual({ seq: 5, mx: 1, mz: 0, ax: 40, az: -40, buttons: 63 });
   });
 });

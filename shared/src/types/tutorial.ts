@@ -26,5 +26,7 @@ export const TutorialMiss = {
   SetTooFar: 3,
   /** Serve into the net, out, or a toss never hit. */
   ServeFault: 4,
+  /** Jumped without charging (Space released too soon). */
+  WeakJump: 5,
 } as const;
 export type TutorialMiss = (typeof TutorialMiss)[keyof typeof TutorialMiss];

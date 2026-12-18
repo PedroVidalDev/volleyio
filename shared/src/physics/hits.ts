@@ -16,17 +16,25 @@ import {
   DIVE_ACTIVE_TIME,
   DIVE_ZONE,
   FLOAT_SERVE_APEX,
-  JUMP_SERVE_SPEED,
+  JUMP_SERVE_SPEED_MAX,
+  JUMP_SERVE_SPEED_MIN,
+  SET_ACTIVE_TIME,
+  SET_APEX_MAX,
+  SET_APEX_MIN,
+  SET_MAX_DISTANCE,
+  SET_ZONE,
   SPIKE_ACTIVE_TIME,
   SPIKE_MAX_DISTANCE,
   SPIKE_MIN_DISTANCE,
-  SPIKE_SPEED,
+  SPIKE_SPEED_MAX,
+  SPIKE_SPEED_MIN,
   SPIKE_ZONE,
 } from '../constants/player.js';
 import type { BallSim } from '../types/ball.js';
 import { HitKind } from '../types/hit.js';
 import { PlayerAction, type PlayerSim } from '../types/player.js';
 import type { Point2 } from './court.js';
+import { lerp } from './math.js';
 
 const NET_CLEARANCE = 0.45;
 const APEX_STEP = 0.25;
@@ -38,6 +46,21 @@ const SERVE_MAX_DISTANCE = 22;
 const SERVE_MIN_DISTANCE = 4;
 
 const target: Point2 = { x: 0, z: 0 };
+
+/** Round hit zones (the block is a box, see hitZoneOverlap). */
+const ROUND_ZONES = {
+  [HitKind.Bump]: BUMP_ZONE,
+  [HitKind.Spike]: SPIKE_ZONE,
+  [HitKind.Dig]: DIVE_ZONE,
+  [HitKind.Set]: SET_ZONE,
+} as const;
+
+/** Horizontal speed of a spike, or of a jump serve, swung with `power` (0..1). */
+export function spikeSpeed(power: number, isServe: boolean): number {
+  return isServe
+    ? lerp(JUMP_SERVE_SPEED_MIN, JUMP_SERVE_SPEED_MAX, power)
+    : lerp(SPIKE_SPEED_MIN, SPIKE_SPEED_MAX, power);
+}
 
 /** Which contact the player's current action can produce right now, or -1 when none. */
 export function activeHitKind(p: PlayerSim): HitKind | -1 {
@@ -51,6 +74,8 @@ export function activeHitKind(p: PlayerSim): HitKind | -1 {
       return HitKind.Block;
     case PlayerAction.Dive:
       return p.actionTime < DIVE_ACTIVE_TIME ? HitKind.Dig : -1;
+    case PlayerAction.Set:
+      return p.actionTime < SET_ACTIVE_TIME ? HitKind.Set : -1;
     default:
       return -1;
   }
@@ -69,7 +94,7 @@ export function hitZoneOverlap(p: PlayerSim, kind: HitKind, bx: number, by: numb
     const worst = Math.max(dx, dy, dz);
     return worst <= 1 ? worst : -1;
   }
-  const zone = kind === HitKind.Bump ? BUMP_ZONE : kind === HitKind.Spike ? SPIKE_ZONE : DIVE_ZONE;
+  const zone = ROUND_ZONES[kind];
   const cx = p.x + Math.sin(p.yaw) * zone.forward;
   const cy = p.y + zone.up;
   const cz = p.z + Math.cos(p.yaw) * zone.forward;
@@ -80,7 +105,8 @@ export function hitZoneOverlap(p: PlayerSim, kind: HitKind, bx: number, by: numb
 
 /**
  * Applies the outgoing ball velocity for a contact, sending it toward the player's aim point.
- * `overlap` is the normalized zone overlap from hitZoneOverlap (only blocks use it).
+ * `overlap` is the normalized zone overlap from hitZoneOverlap (only blocks use it). Spikes and
+ * sets are as strong as the player's charged `power`.
  */
 export function applyHit(ball: BallSim, p: PlayerSim, kind: HitKind, isServe: boolean, overlap: number): void {
   switch (kind) {
@@ -100,7 +126,11 @@ export function applyHit(ball: BallSim, p: PlayerSim, kind: HitKind, isServe: bo
       return;
     case HitKind.Spike:
       clampTarget(ball, p, SPIKE_MIN_DISTANCE, SPIKE_MAX_DISTANCE);
-      applyDrive(ball, target.x, target.z, isServe ? JUMP_SERVE_SPEED : SPIKE_SPEED);
+      applyDrive(ball, target.x, target.z, spikeSpeed(p.power, isServe));
+      return;
+    case HitKind.Set:
+      clampTarget(ball, p, 0, SET_MAX_DISTANCE);
+      applyLob(ball, target.x, target.z, lerp(SET_APEX_MIN, SET_APEX_MAX, p.power));
       return;
     case HitKind.Block:
       if (overlap >= BLOCK_SOFT_THRESHOLD) applySoftBlock(ball, p);

@@ -17,12 +17,16 @@ import {
   DIVE_RECOVER_TIME,
   DIVE_SPEED,
   DIVE_TIME,
+  EXHAUSTED_MAX_POWER,
   GROUND_ACCEL,
   GROUND_DECEL,
-  JUMP_BOOST_ACCEL,
-  JUMP_BOOST_WINDOW,
-  JUMP_VELOCITY,
+  JUMP_CHARGE_TIME,
+  JUMP_VELOCITY_MAX,
+  JUMP_VELOCITY_MIN,
+  SET_ACTIVE_TIME,
+  SET_CHARGE_TIME,
   SPIKE_ACTIVE_TIME,
+  SPIKE_CHARGE_TIME,
   SPRINT_SPEED,
   WALK_SPEED,
 } from '../constants/player.js';
@@ -31,9 +35,12 @@ import {
   DIVE_COST,
   EXHAUSTION_RECOVER_THRESHOLD,
   IDLE_SPEED_THRESHOLD,
-  JUMP_BOOST_DRAIN_PER_SECOND,
-  JUMP_COST,
-  SPIKE_COST,
+  JUMP_COST_MAX,
+  JUMP_COST_MIN,
+  SET_COST_MAX,
+  SET_COST_MIN,
+  SPIKE_COST_MAX,
+  SPIKE_COST_MIN,
   SPRINT_DRAIN_PER_SECOND,
   STAMINA_MAX,
   STAMINA_REGEN_DELAY,
@@ -41,8 +48,23 @@ import {
   STAMINA_REGEN_MOVING,
 } from '../constants/stamina.js';
 import { Buttons, type PlayerInput } from '../types/input.js';
-import { PlayerAction, PlayerEvent, ServeState, type PlayerSim } from '../types/player.js';
+import { ChargeKind, PlayerAction, PlayerEvent, ServeState, type PlayerSim } from '../types/player.js';
 import type { CourtSide } from '../types/team.js';
+import { lerp } from './math.js';
+
+/** Seconds of holding for a full charge, and the button that charges, per charged action. */
+const CHARGE_TIME: Record<ChargeKind, number> = {
+  [ChargeKind.None]: 1,
+  [ChargeKind.Jump]: JUMP_CHARGE_TIME,
+  [ChargeKind.Spike]: SPIKE_CHARGE_TIME,
+  [ChargeKind.Set]: SET_CHARGE_TIME,
+};
+const CHARGE_BUTTON: Record<ChargeKind, number> = {
+  [ChargeKind.None]: 0,
+  [ChargeKind.Jump]: Buttons.JumpHeld,
+  [ChargeKind.Spike]: Buttons.PrimaryHeld,
+  [ChargeKind.Set]: Buttons.SetHeld,
+};
 
 export function createPlayerSim(side: CourtSide): PlayerSim {
   return {
@@ -66,7 +88,9 @@ export function createPlayerSim(side: CourtSide): PlayerSim {
     airActionUsed: false,
     bumpCooldown: 0,
     diveCooldown: 0,
-    jumpBoostTime: 0,
+    charge: ChargeKind.None,
+    chargeTime: 0,
+    power: 0,
     serveState: ServeState.None,
   };
 }
@@ -94,7 +118,16 @@ export function teleportPlayer(p: PlayerSim, x: number, z: number, yaw: number):
   p.airActionUsed = false;
   p.bumpCooldown = 0;
   p.diveCooldown = 0;
-  p.jumpBoostTime = 0;
+  p.charge = ChargeKind.None;
+  p.chargeTime = 0;
+  p.power = 0;
+}
+
+/** Strength (0..1) the current charge would have if released now. */
+export function chargePower(p: PlayerSim): number {
+  if (p.charge === ChargeKind.None) return 0;
+  const power = Math.min(1, p.chargeTime / CHARGE_TIME[p.charge]);
+  return p.exhausted ? Math.min(power, EXHAUSTED_MAX_POWER) : power;
 }
 
 function setAction(p: PlayerSim, action: PlayerAction): void {
@@ -116,6 +149,9 @@ function expireAction(p: PlayerSim): void {
     case PlayerAction.Spike:
       if (p.actionTime >= SPIKE_ACTIVE_TIME) setAction(p, PlayerAction.None);
       break;
+    case PlayerAction.Set:
+      if (p.actionTime >= SET_ACTIVE_TIME) setAction(p, PlayerAction.None);
+      break;
     case PlayerAction.Block:
       if (p.actionTime >= BLOCK_MAX_TIME) setAction(p, PlayerAction.None);
       break;
@@ -126,6 +162,64 @@ function expireAction(p: PlayerSim): void {
       if (p.actionTime >= DIVE_RECOVER_TIME) setAction(p, PlayerAction.None);
       break;
   }
+}
+
+/** A jump charges on the ground, a spike in the air (once per jump) and a set on the ground. */
+function canKeepCharging(p: PlayerSim): boolean {
+  if (p.charge === ChargeKind.Spike) return !p.grounded && !p.airActionUsed;
+  return p.grounded;
+}
+
+function chargeToStart(p: PlayerSim, buttons: number): ChargeKind {
+  if (!p.grounded) {
+    const canSpike = (buttons & Buttons.PrimaryHeld) !== 0 && !p.airActionUsed && p.action === PlayerAction.None;
+    return canSpike ? ChargeKind.Spike : ChargeKind.None;
+  }
+  if (buttons & Buttons.JumpHeld) return ChargeKind.Jump;
+  if (buttons & Buttons.SetHeld && p.action === PlayerAction.None) return ChargeKind.Set;
+  return ChargeKind.None;
+}
+
+/** Fires the charged action with the power reached; stronger actions cost more stamina. */
+function releaseCharge(p: PlayerSim): number {
+  const kind = p.charge;
+  const power = chargePower(p);
+  p.charge = ChargeKind.None;
+  p.chargeTime = 0;
+  if (kind === ChargeKind.Jump) {
+    if (p.action === PlayerAction.Bump || p.action === PlayerAction.Set) setAction(p, PlayerAction.None);
+    p.vy = lerp(JUMP_VELOCITY_MIN, JUMP_VELOCITY_MAX, power);
+    p.grounded = false;
+    p.airActionUsed = false;
+    p.power = power;
+    spendStamina(p, lerp(JUMP_COST_MIN, JUMP_COST_MAX, power));
+    return PlayerEvent.Jump;
+  }
+  if (p.action !== PlayerAction.None) return 0;
+  p.power = power;
+  if (kind === ChargeKind.Spike) {
+    setAction(p, PlayerAction.Spike);
+    p.airActionUsed = true;
+    spendStamina(p, lerp(SPIKE_COST_MIN, SPIKE_COST_MAX, power));
+    return PlayerEvent.Spike;
+  }
+  setAction(p, PlayerAction.Set);
+  spendStamina(p, lerp(SET_COST_MIN, SET_COST_MAX, power));
+  return PlayerEvent.Set;
+}
+
+/** Holding a button fills its charge; letting go fires the action. Returns PlayerEvent flags. */
+function updateCharge(p: PlayerSim, buttons: number, dt: number, blocked: boolean): number {
+  if (p.charge !== ChargeKind.None && (blocked || !canKeepCharging(p))) {
+    p.charge = ChargeKind.None;
+    p.chargeTime = 0;
+  }
+  if (blocked) return 0;
+  if (p.charge === ChargeKind.None) p.charge = chargeToStart(p, buttons);
+  if (p.charge === ChargeKind.None) return 0;
+  if ((buttons & CHARGE_BUTTON[p.charge]) === 0) return releaseCharge(p);
+  p.chargeTime = Math.min(p.chargeTime + dt, CHARGE_TIME[p.charge]);
+  return 0;
 }
 
 function approachVelocity(p: PlayerSim, targetVx: number, targetVz: number, accel: number, dt: number): void {
@@ -195,33 +289,15 @@ export function stepPlayer(p: PlayerSim, input: PlayerInput, dt: number): number
   const holding = p.serveState === ServeState.Holding;
   const busy = p.action === PlayerAction.Dive || p.action === PlayerAction.Recover;
 
-  // Jump first so that "jump + click" on the same tick becomes a spike/block.
-  if (buttons & Buttons.JumpPressed && p.grounded && !holding && !busy) {
-    if (p.action === PlayerAction.Bump) setAction(p, PlayerAction.None);
-    p.vy = JUMP_VELOCITY;
-    p.grounded = false;
-    p.airActionUsed = false;
-    p.jumpBoostTime = p.exhausted ? 0 : JUMP_BOOST_WINDOW;
-    spendStamina(p, Math.min(JUMP_COST, p.stamina));
-    events |= PlayerEvent.Jump;
-  }
+  events |= updateCharge(p, buttons, dt, holding || busy);
 
   if (buttons & Buttons.PrimaryPressed) {
     if (holding) {
       events |= PlayerEvent.TossRequest;
-    } else if (!busy && p.action === PlayerAction.None) {
-      if (p.grounded) {
-        if (p.bumpCooldown <= 0) {
-          setAction(p, PlayerAction.Bump);
-          p.bumpCooldown = BUMP_COOLDOWN;
-          events |= PlayerEvent.Bump;
-        }
-      } else if (!p.airActionUsed) {
-        setAction(p, PlayerAction.Spike);
-        p.airActionUsed = true;
-        spendStamina(p, Math.min(SPIKE_COST, p.stamina));
-        events |= PlayerEvent.Spike;
-      }
+    } else if (!busy && p.grounded && p.action === PlayerAction.None && p.bumpCooldown <= 0) {
+      setAction(p, PlayerAction.Bump);
+      p.bumpCooldown = BUMP_COOLDOWN;
+      events |= PlayerEvent.Bump;
     }
   }
 
@@ -251,7 +327,7 @@ export function stepPlayer(p: PlayerSim, input: PlayerInput, dt: number): number
     } else if (!p.airActionUsed && p.action === PlayerAction.None) {
       setAction(p, PlayerAction.Block);
       p.airActionUsed = true;
-      spendStamina(p, Math.min(BLOCK_COST, p.stamina));
+      spendStamina(p, BLOCK_COST);
       events |= PlayerEvent.Block;
     }
   }
@@ -268,25 +344,13 @@ export function stepPlayer(p: PlayerSim, input: PlayerInput, dt: number): number
   } else {
     const sprinting = (buttons & Buttons.Sprint) !== 0 && moving && p.grounded && !p.exhausted && p.stamina > 0;
     let maxSpeed = sprinting ? SPRINT_SPEED : WALK_SPEED;
-    if (p.action === PlayerAction.Bump) maxSpeed *= BUMP_MOVE_FACTOR;
+    if (p.action === PlayerAction.Bump || p.action === PlayerAction.Set) maxSpeed *= BUMP_MOVE_FACTOR;
     const accel = p.grounded ? (moving ? GROUND_ACCEL : GROUND_DECEL) : AIR_ACCEL;
     approachVelocity(p, mx * maxSpeed, mz * maxSpeed, accel, dt);
     if (sprinting) spendStamina(p, SPRINT_DRAIN_PER_SECOND * dt);
   }
 
-  // Vertical motion with "hold to jump higher" boost.
-  if (!p.grounded) {
-    if (p.jumpBoostTime > 0) {
-      if (buttons & Buttons.JumpHeld && p.vy > 0 && !p.exhausted) {
-        p.vy += JUMP_BOOST_ACCEL * dt;
-        spendStamina(p, JUMP_BOOST_DRAIN_PER_SECOND * dt);
-        p.jumpBoostTime -= dt;
-      } else {
-        p.jumpBoostTime = 0;
-      }
-    }
-    p.vy -= PLAYER_GRAVITY * dt;
-  }
+  if (!p.grounded) p.vy -= PLAYER_GRAVITY * dt;
 
   p.x += p.vx * dt;
   p.y += p.vy * dt;
@@ -294,7 +358,6 @@ export function stepPlayer(p: PlayerSim, input: PlayerInput, dt: number): number
 
   if (!p.grounded && p.y <= 0) {
     p.grounded = true;
-    p.jumpBoostTime = 0;
     if (p.action === PlayerAction.Spike || p.action === PlayerAction.Block) setAction(p, PlayerAction.None);
     events |= PlayerEvent.Land;
   }

@@ -86,12 +86,13 @@ describe('TutorialDirector', () => {
     play(2);
     expect(director.step).toBe(TutorialStep.Jump);
 
-    let first = true;
-    play(0.5, () => {
-      const buttons = first ? Buttons.JumpPressed | Buttons.JumpHeld : 0;
-      first = false;
-      return { buttons };
-    });
+    let ticks = 0;
+    const jump = (chargeTicks: number) => () => ({ buttons: ticks++ < chargeTicks ? Buttons.JumpHeld : 0 });
+    play(1, jump(1));
+    expect(director.miss).toBe(TutorialMiss.WeakJump);
+    expect(director.stepDone).toBe(false);
+    ticks = 0;
+    play(1, jump(24));
     expect(director.stepDone).toBe(true);
   });
 
@@ -130,23 +131,37 @@ describe('TutorialDirector', () => {
     expect(director.stepDone).toBe(false);
   });
 
-  it('a set counts only when aimed near the net, on your own side', () => {
+  it('a set counts only when made with E and aimed near the net, on your own side', () => {
     const { director, human, play, skipTo } = setUp();
     skipTo(TutorialStep.Set);
     human.sim.aimX = 0;
-    human.sim.aimZ = -6;
+    human.sim.aimZ = -1.5;
     director.onTouch(human, HitKind.Bump, false);
+    expect(director.miss).toBe(TutorialMiss.WrongTouch);
+
+    play(2);
+    human.sim.aimZ = -6;
+    director.onTouch(human, HitKind.Set, false);
     expect(director.miss).toBe(TutorialMiss.SetTooFar);
 
     play(2);
     human.sim.aimZ = 3;
-    director.onTouch(human, HitKind.Bump, false);
+    director.onTouch(human, HitKind.Set, false);
     expect(director.miss).toBe(TutorialMiss.SetTooFar);
 
     play(2);
     human.sim.aimZ = -1.5;
-    director.onTouch(human, HitKind.Bump, false);
+    director.onTouch(human, HitKind.Set, false);
     expect(director.stepDone).toBe(true);
+  });
+
+  it('a bot standing in for the player sets the pass with E', () => {
+    const { director, human, touches, play, skipTo } = setUp();
+    skipTo(TutorialStep.Set);
+    human.isBot = true;
+    for (let i = 0; i < 10 && director.step === TutorialStep.Set; i++) play(1);
+    expect(touches.find((t) => t.id === human.id)?.kind).toBe(HitKind.Set);
+    expect(director.step).toBe(TutorialStep.Block);
   });
 
   it('the block drill calls the attacker, who spikes the set at the net', () => {

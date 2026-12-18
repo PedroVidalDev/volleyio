@@ -125,6 +125,8 @@ const WINDUP = { armRX: -3.45, elbowR: -1.9, armLX: -2.6, elbowL: -0.25, torsoPi
 /** Arm fully extended high and slightly in front of the head: where the ball is met. */
 const CONTACT = { armRX: -2.7, armRZ: -0.38, torsoPitch: 0.12, torsoTwist: -0.12 };
 const FINISH = { armRX: -0.15, elbowR: -0.35, torsoPitch: 0.45, torsoTwist: -0.4 };
+/** Overhead set: seconds to push from hands-at-the-forehead to arms extended. */
+const SET_PUSH_TIME = 0.15;
 
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 
@@ -154,6 +156,9 @@ export function computePose(
     case PlayerAction.Bump:
       if (m.swingIsServe) overheadSwing(p.actionTime, out, false);
       else bump(p.actionTime, out);
+      break;
+    case PlayerAction.Set:
+      setPass(p.actionTime, out);
       break;
     case PlayerAction.Block:
       block(out);
@@ -332,6 +337,27 @@ function bump(t: number, out: RigPose): void {
   out.kneeL = 0.2;
   out.kneeR = 0.2;
   out.torsoRoll = 0;
+}
+
+/** Overhead set: hands at the forehead, then elbows and knees extend through the ball. */
+function setPass(t: number, out: RigPose): void {
+  const push = easeOutCubic(clamp(t / SET_PUSH_TIME, 0, 1));
+  out.response = 35;
+  out.armLX = lerp(-2.45, -2.95, push);
+  out.armRX = out.armLX;
+  out.armLZ = 0.35;
+  out.armRZ = -0.35;
+  out.elbowL = lerp(-1.35, -0.2, push);
+  out.elbowR = out.elbowL;
+  out.torsoPitch = -0.08;
+  out.torsoTwist = 0;
+  out.torsoRoll = 0;
+  out.headPitch = -0.45;
+  out.hipsDrop = lerp(-0.12, 0, push);
+  out.legLX = -0.15;
+  out.legRX = 0.15;
+  out.kneeL = lerp(0.45, 0.1, push);
+  out.kneeR = out.kneeL;
 }
 
 function block(out: RigPose): void {

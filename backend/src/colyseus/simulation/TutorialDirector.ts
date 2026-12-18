@@ -28,7 +28,8 @@ const MOVE_GOAL_METERS = 4;
 const SPRINT_GOAL_SECONDS = 1;
 /** Halfway between walking and sprinting: only a real sprint counts. */
 const SPRINT_MIN_SPEED = (WALK_SPEED + SPRINT_SPEED) / 2;
-const JUMP_GOAL_HEIGHT = 0.3;
+/** Only a charged jump gets this high (a tap reaches about 0.75 m). */
+const JUMP_GOAL_HEIGHT = 1.1;
 
 /** Time to read a step before its ball comes, to see a miss before the retry, to enjoy a success. */
 const INTRO_TICKS = Math.round(1.5 * TICK_RATE);
@@ -82,6 +83,8 @@ export class TutorialDirector {
   private stageEndTick = 0;
   private moved = 0;
   private sprintTicks = 0;
+  /** Highest point of the jump in progress (0 on the ground). */
+  private jumpPeak = 0;
   private lastX = 0;
   private lastZ = 0;
   /** The dive drill alternates sides. */
@@ -125,7 +128,7 @@ export class TutorialDirector {
         else this.fail(TutorialMiss.WrongTouch);
         return;
       case TutorialStep.Set:
-        if (kind !== HitKind.Bump && kind !== HitKind.Dig) this.fail(TutorialMiss.WrongTouch);
+        if (kind !== HitKind.Set) this.fail(TutorialMiss.WrongTouch);
         else if (isInSetZone(player)) this.succeed();
         else this.fail(TutorialMiss.SetTooFar);
         return;
@@ -162,6 +165,7 @@ export class TutorialDirector {
     this.miss = TutorialMiss.None;
     this.moved = 0;
     this.sprintTicks = 0;
+    this.jumpPeak = 0;
     this.setStage('intro', step <= TutorialStep.Jump ? 0 : INTRO_TICKS);
     this.bench();
     this.restBall();
@@ -243,8 +247,22 @@ export class TutorialDirector {
       if (sim.grounded && Math.hypot(sim.vx, sim.vz) >= SPRINT_MIN_SPEED) this.sprintTicks++;
       if (this.sprintTicks >= SPRINT_GOAL_SECONDS * TICK_RATE) this.succeed();
     } else if (this.step === TutorialStep.Jump) {
-      if (sim.y >= JUMP_GOAL_HEIGHT) this.succeed();
+      this.checkJump(sim.y, sim.grounded);
     }
+  }
+
+  /** A charged jump succeeds; landing from a weak one says to hold Space longer (no retry wait). */
+  private checkJump(y: number, grounded: boolean): void {
+    if (y >= JUMP_GOAL_HEIGHT) {
+      this.succeed();
+      return;
+    }
+    if (!grounded) {
+      this.jumpPeak = Math.max(this.jumpPeak, y);
+      return;
+    }
+    if (this.jumpPeak > 0) this.miss = TutorialMiss.WeakJump;
+    this.jumpPeak = 0;
   }
 
   // ---------------------------------------------------------------- drills

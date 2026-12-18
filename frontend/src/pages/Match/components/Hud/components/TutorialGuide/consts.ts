@@ -21,9 +21,12 @@ export const TUTORIAL_STEPS: readonly TutorialStepCopy[] = [
   },
   {
     label: 'Pular',
-    title: 'Pule',
-    moves: [{ keys: ['Espaço'], text: 'para pular' }],
-    hints: {},
+    title: 'Pule alto',
+    goal: 'Quanto mais tempo você segura, mais alto o pulo (e mais estamina gasta).',
+    moves: [{ keys: ['Espaço'], text: 'segure até o anel ao lado do jogador encher e solte para pular' }],
+    hints: {
+      [TutorialMiss.WeakJump]: 'Pulo baixo! Segure o Espaço por mais tempo antes de soltar.',
+    },
   },
   {
     label: 'Saque',
@@ -66,12 +69,12 @@ export const TUTORIAL_STEPS: readonly TutorialStepCopy[] = [
     goal: 'Um colega passou a bola para você: levante para o ataque.',
     moves: [
       { keys: ['Mouse'], text: 'mire na faixa amarela, perto da rede' },
-      { keys: ['Clique esquerdo'], text: 'quando a bola chegar' },
+      { keys: ['E'], text: 'segure enquanto a bola vem (mais tempo, bola mais alta) e solte quando ela chegar' },
     ],
     hints: {
-      [TutorialMiss.Dropped]: 'A bola caiu. Clique quando ela estiver chegando em você.',
+      [TutorialMiss.Dropped]: 'A bola caiu. Segure E enquanto ela vem e solte quando ela chegar em você.',
       [TutorialMiss.SetTooFar]: 'Mire mais perto da rede, na faixa amarela do seu lado.',
-      [TutorialMiss.WrongTouch]: 'Levante com os pés no chão: só o clique esquerdo, sem pular.',
+      [TutorialMiss.WrongTouch]: 'Isso não foi um levantamento: use a tecla E, com os pés no chão.',
     },
   },
   {
@@ -80,7 +83,7 @@ export const TUTORIAL_STEPS: readonly TutorialStepCopy[] = [
     goal: 'O atacante laranja vai cortar: pare a bola na rede.',
     moves: [
       { keys: ['A ou D'], text: 'fique na frente do atacante' },
-      { keys: ['Espaço', 'Clique direito'], text: 'pule junto com ele e bloqueie no alto' },
+      { keys: ['Espaço', 'Clique direito'], text: 'solte o pulo junto com ele e bloqueie no alto' },
     ],
     hints: {
       [TutorialMiss.Dropped]: 'Passou! Pule quando o atacante pular e clique direito no ar.',
@@ -93,11 +96,12 @@ export const TUTORIAL_STEPS: readonly TutorialStepCopy[] = [
     goal: 'Levantaram para você: finalize o ataque.',
     moves: [
       { keys: ['W A S D'], text: 'corra até a bola' },
-      { keys: ['Espaço', 'Clique esquerdo'], text: 'pule e bata no alto, mirando na quadra laranja' },
+      { keys: ['Espaço'], text: 'segure e solte para pular' },
+      { keys: ['Clique esquerdo'], text: 'no ar, segure e solte quando a bola chegar: mais tempo, corte mais forte' },
     ],
     hints: {
-      [TutorialMiss.Dropped]: 'Pule um pouco antes de a bola chegar e clique no alto.',
-      [TutorialMiss.WrongTouch]: 'Para cortar, pule antes de clicar.',
+      [TutorialMiss.Dropped]: 'Pule um pouco antes de a bola chegar, segure o clique e solte no alto.',
+      [TutorialMiss.WrongTouch]: 'Para cortar, pule antes: o clique no ar é o corte.',
     },
   },
 ];

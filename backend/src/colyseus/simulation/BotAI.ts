@@ -4,15 +4,20 @@ import {
   BallMode,
   COURT_HALF_WIDTH,
   Buttons,
+  ChargeKind,
   DIVE_COST,
   FIXED_DT,
   HitKind,
-  JUMP_SERVE_SPEED,
+  JUMP_CHARGE_TIME,
   MAX_TOUCHES,
   MatchPhase,
   NET_PLAYER_GAP,
   PlayerAction,
-  SPIKE_SPEED,
+  SET_APEX_MAX,
+  SET_APEX_MIN,
+  SET_CHARGE_TIME,
+  SET_ZONE,
+  SPIKE_CHARGE_TIME,
   SPIKE_ZONE,
   SPRINT_SPEED,
   ServeState,
@@ -22,6 +27,7 @@ import {
   formationPosition,
   hitZoneOverlap,
   otherTeam,
+  spikeSpeed,
   teamSide,
   type CourtSide,
   type Point2,
@@ -39,7 +45,18 @@ const SPIKE_MIN_CONTACT_HEIGHT = 2.6;
 const ATTACK_MAX_NET_DISTANCE = 3.8;
 const MIN_ATTACK_TICKS = 24;
 const SPIKE_JUMP_LEAD = 0.3;
-const SPIKE_JUMP_MAX_DISTANCE = 1;
+/** A spiker starts charging the jump only this close to the take-off spot (it keeps running in). */
+const SPIKE_CHARGE_MAX_DISTANCE = 2;
+/** Bots charge most of the jump for attacks and blocks (about 1.45 m and 1.4 m high). */
+const ATTACK_JUMP_POWER = 0.85;
+const BLOCK_JUMP_POWER = 0.8;
+/** Spike and jump serve power: a random swing in this range, and a weak one when tired. */
+const SWING_POWER_MIN = 0.45;
+const SWING_POWER_RANDOM = 0.5;
+const TIRED_SWING_POWER = 0.3;
+const TIRED_STAMINA = 30;
+/** Charges start this much earlier than needed, so the release is never cut short. */
+const CHARGE_MARGIN = 0.05;
 /**
  * Chance that a front-row bot goes up to block a set attack, by players per team. In 3v3 and 4v4
  * blocking is the front row's job; in 2v2 a blocker would leave half the court empty.
@@ -58,6 +75,12 @@ const BLOCK_X_LIMIT = COURT_HALF_WIDTH - 0.5;
 const SPIKE_SWING_OVERLAP = 0.35;
 /** Bots only bump once the ball is reasonably centered in the zone (or starts leaving it). */
 const BUMP_SWING_OVERLAP = 0.8;
+/** Setters let go of E once the ball is this deep inside the set zone (or starts leaving it). */
+const SET_SWING_OVERLAP = 0.7;
+const SET_CONTACT_HEIGHT = 2.1;
+/** Setters charge for an arc that peaks at about this height. */
+const SET_APEX = 5.4;
+const SET_POWER = (SET_APEX - SET_APEX_MIN) / (SET_APEX_MAX - SET_APEX_MIN);
 const SERVE_JUMP_CONTACT_HEIGHT = 3.4;
 const SERVE_FLOAT_CONTACT_HEIGHT = 1.6;
 const SETTER_SPOT = { x: 0.8, depth: 1.9 } as const;
@@ -132,7 +155,7 @@ const ATTACK_ERROR_CHANCE = 0.12;
 const SERVE_ERROR_CHANCE = 0.08;
 const SHANK_CHANCE = 0.15;
 
-type TouchStyle = 'bump' | 'spike';
+type TouchStyle = 'bump' | 'set' | 'spike';
 
 interface TeamPlan {
   version: number;
@@ -144,6 +167,8 @@ interface TeamPlan {
   /** The toucher is a human attacking a set made for them: the backup covers from a distance. */
   humanAttack: boolean;
   style: TouchStyle;
+  /** Charge the toucher aims for (spike or set). */
+  power: number;
   contactTick: number;
   contactX: number;
   contactY: number;
@@ -168,8 +193,21 @@ interface BotMemory {
   serveJump: boolean;
   serveAimX: number;
   serveAimZ: number;
+  servePower: number;
   lastSpikeOverlap: number;
   lastBumpOverlap: number;
+  lastSetOverlap: number;
+}
+
+/** Seconds of holding Space for a jump of `power`. */
+function jumpChargeTime(power: number): number {
+  return power * JUMP_CHARGE_TIME + CHARGE_MARGIN;
+}
+
+/** How hard a bot swings a spike or jump serve: a random swing, or a weak one when tired. */
+function swingPower(bot: EnginePlayer): number {
+  if (bot.sim.stamina < TIRED_STAMINA) return TIRED_SWING_POWER;
+  return SWING_POWER_MIN + Math.random() * SWING_POWER_RANDOM;
 }
 
 function createPlan(): TeamPlan {
@@ -181,6 +219,7 @@ function createPlan(): TeamPlan {
     backupId: '',
     humanAttack: false,
     style: 'bump',
+    power: 0,
     contactTick: 0,
     contactX: 0,
     contactY: 0,
@@ -206,7 +245,7 @@ export class BotAI {
   private readonly plans: Record<Team, TeamPlan> = { [Team.A]: createPlan(), [Team.B]: createPlan() };
   private readonly memory = new Map<string, BotMemory>();
   private readonly spot: Point2 = { x: 0, z: 0 };
-  private readonly drive = { x: 0, y: 0, z: 0, speed: SPIKE_SPEED };
+  private readonly drive = { x: 0, y: 0, z: 0, speed: 0 };
 
   constructor(private readonly engine: MatchEngine) {}
 
@@ -268,6 +307,10 @@ export class BotAI {
     if (nextTouch === MAX_TOUCHES && allowSpike) {
       index = this.findAttackSample(side);
       if (index >= 0) style = 'spike';
+    } else if (nextTouch === 2) {
+      index = findDescendingSample(traj, SET_CONTACT_HEIGHT);
+      if (index >= 0 && traj.zs[index] * side > 0.25) style = 'set';
+      else index = -1;
     }
     if (index < 0) index = this.findBumpSample(side);
     if (index < 0) return;
@@ -307,6 +350,7 @@ export class BotAI {
     plan.backupId = human && bot ? bot.id : '';
     plan.humanAttack = attacker !== undefined;
     plan.style = style;
+    plan.power = style === 'spike' ? swingPower(toucher) : SET_POWER;
     plan.contactTick = e.tick + index + 1;
     plan.contactX = cx;
     plan.contactY = cy;
@@ -359,7 +403,7 @@ export class BotAI {
       this.drive.x = plan.contactX;
       this.drive.y = plan.contactY;
       this.drive.z = plan.contactZ;
-      this.drive.speed = SPIKE_SPEED;
+      this.drive.speed = spikeSpeed(plan.power, false);
       if (chooseOpenSpot(defendingSide, players, this.spot, this.drive)) {
         plan.aimX = this.spot.x + aimNoise(AIM_NOISE.attack);
         plan.aimZ = this.spot.z + aimNoise(AIM_NOISE.attack);
@@ -527,7 +571,7 @@ export class BotAI {
     }
 
     const toucher = e.getPlayer(plan.toucherId);
-    if (toucher?.isBot && plan.style === 'spike') {
+    if (toucher?.isBot && plan.style === 'spike' && toucher.sim.charge === ChargeKind.None) {
       this.yieldAttackToHuman(toucher, plan);
       return;
     }
@@ -597,8 +641,10 @@ export class BotAI {
         serveJump: false,
         serveAimX: 0,
         serveAimZ: 0,
+        servePower: 0,
         lastSpikeOverlap: 2,
         lastBumpOverlap: 2,
+        lastSetOverlap: 2,
       };
       this.memory.set(bot.id, mem);
     }
@@ -664,12 +710,11 @@ export class BotAI {
       const zone = mem.serveJump ? SPIKE_ZONE : BUMP_ZONE;
       this.moveToContact(bot, traj.xs[index], traj.zs[index], zone.forward, false);
     }
+    const timeLeft = index >= 0 ? (index + 1) * FIXED_DT : 0;
     if (mem.serveJump) {
-      if (sim.grounded && index >= 0 && (index + 1) * FIXED_DT <= SPIKE_JUMP_LEAD) {
-        input.buttons |= Buttons.JumpPressed | Buttons.JumpHeld;
-      } else if (!sim.grounded) {
-        input.buttons |= Buttons.JumpHeld;
-        if (this.spikeSwingReady(bot, mem)) input.buttons |= Buttons.PrimaryPressed;
+      if (!sim.grounded) this.swingSpike(bot, mem, mem.servePower, timeLeft);
+      else if (index >= 0 && timeLeft <= SPIKE_JUMP_LEAD + jumpChargeTime(ATTACK_JUMP_POWER)) {
+        this.chargeJump(bot, timeLeft, SPIKE_JUMP_LEAD);
       }
     } else if (e.ball.vy < 0 && this.bumpReady(bot, mem)) {
       input.buttons |= Buttons.PrimaryPressed;
@@ -682,12 +727,13 @@ export class BotAI {
     mem.servePrepared = true;
     mem.serveDelay = 0.9 + Math.random() * 0.9;
     mem.serveJump = false;
+    mem.servePower = swingPower(bot);
     if (sim.stamina > 45 && Math.random() < 0.5) {
       // Jump serve: estimate the contact point in front of the server and keep only drivable spots.
       this.drive.x = sim.x + Math.sin(sim.yaw) * 0.8;
       this.drive.y = SERVE_JUMP_CONTACT_HEIGHT;
       this.drive.z = sim.z + Math.cos(sim.yaw) * 0.8;
-      this.drive.speed = JUMP_SERVE_SPEED;
+      this.drive.speed = spikeSpeed(mem.servePower, true);
       mem.serveJump = chooseOpenSpot(defendingSide, this.engine.players, this.spot, this.drive);
     }
     if (!mem.serveJump) chooseOpenSpot(defendingSide, this.engine.players, this.spot);
@@ -705,18 +751,11 @@ export class BotAI {
     input.az = plan.aimZ;
 
     if (plan.style === 'spike') {
-      const dist = this.moveToContact(bot, plan.contactX, plan.contactZ, SPIKE_ZONE.forward, true);
-      if (sim.grounded) {
-        if (timeLeft > SPIKE_JUMP_LEAD) return;
-        if (dist <= SPIKE_JUMP_MAX_DISTANCE && sim.action === PlayerAction.None) {
-          input.buttons |= Buttons.JumpPressed | Buttons.JumpHeld;
-          return;
-        }
-        this.replanNow(bot.team); // approach failed: fall back to a bump next tick
-        return;
-      }
-      input.buttons |= Buttons.JumpHeld;
-      if (this.spikeSwingReady(bot, mem)) input.buttons |= Buttons.PrimaryPressed;
+      this.driveSpike(bot, plan, mem, timeLeft);
+      return;
+    }
+    if (plan.style === 'set') {
+      this.driveSet(bot, plan, mem, timeLeft);
       return;
     }
 
@@ -724,6 +763,52 @@ export class BotAI {
     if (!sim.grounded) return;
     if (this.tryDive(bot, plan, timeLeft)) return;
     if (this.bumpReady(bot, mem)) input.buttons |= Buttons.PrimaryPressed;
+  }
+
+  private driveSpike(bot: EnginePlayer, plan: TeamPlan, mem: BotMemory, timeLeft: number): void {
+    const sim = bot.sim;
+    const dist = this.moveToContact(bot, plan.contactX, plan.contactZ, SPIKE_ZONE.forward, true);
+    if (!sim.grounded) {
+      this.swingSpike(bot, mem, plan.power, timeLeft);
+      return;
+    }
+    if (sim.charge !== ChargeKind.Jump) {
+      if (timeLeft > SPIKE_JUMP_LEAD + jumpChargeTime(ATTACK_JUMP_POWER)) return;
+      if (dist > SPIKE_CHARGE_MAX_DISTANCE || sim.action !== PlayerAction.None) {
+        this.replanNow(bot.team); // approach failed: fall back to a bump next tick
+        return;
+      }
+    }
+    this.chargeJump(bot, timeLeft, SPIKE_JUMP_LEAD);
+  }
+
+  /** Holds E (charged for the plan's arc) and lets go as the ball drops into the set zone. */
+  private driveSet(bot: EnginePlayer, plan: TeamPlan, mem: BotMemory, timeLeft: number): void {
+    const sim = bot.sim;
+    this.moveToContact(bot, plan.contactX, plan.contactZ, SET_ZONE.forward, true, timeLeft);
+    if (!sim.grounded) return;
+    if (sim.charge === ChargeKind.Set) {
+      if (!this.setReady(bot, mem)) bot.botInput.buttons |= Buttons.SetHeld;
+      return;
+    }
+    const chargeTime = plan.power * SET_CHARGE_TIME + CHARGE_MARGIN;
+    if (sim.action === PlayerAction.None && timeLeft <= chargeTime) bot.botInput.buttons |= Buttons.SetHeld;
+  }
+
+  /** Holds Space until `lead` seconds before the contact: letting go then is the take-off. */
+  private chargeJump(bot: EnginePlayer, timeLeft: number, lead: number): void {
+    if (timeLeft > lead || bot.sim.charge !== ChargeKind.Jump) bot.botInput.buttons |= Buttons.JumpHeld;
+  }
+
+  /** In the air: hold the click just long enough for `power`, and let go as the ball reaches the zone. */
+  private swingSpike(bot: EnginePlayer, mem: BotMemory, power: number, timeLeft: number): void {
+    const sim = bot.sim;
+    if (sim.airActionUsed) return;
+    if (sim.charge === ChargeKind.Spike) {
+      if (!this.spikeSwingReady(bot, mem)) bot.botInput.buttons |= Buttons.PrimaryHeld;
+      return;
+    }
+    if (timeLeft <= power * SPIKE_CHARGE_TIME + CHARGE_MARGIN) bot.botInput.buttons |= Buttons.PrimaryHeld;
   }
 
   private tryDive(bot: EnginePlayer, plan: TeamPlan, timeLeft: number): boolean {
@@ -829,12 +914,10 @@ export class BotAI {
     const timeLeft = (plan.blockTick - e.tick) * FIXED_DT;
     if (sim.grounded) {
       const ready = Math.abs(sim.x - plan.blockX) < 1.2 && sim.action === PlayerAction.None;
-      if (ready && timeLeft <= plan.blockLead && timeLeft > -0.1) {
-        input.buttons |= Buttons.JumpPressed | Buttons.JumpHeld;
-      }
+      const due = timeLeft <= plan.blockLead + jumpChargeTime(BLOCK_JUMP_POWER) && timeLeft > -0.1;
+      if (sim.charge === ChargeKind.Jump || (ready && due)) this.chargeJump(bot, timeLeft, plan.blockLead);
       return;
     }
-    input.buttons |= Buttons.JumpHeld;
     if (!sim.airActionUsed && sim.action === PlayerAction.None) input.buttons |= Buttons.SecondaryPressed;
   }
 
@@ -933,6 +1016,19 @@ export class BotAI {
     const leaving = overlap > mem.lastSpikeOverlap;
     mem.lastSpikeOverlap = overlap;
     return overlap <= SPIKE_SWING_OVERLAP || leaving;
+  }
+
+  /** Let go of the set once the ball is well inside the set zone (on our side of the net). */
+  private setReady(bot: EnginePlayer, mem: BotMemory): boolean {
+    if (this.engine.ball.z * bot.sim.side < -0.2) return false;
+    const overlap = this.nextTickOverlap(bot, HitKind.Set);
+    if (overlap < 0) {
+      mem.lastSetOverlap = 2;
+      return false;
+    }
+    const leaving = overlap > mem.lastSetOverlap;
+    mem.lastSetOverlap = overlap;
+    return overlap <= SET_SWING_OVERLAP || leaving;
   }
 
   /** Press the bump once the ball is well inside the zone the server checks (on our side of the net). */

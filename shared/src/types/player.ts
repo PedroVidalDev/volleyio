@@ -7,8 +7,18 @@ export const PlayerAction = {
   Block: 3,
   Dive: 4,
   Recover: 5,
+  Set: 6,
 } as const;
 export type PlayerAction = (typeof PlayerAction)[keyof typeof PlayerAction];
+
+/** What a held button is charging: the action fires on release, as strong as the charge. */
+export const ChargeKind = {
+  None: 0,
+  Jump: 1,
+  Spike: 2,
+  Set: 3,
+} as const;
+export type ChargeKind = (typeof ChargeKind)[keyof typeof ChargeKind];
 
 export const ServeState = {
   None: 0,
@@ -39,7 +49,11 @@ export interface PlayerSim {
   airActionUsed: boolean;
   bumpCooldown: number;
   diveCooldown: number;
-  jumpBoostTime: number;
+  charge: ChargeKind;
+  /** Seconds the charging button has been held (capped at a full charge). */
+  chargeTime: number;
+  /** Strength (0..1) of the last charged action: the jump, then the spike or set it leads to. */
+  power: number;
   serveState: ServeState;
 }
 
@@ -53,4 +67,5 @@ export const PlayerEvent = {
   TossRequest: 32,
   Exhausted: 64,
   Land: 128,
+  Set: 256,
 } as const;

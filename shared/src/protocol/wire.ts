@@ -1,10 +1,12 @@
 import { BUTTONS_MASK, type InputWire, type PlayerInput } from '../types/input.js';
 import { HitKind, type TouchEvent } from '../types/hit.js';
-import type { PlayerAction, PlayerSim, ServeState } from '../types/player.js';
+import type { ChargeKind, PlayerAction, PlayerSim, ServeState } from '../types/player.js';
 import type { CourtSide } from '../types/team.js';
 
 const MAX_AIM_COORD = 40;
 const MAX_INPUTS_PER_MESSAGE = 16;
+const SELF_STATE_LENGTH = 22;
+const HIT_KINDS: ReadonlySet<number> = new Set(Object.values(HitKind));
 
 function finiteOr(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
@@ -70,7 +72,9 @@ export function encodeSelfState(ack: number, p: PlayerSim): number[] {
     p.actionTime,
     p.bumpCooldown,
     p.diveCooldown,
-    p.jumpBoostTime,
+    p.charge,
+    p.chargeTime,
+    p.power,
     p.serveState,
     flags,
   ];
@@ -78,7 +82,7 @@ export function encodeSelfState(ack: number, p: PlayerSim): number[] {
 
 /** Writes a decoded self state into `out` and returns the acknowledged input sequence (or -1). */
 export function decodeSelfState(data: unknown, out: PlayerSim): number {
-  if (!Array.isArray(data) || data.length !== 20) return -1;
+  if (!Array.isArray(data) || data.length !== SELF_STATE_LENGTH) return -1;
   const d = data as number[];
   out.x = d[1];
   out.y = d[2];
@@ -96,9 +100,11 @@ export function decodeSelfState(data: unknown, out: PlayerSim): number {
   out.actionTime = d[14];
   out.bumpCooldown = d[15];
   out.diveCooldown = d[16];
-  out.jumpBoostTime = d[17];
-  out.serveState = d[18] as ServeState;
-  const flags = d[19];
+  out.charge = d[17] as ChargeKind;
+  out.chargeTime = d[18];
+  out.power = d[19];
+  out.serveState = d[20] as ServeState;
+  const flags = d[21];
   out.grounded = (flags & FLAG_GROUNDED) !== 0;
   out.exhausted = (flags & FLAG_EXHAUSTED) !== 0;
   out.actionHit = (flags & FLAG_ACTION_HIT) !== 0;
@@ -116,9 +122,9 @@ export function decodeTouchEvent(data: unknown, out: TouchEvent): boolean {
     return false;
   }
   const kind = data[1] as number;
-  if (kind !== HitKind.Bump && kind !== HitKind.Spike && kind !== HitKind.Block && kind !== HitKind.Dig) return false;
+  if (!HIT_KINDS.has(kind)) return false;
   out.tick = data[0] as number;
-  out.kind = kind;
+  out.kind = kind as HitKind;
   out.team = data[2] as number;
   out.x = data[3] as number;
   out.y = data[4] as number;
