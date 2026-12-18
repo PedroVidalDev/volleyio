@@ -29,6 +29,8 @@ export const RoomMode = {
   Showcase: 'showcase',
   /** Quick match: players found by the matchmaker, bots fill the empty slots. Joined only by them. */
   Public: 'public',
+  /** Interactive tutorial: one human on the court, one drill per step, each move checked. Pausable. */
+  Tutorial: 'tutorial',
 } as const;
 export type RoomMode = (typeof RoomMode)[keyof typeof RoomMode];
 
@@ -48,6 +50,8 @@ export const ClientMessage = {
   TrainingPause: 'training:pause',
   TrainingResetPoint: 'training:resetPoint',
   TrainingRestart: 'training:restart',
+  /** Tutorial: skip the current step (counts as done). */
+  TutorialSkip: 'tutorial:skip',
   /** Private room, before the start: move to the other team (if it has a free slot). */
   RoomSwitchTeam: 'room:switchTeam',
   /** Private room, host only: start the match (or play again once it is over). */

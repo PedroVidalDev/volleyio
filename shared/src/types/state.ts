@@ -63,6 +63,13 @@ export interface MatchStateView {
   readonly lastPointTeam: number;
   readonly pointReason: number;
   readonly winnerTeam: number;
+  /**
+   * Tutorial: current step (TutorialStep; TUTORIAL_STEP_COUNT once over), whether it was just done
+   * (the next one starts shortly), and why the last try missed (TutorialMiss). Zero in other modes.
+   */
+  readonly tutorialStep: number;
+  readonly tutorialStepDone: boolean;
+  readonly tutorialMiss: number;
   readonly ball: BallView;
   readonly players: PlayerCollectionView;
 }
