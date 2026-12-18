@@ -1,9 +1,9 @@
 import {
-  BALL_GRAVITY,
   BALL_RADIUS,
   COURT_HALF_LENGTH,
   COURT_HALF_WIDTH,
   NET_HEIGHT,
+  driveHeightAtNet,
   type CourtSide,
   type Point2,
 } from '@volleyio/shared';
@@ -40,11 +40,7 @@ export function driveClearsNet(
   speed: number,
 ): boolean {
   if (fromZ < 0 === toZ < 0) return false;
-  const dist = Math.hypot(toX - fromX, toZ - fromZ);
-  const time = Math.max(0.05, dist / speed);
-  const vy = (BALL_RADIUS - fromY) / time + 0.5 * BALL_GRAVITY * time;
-  const t = (Math.abs(fromZ) / Math.abs(toZ - fromZ)) * time;
-  const height = fromY + vy * t - 0.5 * BALL_GRAVITY * t * t;
+  const height = driveHeightAtNet(fromX, fromY, fromZ, toX, toZ, speed);
   return height >= NET_HEIGHT + BALL_RADIUS + NET_SAFETY_MARGIN;
 }
 

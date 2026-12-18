@@ -50,6 +50,8 @@ const TARGET_EXTENSION_STEP = 0.3;
 const MAX_TARGET_EXTENSION = 6;
 const SERVE_MAX_DISTANCE = 22;
 const SERVE_MIN_DISTANCE = 4;
+/** Room a jump serve leaves above the tape (the ball radius aside). */
+const DRIVE_NET_CLEARANCE = 0.1;
 
 const target: Point2 = { x: 0, z: 0 };
 
@@ -136,10 +138,13 @@ export function applyHit(ball: BallSim, p: PlayerSim, kind: HitKind, isServe: bo
       shankTarget(ball, p, strain);
       applyLob(ball, target.x, target.z, DIG_APEX);
       break;
-    case HitKind.Spike:
+    case HitKind.Spike: {
+      const speed = spikeSpeed(p.power, isServe);
       clampTarget(ball, p, SPIKE_MIN_DISTANCE, SPIKE_MAX_DISTANCE);
-      applyDrive(ball, target.x, target.z, spikeSpeed(p.power, isServe));
+      if (isServe) deepenServeOverNet(ball, speed);
+      applyDrive(ball, target.x, target.z, speed);
       break;
+    }
     case HitKind.Set:
       clampTarget(ball, p, 0, SET_MAX_DISTANCE);
       shankTarget(ball, p, strain);
@@ -240,13 +245,56 @@ function applyLob(ball: BallSim, toX: number, toZ: number, apex: number): void {
   ball.vy = vy;
 }
 
+/** Flight time of a straight drive covering the horizontal distance at `speed`. */
+function driveTime(fromX: number, fromZ: number, toX: number, toZ: number, speed: number): number {
+  return Math.max(0.05, Math.hypot(toX - fromX, toZ - fromZ) / speed);
+}
+
+/**
+ * Height of a straight drive (spike, jump serve) from (fromX, fromY, fromZ) to the ground at
+ * (toX, toZ) when it crosses the net plane, or +Infinity if it never crosses. Bots use it too.
+ */
+export function driveHeightAtNet(
+  fromX: number,
+  fromY: number,
+  fromZ: number,
+  toX: number,
+  toZ: number,
+  speed: number,
+): number {
+  if (fromZ < 0 === toZ < 0) return Number.POSITIVE_INFINITY;
+  const time = driveTime(fromX, fromZ, toX, toZ, speed);
+  const vy = (BALL_RADIUS - fromY) / time + 0.5 * BALL_GRAVITY * time;
+  const t = (Math.abs(fromZ) / Math.abs(toZ - fromZ)) * time;
+  return fromY + vy * t - 0.5 * BALL_GRAVITY * t * t;
+}
+
+/**
+ * A jump serve is hit from far behind the net, where a hard straight drive aimed short would hit
+ * the tape: it lands deeper along the aim line instead, as close to the aim as clears the net. When
+ * not even the deepest spot clears it, the aim is kept and the serve goes into the net.
+ */
+function deepenServeOverNet(ball: BallSim, speed: number): void {
+  const dist = Math.hypot(target.x - ball.x, target.z - ball.z) || 1;
+  const dirX = (target.x - ball.x) / dist;
+  const dirZ = (target.z - ball.z) / dist;
+  for (let extension = 0; extension <= MAX_TARGET_EXTENSION; extension += TARGET_EXTENSION_STEP) {
+    const toX = target.x + dirX * extension;
+    const toZ = target.z + dirZ * extension;
+    const height = driveHeightAtNet(ball.x, ball.y, ball.z, toX, toZ, speed);
+    if (height >= NET_HEIGHT + BALL_RADIUS + DRIVE_NET_CLEARANCE) {
+      target.x = toX;
+      target.z = toZ;
+      return;
+    }
+  }
+}
+
 /** Fast, flat attack that lands on (toX, toZ) with the given horizontal speed. */
 function applyDrive(ball: BallSim, toX: number, toZ: number, speed: number): void {
-  const dx = toX - ball.x;
-  const dz = toZ - ball.z;
-  const time = Math.max(0.05, Math.hypot(dx, dz) / speed);
-  ball.vx = dx / time;
-  ball.vz = dz / time;
+  const time = driveTime(ball.x, ball.z, toX, toZ, speed);
+  ball.vx = (toX - ball.x) / time;
+  ball.vz = (toZ - ball.z) / time;
   ball.vy = (BALL_RADIUS - ball.y) / time + 0.5 * BALL_GRAVITY * time;
 }
 

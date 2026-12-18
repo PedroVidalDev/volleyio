@@ -8,14 +8,14 @@ import {
   JUMP_VELOCITY_MIN,
   SET_CHARGE_TIME,
 } from '../constants/player.js';
-import { NET_PLAYER_GAP } from '../constants/court.js';
+import { NET_HEIGHT, NET_PLAYER_GAP } from '../constants/court.js';
 import { BallEvent, BallMode } from '../types/ball.js';
 import { HitKind } from '../types/hit.js';
 import { Buttons, type PlayerInput } from '../types/input.js';
 import { ChargeKind, PlayerAction, type PlayerSim } from '../types/player.js';
 import { decodeInput, decodeSelfState, encodeSelfState } from '../protocol/wire.js';
 import { createBall, stepBall } from './ball.js';
-import { activeHitKind, applyHit } from './hits.js';
+import { activeHitKind, applyHit, driveHeightAtNet, spikeSpeed } from './hits.js';
 import { chargePower, createPlayerSim, stepPlayer } from './player.js';
 import { createTrajectory, predictTrajectory } from './trajectory.js';
 
@@ -78,6 +78,22 @@ describe('ball hits', () => {
       return horizontalSpeed(ball);
     };
     expect(speed(1)).toBeGreaterThan(speed(0) * 1.5);
+  });
+
+  it('a full jump serve aimed short clears the net by landing deeper', () => {
+    const ball = createBall();
+    Object.assign(ball, { x: 0, y: 3.6, z: -10.4, mode: BallMode.Flight });
+    const player = createPlayerSim(-1);
+    Object.assign(player, { x: 0, y: 1.3, z: -10.7, aimX: 0, aimZ: 3, power: 1 });
+    expect(driveHeightAtNet(0, 3.6, -10.4, 0, 3, spikeSpeed(1, true))).toBeLessThan(NET_HEIGHT);
+    applyHit(ball, player, HitKind.Spike, true, 0);
+    let events = 0;
+    while (ball.mode === BallMode.Flight && (events & (BallEvent.NetHit | BallEvent.Ground)) === 0) {
+      events = stepBall(ball, FIXED_DT);
+    }
+    expect(events & BallEvent.NetHit).toBe(0);
+    expect(ball.z).toBeGreaterThan(3);
+    expect(ball.z).toBeLessThan(10);
   });
 
   it('a fuller set goes higher and still lands on the aim point', () => {
