@@ -15,7 +15,7 @@ import { Buttons, type PlayerInput } from '../types/input.js';
 import { ChargeKind, PlayerAction, type PlayerSim } from '../types/player.js';
 import { decodeInput, decodeSelfState, encodeSelfState } from '../protocol/wire.js';
 import { createBall, stepBall } from './ball.js';
-import { activeHitKind, applyHit, driveHeightAtNet, spikeSpeed } from './hits.js';
+import { activeHitKind, applyHit, driveHeightAtNet, hitZoneOverlap, spikeSpeed } from './hits.js';
 import { chargePower, createPlayerSim, stepPlayer } from './player.js';
 import { createTrajectory, predictTrajectory } from './trajectory.js';
 
@@ -137,17 +137,48 @@ describe('ball hits', () => {
     expect(ball.pace).toBe(RALLY_PACE_MAX);
   });
 
-  it('a strong spike goes through the block; a weaker one is stopped', () => {
-    const blockedVz = (force: number): number => {
-      const ball = createBall();
-      Object.assign(ball, { x: 0, y: 3, z: -0.3, vx: 0, vy: -5, vz: 15, mode: BallMode.Flight, force });
-      const blocker = createPlayerSim(1);
-      Object.assign(blocker, { x: 0, y: 0.8, z: 0.4 });
-      applyHit(ball, blocker, HitKind.Block, false, 0);
-      return ball.vz;
+  /** A spike meeting a blocker at (0, blockerY, 0.4); returns the ball right after the block. */
+  function blockSpike(ballX: number, ballY: number, blockerY: number, force: number, vz = 15) {
+    const ball = createBall();
+    Object.assign(ball, { x: ballX, y: ballY, z: -0.3, vx: 0, vy: -5, vz, mode: BallMode.Flight, force });
+    const blocker = createPlayerSim(1);
+    Object.assign(blocker, { x: 0, y: blockerY, z: 0.4 });
+    const overlap = hitZoneOverlap(blocker, HitKind.Block, ball.x, ball.y, ball.z);
+    expect(overlap).toBeGreaterThanOrEqual(0);
+    applyHit(ball, blocker, HitKind.Block, false, overlap);
+    return ball;
+  }
+
+  it('a well placed, well timed block stuffs even a full spike', () => {
+    // The ball meets the middle of the hands right at the front edge of the zone (where a tick catches it).
+    const ball = blockSpike(0, 3.1, 0.8, 1);
+    expect(ball.vz).toBeLessThan(0);
+    expect(ball.vy).toBeLessThan(0);
+  });
+
+  it('a strong spike beats the edge of the hands; a weaker one is popped up', () => {
+    const beaten = blockSpike(0.65, 3.1, 0.8, 0.9);
+    expect(beaten.vz).toBeGreaterThan(5);
+    const deflected = blockSpike(0.65, 3.1, 0.8, 0.4);
+    expect(deflected.vz).toBeGreaterThan(0);
+    expect(deflected.vy).toBeGreaterThan(0);
+    expect(deflected.force).toBe(0);
+  });
+
+  it('a block that went up too high still pops the ball up off the body', () => {
+    // Hands from about 3.2 m up: the ball passes under them, at the blocker's chest.
+    const ball = blockSpike(0.1, 2.7, 1.4, 1);
+    expect(ball.vz).toBeGreaterThan(0);
+    expect(ball.vy).toBeGreaterThan(0);
+    expect(ball.force).toBe(0);
+  });
+
+  it('a harder spike deflects deeper off the block', () => {
+    const landing = (vz: number): number => {
+      const ball = blockSpike(0.65, 3.1, 0.8, 0.4, vz);
+      return predictTrajectory(ball, createTrajectory()).landZ;
     };
-    expect(blockedVz(0.4)).toBeLessThan(0);
-    expect(blockedVz(0.9)).toBeGreaterThan(5);
+    expect(landing(20)).toBeGreaterThan(landing(10) + 1);
   });
 
   it('a tired player passes a hard ball off line; a rested one passes it clean', () => {

@@ -42,7 +42,11 @@ export const DIVE_ZONE = { forward: 0.9, up: 0.45, radius: 1.15 } as const;
 export const SET_ZONE = { forward: 0.3, up: 1.95, radius: 0.95 } as const;
 /** Block is an axis-aligned box above the head, pushed slightly toward the net. */
 export const BLOCK_ZONE = { towardNet: 0.2, up: 2.3, halfX: 0.7, halfY: 0.5, halfZ: 0.45 } as const;
-/** Contacts on the outer part of the block zone deflect up (soft block) instead of stuffing the ball. */
+/**
+ * A ball met by the middle of the hands (block well placed and well timed) is stuffed into the
+ * attacker's court, however hard the spike. The outer part of the hands only deflects it up (soft
+ * block), or is beaten by a strong spike.
+ */
 export const BLOCK_SOFT_THRESHOLD = 0.5;
 
 /** Hit outcomes. */
@@ -59,7 +63,12 @@ export const SPIKE_MIN_DISTANCE = 1.5;
 export const SPIKE_MAX_DISTANCE = 18;
 export const BLOCK_REBOUND_BASE = 3;
 export const BLOCK_REBOUND_FACTOR = 0.35;
-/** A spike at least this strong goes through the block: slowed and pushed off line, but not stopped. */
+/** Share of the spike's speed a soft block keeps: the harder the spike, the deeper the deflection. */
+export const SOFT_BLOCK_SPEED_KEPT = 0.18;
+/**
+ * A spike at least this strong goes through a block that meets it with the edge of the hands:
+ * slowed and pushed off line, but not stopped.
+ */
 export const BLOCK_BREAK_FORCE = 0.75;
 export const BEATEN_BLOCK_SPEED_KEPT = 0.65;
 export const BEATEN_BLOCK_DEFLECTION = 3;

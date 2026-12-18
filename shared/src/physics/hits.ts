@@ -1,5 +1,5 @@
 import { NET_HEIGHT } from '../constants/court.js';
-import { BALL_GRAVITY, BALL_RADIUS, RALLY_PACE_MAX, RALLY_PACE_STEP } from '../constants/physics.js';
+import { BALL_GRAVITY, BALL_RADIUS, PLAYER_RADIUS, RALLY_PACE_MAX, RALLY_PACE_STEP } from '../constants/physics.js';
 import {
   BEATEN_BLOCK_DEFLECTION,
   BEATEN_BLOCK_SPEED_KEPT,
@@ -27,6 +27,7 @@ import {
   SET_MAX_DISTANCE,
   SET_ZONE,
   SHANK_MAX_ANGLE,
+  SOFT_BLOCK_SPEED_KEPT,
   SHANK_MAX_STRETCH,
   SPIKE_ACTIVE_TIME,
   SPIKE_MAX_DISTANCE,
@@ -92,15 +93,25 @@ export function activeHitKind(p: PlayerSim): HitKind | -1 {
 /**
  * Normalized overlap of the ball with the hit zone of `kind` (0 = dead center, up to 1 = edge),
  * or -1 when the ball is outside. Bots use it with the same zones the server enforces.
+ *
+ * For a block, depth across the net only decides whether the blocker reaches the ball; the overlap
+ * is how centered the ball meets the hands along the net and in height. A spike moves too far in one
+ * tick to be caught deep in the hands, so depth would make even a perfect block look like a graze.
+ * A ball under the hands runs into the arms and body: a touch, but never a centered one (1).
  */
 export function hitZoneOverlap(p: PlayerSim, kind: HitKind, bx: number, by: number, bz: number): number {
   if (kind === HitKind.Block) {
     const towardNet = -p.side;
+    const dz = Math.abs(bz - (p.z + towardNet * BLOCK_ZONE.towardNet)) / (BLOCK_ZONE.halfZ + BALL_RADIUS);
+    if (dz > 1) return -1;
+    if (belowBlockHands(p, by)) {
+      const onBody = Math.abs(bx - p.x) <= PLAYER_RADIUS + BALL_RADIUS && by >= p.y;
+      return onBody ? 1 : -1;
+    }
     const dx = Math.abs(bx - p.x) / (BLOCK_ZONE.halfX + BALL_RADIUS);
     const dy = Math.abs(by - (p.y + BLOCK_ZONE.up)) / (BLOCK_ZONE.halfY + BALL_RADIUS);
-    const dz = Math.abs(bz - (p.z + towardNet * BLOCK_ZONE.towardNet)) / (BLOCK_ZONE.halfZ + BALL_RADIUS);
-    const worst = Math.max(dx, dy, dz);
-    return worst <= 1 ? worst : -1;
+    const centering = Math.max(dx, dy);
+    return centering <= 1 ? centering : -1;
   }
   const zone = ROUND_ZONES[kind];
   const cx = p.x + Math.sin(p.yaw) * zone.forward;
@@ -111,16 +122,24 @@ export function hitZoneOverlap(p: PlayerSim, kind: HitKind, bx: number, by: numb
   return dist <= reach ? dist / reach : -1;
 }
 
+/** Whether a ball at height `by` passes under a blocker's hands (into the arms and body). */
+function belowBlockHands(p: PlayerSim, by: number): boolean {
+  return by < p.y + BLOCK_ZONE.up - BLOCK_ZONE.halfY - BALL_RADIUS;
+}
+
 /**
  * Applies the outgoing ball velocity for a contact, sending it toward the player's aim point.
  * `overlap` is the normalized zone overlap from hitZoneOverlap (only blocks use it). Spikes and
  * sets are as strong as the player's charged `power`. Strength matters on the other side too: a
- * strong spike goes through the block, and a tired player passes a hard ball off line. Every touch
- * after the serve also makes the rally a little faster.
+ * strong spike goes through a block that meets it with the edge of the hands (a well placed, well
+ * timed block still stuffs it, and the arms and body under the hands always pop it up), and a tired
+ * player passes a hard ball off line. Every touch after the serve also makes the rally a little faster.
  */
 export function applyHit(ball: BallSim, p: PlayerSim, kind: HitKind, isServe: boolean, overlap: number): void {
   const strain = receiveStrain(ball, p);
-  const blockBeaten = kind === HitKind.Block && ball.force >= BLOCK_BREAK_FORCE;
+  const stuffed = kind === HitKind.Block && overlap < BLOCK_SOFT_THRESHOLD;
+  const offBody = kind === HitKind.Block && belowBlockHands(p, ball.y);
+  const blockBeaten = kind === HitKind.Block && !stuffed && !offBody && ball.force >= BLOCK_BREAK_FORCE;
   switch (kind) {
     case HitKind.Bump: {
       if (isServe) {
@@ -151,9 +170,9 @@ export function applyHit(ball: BallSim, p: PlayerSim, kind: HitKind, isServe: bo
       applyLob(ball, target.x, target.z, lerp(SET_APEX_MIN, SET_APEX_MAX, p.power));
       break;
     case HitKind.Block:
-      if (blockBeaten) applyBeatenBlock(ball, p);
-      else if (overlap >= BLOCK_SOFT_THRESHOLD) applySoftBlock(ball, p);
-      else applyBlock(ball, p);
+      if (stuffed) applyBlock(ball, p);
+      else if (blockBeaten) applyBeatenBlock(ball, p);
+      else applySoftBlock(ball, p);
       break;
   }
   // A beaten block leaves the ball as hard as it was; any other touch but a spike takes the force out.
@@ -305,12 +324,16 @@ function applyBeatenBlock(ball: BallSim, blocker: PlayerSim): void {
   ball.vz *= BEATEN_BLOCK_SPEED_KEPT;
 }
 
-/** Soft block: the ball pops up off the fingertips and keeps going into the blocker's half. */
+/**
+ * Soft block: the ball pops up off the fingertips (or the arms and body) and keeps going into the
+ * blocker's half, deeper the harder the spike.
+ */
 function applySoftBlock(ball: BallSim, blocker: PlayerSim): void {
-  ball.vz = blocker.side * (1.5 + Math.abs(ball.vz) * 0.1);
+  ball.vz = blocker.side * (1.5 + Math.abs(ball.vz) * SOFT_BLOCK_SPEED_KEPT);
   ball.vx *= 0.4;
   ball.vy = 3.5 + Math.abs(ball.vy) * 0.1;
-  ball.y = Math.max(ball.y, NET_HEIGHT + BALL_RADIUS + 0.05);
+  // Still at the net plane: lift it over the tape so it can cross into the blocker's half.
+  if (ball.z * blocker.side < BALL_RADIUS) ball.y = Math.max(ball.y, NET_HEIGHT + BALL_RADIUS + 0.05);
 }
 
 /** Stuff block: send the ball steeply back down into the attacker's half. */
