@@ -238,6 +238,16 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - Bloqueio, com o bot de frente para o atacante: subiu em 17% a 36% dos ataques no 2x2 e cerca de 85% no 3x3/4x4, agora cerca de 90% em todos; na frente do humano, de 9 em 9 ataques com bot atravessando para 0.
   - Partidas só de bots (5 rodadas de 10 min, duas medições): 2x2 com 7,7 a 8,0 toques por ponto (era 7,7), cortes que viram ponto 117 a 129 (eram 135) e bolas fora 51 a 52 (eram 73); 3x3 (8,1) e 4x4 (7,0) no mesmo nível.
 
+### Estamina que pesa
+
+- Antes a estamina quase não contava: 0,7 s depois de uma ação ela já voltava a 20–30 por segundo, e um ataque completo (corrida, pulo e corte no máximo) era recuperado em uns 2,5 s. Em partidas só de bots, a média ficava em 94–99 e nunca descia de 37.
+- Agora (`shared/src/constants/stamina.ts`):
+  - a recuperação espera 1,2 s e vem a 12/s parado e 6/s andando (eram 0,7 s, 30 e 20);
+  - corrida 24/s (era 17), pulo 8–20 (4–12), corte 6–16 (3–11), levantamento 2–8 (1–6), bloqueio 10 (6), peixinho 28 (22).
+- Na prática: 2 s de corrida, pulo cheio e corte cheio gastam 84. Recuperar tudo leva uns 8 s parado ou 16 s andando.
+- Bots (30 min simulados por formato): a média de estamina fica em 74 no 2x2, 90 no 3x3 e 94 no 4x4. No 2x2 o cansaço aparece em rallies longos: 6,5% do tempo abaixo de 30 e 1,5% exausto. O jogo continua saudável: toques por ponto passaram de 7,2 para 7,7 no 2x2 e de 6,4 para 6,8 no 4x4; cortes decisivos de 65/95 para 71/86. Os bots sacam viagem um pouco menos (de 50% para 40%), porque só fazem isso com estamina acima de 45.
+- Validação: shared 32 testes (novo, que falha com os valores antigos: corrida + pulo + corte cheios deixam menos de 25, e de 10 a 100 leva mais de 6 s parado), backend 72, frontend 20; typecheck, lint e builds.
+
 ### Saque no tempo certo (dá para errar)
 
 - Antes, qualquer saque mirado dentro da quadra entrava: o por baixo caía exatamente na mira e o viagem era empurrado para passar a rede. Agora **o momento da batida decide** (`serveTiming` e `missServe` em `shared/src/physics/hits.ts`). Conta onde a bola está na zona de alcance no contato, em fração do alcance: no meio (até 30%, `SERVE_SWEET_SPOT`) ela vai na mira. Acima, sai longa; abaixo, curta; de lado, desvia. O erro cresce até a borda da zona: por baixo até 7 m longo, 9 m curto e 3 m de lado; viagem até 6, 6 e 3 m, vezes 0,7 a 1,3 conforme a força. É determinístico: o cliente prevê o mesmo saque que o servidor.
