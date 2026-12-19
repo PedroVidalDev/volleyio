@@ -224,6 +224,20 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - bola que o humano erra e o bot de cobertura salva: cerca de 95% antes, cerca de 90% agora (a 2 m de distância caía para 76% a 82%, por isso 1,7 m).
 - Partidas só de bots (5 rodadas de 10 min) com o levantamento de 8 m: 2x2 e 3x3 iguais (7,7 e 8,4 toques por ponto), 4x4 de 7,4 para cerca de 7,0 (média de 4 rodadas); cortes que viram ponto no mesmo nível.
 
+### Recepção pelo caminho da bola e bloqueio de quem está na frente
+
+- **Recepção** (`BotAI`): a recepção era de quem estava mais perto do ponto em que a bola desce a 1,15 m, onde um bot faria a manchete. Um jogador de verdade recebe onde a bola passa na altura do peito, às vezes 1 a 2 m antes desse ponto, e aí a bola ia para o bot, ou passava para ele no meio da jogada, porque você "estava longe" do ponto.
+  - Agora vale onde a bola passa na altura de recepção (0,3 a 2,3 m, o alcance da manchete) do seu lado: a bola é sua se vem direto em você (passa a menos de 0,8 m) ou passa mais perto de você do que do bot, e você chega andando (`ownsReception`, `pathDistance`, `canReachPath`). Atrás da linha você ainda ganha os empates de até 1 m.
+  - A mesma regra vale durante a jogada: se o bot foi escolhido no saque e você chega mais perto do caminho da bola, ele cede na hora. O bot só assume a bola que era sua quando ela não passa mais em nenhum ponto que você alcance.
+  - Fora da recepção, o bot só cede a bola levantada para o ataque (no último commit cedia qualquer bola, o que poderia tirar o levantamento do bot por você só passar perto).
+  - O bot de cobertura só salva a bola que já passou de você (se afastando, 0,5 m além) e caiu abaixo de 0,85 m; antes podia tocar numa bola baixa que você ainda ia jogar.
+- **Bloqueio:** sobe quem está de frente para o atacante naquela rotação (o lugar da formação mais perto do ataque), com 90% de chance em todos os formatos. No 2x2 a chance era 20%, porque um bloqueador deixava meia quadra vazia. Se quem está de frente é você, nenhum bot bloqueia: antes o outro bot da rede atravessava para bloquear na sua frente.
+- Validação: shared 28, backend 69 (novos: o bot que cobre sua recepção fica a mais de 1,6 m; no 2x2 o bot de frente para o atacante bloqueia; nenhum bot atravessa para bloquear na frente do humano; os dois últimos falham no código anterior, e o primeiro no de antes do último commit) e frontend 20 testes; typecheck, lint e build.
+  - Simulação de saque com um humano que recebe onde a bola passa no peito, com até 0,6 m de imprecisão (cerca de 200 saques por formato, 2x2/3x3/4x4): a bola que vinha nele ia para um bot na decisão em 1/24/5 de 180/118/98 casos, agora em 2/0/5 de 178/109/101 (bolas no meio, entre ele e o bot de trás; o bot cede quando ele chega). O bot tomando a bola dele no meio da jogada caiu de 14/8/7 para 0/0/0, e ele dá o primeiro toque em 176/109/99.
+  - Humano que erra 40% de propósito: o bot de cobertura salva 88% a 94% das bolas (exigindo que a bola passe 1 m além do humano, caía para 13% a 43%).
+  - Bloqueio, com o bot de frente para o atacante: subiu em 17% a 36% dos ataques no 2x2 e cerca de 85% no 3x3/4x4, agora cerca de 90% em todos; na frente do humano, de 9 em 9 ataques com bot atravessando para 0.
+  - Partidas só de bots (5 rodadas de 10 min, duas medições): 2x2 com 7,7 a 8,0 toques por ponto (era 7,7), cortes que viram ponto 117 a 129 (eram 135) e bolas fora 51 a 52 (eram 73); 3x3 (8,1) e 4x4 (7,0) no mesmo nível.
+
 ### Esconder a mira (F5)
 
 - **F5** esconde ou mostra a mira: o círculo no centro da tela (`Hud/components/Crosshair`) e o anel no chão para onde ela aponta (`AimReticle`). A previsão de onde a bola cai e o aviso do corte adversário continuam na tela.
