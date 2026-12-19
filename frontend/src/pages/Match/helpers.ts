@@ -25,7 +25,8 @@ export function getBannerMessage(match: MatchHudState): BannerMessage | null {
       if (match.localIsServer && match.localServeState === ServeState.Tossed) {
         return {
           title: 'Clique para sacar!',
-          subtitle: 'Quando a bola descer: clique no chão (saque por baixo) ou pule e clique no alto (saque viagem)',
+          subtitle:
+            'Bata com a bola na cintura (por baixo) ou pule e bata no alto (viagem). Cedo ela sai longa; tarde, cai curta',
         };
       }
       return null;

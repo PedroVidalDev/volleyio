@@ -34,11 +34,14 @@ export const TUTORIAL_STEPS: readonly TutorialStepCopy[] = [
     goal: 'Faça a bola cair dentro da quadra laranja.',
     moves: [
       { keys: ['Clique esquerdo'], text: 'lança a bola para cima' },
-      { keys: ['Clique esquerdo'], text: 'de novo, quando ela descer: a bola vai para onde você mira' },
+      {
+        keys: ['Clique esquerdo'],
+        text: 'de novo, com a bola na altura da cintura: ela vai para onde você mira (cedo sai longa, tarde cai curta)',
+      },
     ],
     hints: {
       [TutorialMiss.ServeFault]:
-        'Não valeu: a bola tem que passar a rede e cair dentro da quadra laranja. Mire no meio dela.',
+        'Não valeu: a bola tem que passar a rede e cair dentro da quadra laranja. Mire no meio dela e bata com a bola na cintura: cedo ela sai longa, tarde cai curta.',
     },
   },
   {

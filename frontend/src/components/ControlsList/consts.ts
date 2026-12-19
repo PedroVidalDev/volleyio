@@ -8,7 +8,11 @@ export const CONTROLS: ReadonlyArray<{ keys: string; action: string }> = [
   { keys: 'Espaço (segure e solte)', action: 'Pular — quanto mais segura, mais alto' },
   { keys: 'Clique esquerdo (ar, segure)', action: 'Cortar ao soltar — quanto mais segura, mais forte' },
   { keys: 'Clique direito (ar)', action: 'Bloquear' },
-  { keys: 'Clique esquerdo (saque)', action: '1º lança a bola, 2º saca' },
+  {
+    keys: 'Clique esquerdo (saque)',
+    action:
+      '1º lança a bola, 2º saca na hora certa: bola na cintura (no pulo, acima da cabeça). Cedo sai longa, tarde cai curta',
+  },
   { keys: 'F5', action: 'Esconder / mostrar a mira (a previsão de onde a bola cai continua)' },
   { keys: 'ESC', action: 'Pausar / liberar o cursor' },
 ];
