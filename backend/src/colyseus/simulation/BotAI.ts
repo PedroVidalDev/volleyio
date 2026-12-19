@@ -118,8 +118,10 @@ const FRONT_ROW_RECEIVE_PENALTY = 2.5;
 const HUMAN_RECEIVE_BONUS = 1;
 /** Slack added to the walking reach when judging whether a human can still get to a ball. */
 const HUMAN_REACH_MARGIN = 0.6;
-/** Backup bot waits this far behind the human's contact point (clear of their swing). */
+/** Backup bot waits this far behind the human's contact point (clear of their swing)... */
 const BACKUP_OFFSET = 1.6;
+/** ...and at least this far from the human, never cutting across them on the way. */
+const BACKUP_HUMAN_SPACING = 1.7;
 /** The backup only plays balls that dropped below this height (the human clearly missed). */
 const BACKUP_SAVE_HEIGHT = 0.85;
 /**
@@ -145,6 +147,8 @@ const LOOK_STABLE_RADIUS = 2.2;
 const TEAMMATE_SPACING = 1.1;
 /** ...and more room around a human, so bots never crowd the player they are supporting. */
 const HUMAN_SPACING = 2.2;
+/** A bot whose path crosses a human goes around them, this much wider than the spacing. */
+const HUMAN_DETOUR_MARGIN = 0.3;
 /** Positioning bots turn like people (rad/s); hitters keep exact aim since aim decides the shot. */
 const POSITIONING_TURN_RATE = 10;
 const TOUCHER_TURN_RATE = 20;
@@ -547,7 +551,8 @@ export class BotAI {
 
   /**
    * Who of the humans takes the ball instead of the best bot, exactly like a team calling "mine!".
-   * On a reception, a human with priority takes every ball they can walk to in time unless a bot is
+   * On a reception, a human takes every ball they can walk to in time that comes nearer to them than
+   * to that bot (a bot never crosses in front of them); one with priority also wins unless the bot is
    * clearly closer. Otherwise a human gets it only when already right there (and nearer than the bot).
    */
   private humanClaim(
@@ -560,13 +565,15 @@ export class BotAI {
     timeToContact: number,
   ): EnginePlayer | undefined {
     const botCost = bestBot ? this.touchCost(bestBot, x, z, receiving) : Number.POSITIVE_INFINITY;
+    const botDistance = bestBot ? Math.hypot(bestBot.sim.x - x, bestBot.sim.z - z) : Number.POSITIVE_INFINITY;
     for (const p of this.engine.players) {
       if (p.team !== team || p.isBot || p.id === excludeId) continue;
       const distance = Math.hypot(p.sim.x - x, p.sim.z - z);
-      if (receiving && this.hasReceivePriority(p)) {
-        const reachable = distance <= WALK_SPEED * timeToContact + HUMAN_REACH_MARGIN;
-        if (reachable && distance - HUMAN_RECEIVE_BONUS <= botCost) return p;
-      } else if (distance <= HUMAN_CLAIM_RADIUS && distance < botCost) return p;
+      if (receiving && distance <= WALK_SPEED * timeToContact + HUMAN_REACH_MARGIN) {
+        if (distance < botDistance) return p;
+        if (this.hasReceivePriority(p) && distance - HUMAN_RECEIVE_BONUS <= botCost) return p;
+      }
+      if (distance <= HUMAN_CLAIM_RADIUS && distance < botCost) return p;
     }
     return undefined;
   }
@@ -606,8 +613,8 @@ export class BotAI {
     }
 
     const toucher = e.getPlayer(plan.toucherId);
-    if (toucher?.isBot && plan.style === 'spike' && toucher.sim.charge === ChargeKind.None) {
-      this.yieldAttackToHuman(toucher, plan);
+    if (toucher?.isBot && toucher.sim.charge === ChargeKind.None) {
+      this.yieldToHuman(toucher, plan);
       return;
     }
     if (!toucher || toucher.isBot || !plan.backupId) return;
@@ -629,19 +636,23 @@ export class BotAI {
   }
 
   /**
-   * A human who gets under a set meant for a bot takes the attack: the bot (still on the ground)
-   * backs off and covers instead of jumping into them.
+   * A human who gets to the ball first takes it: the bot (still on the ground, not charging) backs off
+   * and covers instead of running into them. Under a set meant for a bot, the human takes the attack;
+   * any other ball is theirs once they are right there and nearer to it than the bot.
    */
-  private yieldAttackToHuman(bot: EnginePlayer, plan: TeamPlan): void {
+  private yieldToHuman(bot: EnginePlayer, plan: TeamPlan): void {
     if (!bot.sim.grounded) return;
     const e = this.engine;
     const excludeId = e.lastTouchWasBlock ? '' : e.lastToucherId;
+    const attack = plan.style === 'spike';
+    const botDistance = Math.hypot(bot.sim.x - plan.trueContactX, bot.sim.z - plan.trueContactZ);
     for (const p of e.players) {
       if (p.team !== bot.team || p.isBot || p.id === excludeId) continue;
-      if (Math.hypot(p.sim.x - plan.trueContactX, p.sim.z - plan.trueContactZ) > HUMAN_CLAIM_RADIUS) continue;
+      const distance = Math.hypot(p.sim.x - plan.trueContactX, p.sim.z - plan.trueContactZ);
+      if (distance > HUMAN_CLAIM_RADIUS || (!attack && distance >= botDistance)) continue;
       plan.toucherId = p.id;
       plan.backupId = bot.id;
-      plan.humanAttack = true;
+      plan.humanAttack = attack;
       return;
     }
   }
@@ -884,7 +895,11 @@ export class BotAI {
     const length = Math.hypot(dirX, dirZ) || 1;
     dirX /= length;
     dirZ /= length;
-    this.moveTo(bot, plan.trueContactX - dirX * BACKUP_OFFSET, plan.trueContactZ - dirZ * BACKUP_OFFSET, true);
+    this.spot.x = plan.trueContactX - dirX * BACKUP_OFFSET;
+    this.spot.z = plan.trueContactZ - dirZ * BACKUP_OFFSET;
+    const human = e.getPlayer(plan.toucherId);
+    if (human) this.giveRoom(bot, human, this.spot, BACKUP_HUMAN_SPACING);
+    this.moveTo(bot, this.spot.x, this.spot.z, true);
     input.ax = plan.aimX;
     input.az = plan.aimZ;
     if (!sim.grounded || e.ball.y > BACKUP_SAVE_HEIGHT || e.ball.vy > 0) return;
@@ -973,6 +988,45 @@ export class BotAI {
     const home = formationPosition(this.engine.layout, side, bot.slot, this.spot);
     const shiftX = Math.max(-1.5, Math.min(1.5, (e.ball.x - home.x) * 0.25));
     this.moveSpaced(bot, home.x + shiftX, home.z);
+  }
+
+  /**
+   * Moves `target` so a bot gives a human room: the spot stays `spacing` away from them, and
+   * while they stand in the way the bot heads for a point beside them first (around, not through).
+   */
+  private giveRoom(bot: EnginePlayer, human: EnginePlayer, target: Point2, spacing: number): void {
+    const hx = human.sim.x;
+    const hz = human.sim.z;
+    let dx = target.x - hx;
+    let dz = target.z - hz;
+    let d = Math.hypot(dx, dz);
+    if (d < spacing) {
+      if (d < 1e-3) {
+        dx = bot.sim.x - hx;
+        dz = bot.sim.z - hz;
+        d = Math.hypot(dx, dz) || 1;
+      }
+      target.x = hx + (dx / d) * spacing;
+      target.z = hz + (dz / d) * spacing;
+    }
+    // The point of the bot's path closest to the human: inside the spacing means the human is in the way.
+    const px = target.x - bot.sim.x;
+    const pz = target.z - bot.sim.z;
+    const lengthSq = px * px + pz * pz;
+    if (lengthSq < 1e-6) return;
+    const t = ((hx - bot.sim.x) * px + (hz - bot.sim.z) * pz) / lengthSq;
+    if (t <= 0 || t >= 1) return;
+    let ox = bot.sim.x + px * t - hx;
+    let oz = bot.sim.z + pz * t - hz;
+    const gap = Math.hypot(ox, oz);
+    if (gap >= spacing) return;
+    if (gap < 1e-3) {
+      ox = -pz;
+      oz = px;
+    }
+    const side = Math.hypot(ox, oz);
+    target.x = hx + (ox / side) * (spacing + HUMAN_DETOUR_MARGIN);
+    target.z = hz + (oz / side) * (spacing + HUMAN_DETOUR_MARGIN);
   }
 
   /** Non-urgent positioning that keeps a little room from teammates. */
