@@ -187,7 +187,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 - **Bots:** carregam o pulo e soltam na hora da decolagem, seguram o corte no ar o bastante para a força escolhida (mais fraca quando cansados), levantam o segundo toque com E e sobem para o bloqueio com pulo carregado. O bloqueio dos bots decola sempre na mesma velocidade (cerca de 1,65 m), porque o tempo dele foi ajustado para essa altura: com o pulo de 2,2 m, os bots bloqueavam 25% menos.
 - **Bots, segunda rodada:**
   - **força do corte:** o bot só carrega o corte no ar, mas decolava 0,3 s antes do contato, e o corte cheio pede até 0,43 s. Os cortes saíam com 30% a 50% em vez dos 45% a 95% sorteados, e nenhum passava pelo bloqueio. Agora o atacante decola para bater no alto do pulo (`spikeJumpLead`), ou na descida quando a bola não sobe tanto, e esquece a bola do corte anterior ao começar a carregar (soltava o clique na hora quando a bola já estava ao alcance). Em 4 rodadas de 10 min por formato, cortes de 40% a 90%, e 63 passaram pelo bloqueio;
-  - **levantamento alto:** os bots levantavam sempre a 5,4 m, rápido demais para reagir quando o rally acelera. Agora levantam alto (um toque de E, cerca de 7 m), inclusive para o humano. Levantamento rápido (E segurado a 80%) só para um bot atacante a até 2 m do levantador, e em 30% dessas vezes: cerca de 3% dos levantamentos;
+  - **levantamento alto:** os bots levantavam sempre a 5,4 m, rápido demais para reagir quando o rally acelera. Agora levantam alto (um toque de E, cerca de 7 m, depois 8 m), inclusive para o humano. Levantamento rápido (E segurado a 80%) só para um bot atacante a até 2 m do levantador, e em 30% dessas vezes: cerca de 3% dos levantamentos;
   - **bola do próprio bloqueio:** é recebida como uma defesa, pela linha de trás, e quem bloqueou nunca vai atrás dela (antes, quem estivesse mais perto ia, quase sempre o bloqueador);
   - com cortes fortes de verdade, os rallies entre bots ficaram mais curtos: de 8 a 12 para 7 a 10 toques por ponto.
 - **Anel de força** (`game/effects/ChargeRing.tsx`): só no seu jogador, de frente para a câmera, enche de amarelo a vermelho, pulsa quando cheio e some ao soltar. Lê a carga prevista localmente, sem custo de rede.
@@ -199,7 +199,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 
 ### Levantamento: toque alto, carga rápida
 
-- A carga do E inverteu: um toque é o levantamento comum, uma parábola alta (pico de 7 m, `SET_APEX_HIGH`) que cai no ponto mirado. Quanto mais tempo segura, mais baixo o pico (até 3,4 m, `SET_APEX_FAST`) e mais alto a bola cruza o ponto mirado (até 3 m, `SET_FAST_PASS_HEIGHT`, a altura do corte). Carga cheia: a bola sai quase reta, chega à mira em menos da metade do tempo e passa direto pelas mãos do atacante; se ninguém corta, ela segue e cai bem depois.
+- A carga do E inverteu: um toque é o levantamento comum, uma parábola alta (pico de 7 m, depois 8 m, `SET_APEX_HIGH`) que cai no ponto mirado. Quanto mais tempo segura, mais baixo o pico (até 3,4 m, `SET_APEX_FAST`) e mais alto a bola cruza o ponto mirado (até 3 m, `SET_FAST_PASS_HEIGHT`, a altura do corte). Carga cheia: a bola sai quase reta, chega à mira em menos da metade do tempo e passa direto pelas mãos do atacante; se ninguém corta, ela segue e cai bem depois.
 - `applyLob` ganhou a altura de chegada (`arrivalY`, o chão nos outros toques) e `setApex(power)` foi para o `shared`. Exausto, a carga para em 25%: cansado, só sai levantamento alto.
 - Bots: levantamento alto é um toque (`HIGH_SET_POWER = 0`), e o rápido para o atacante ao lado do levantador segura E a 80% (`QUICK_SET_POWER`).
 - Controles e tutorial explicam o toque e a carga.
@@ -209,6 +209,20 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 
 - Mais 10% (de 10 × 20 m): linha de ataque a 3,6 m, rede com 12 m, zona livre de 22 × 34 m e formações, ponto de saque (1,2 m atrás da linha de fundo), alvos e posições de ataque dos bots e banco do tutorial acompanham. O saque alcança até 25 m (era 22), para chegar à linha de fundo. A arquibancada, a órbita da câmera do lobby e a área de sombra abriram 1 m.
 - Validação: shared 28, backend 66 e frontend 20 testes; typecheck e lint. Partidas só de bots (5 rodadas de 10 min por formato), antes → depois, já com o levantamento novo: toques por ponto 7,8/8,4/7,6 → 7,5/8,1/7,4 (2x2/3x3/4x4), cortes que viram ponto 133/147/157 → 135/140/156, bolas fora 67/47/52 → 72/49/37. No navegador: lobby, treino 2x2 e 4x4 com a câmera girando até o fundo, sem bater na arquibancada; sem erros no console.
+
+### Levantamento mais alto, câmera mais afastada e recepção com o humano
+
+- **Levantamento alto:** o toque de E sobe até 8 m (era 7 m, `SET_APEX_HIGH`), para dar mais tempo ao atacante. A carga continua igual: quanto mais segura, mais baixa e rápida.
+- **Câmera:** a câmera em terceira pessoa fica a 6,5 m do jogador (era 5,4 m, `CAMERA_DISTANCE` em `game/camera/cameraRig.ts`), para enxergar melhor as bolas altas. A mira continua sendo o centro da tela.
+- **Recepção com o humano** (`BotAI`):
+  - no 3x3 e no 4x4, quem está na rede não tinha prioridade na recepção, então uma bola sacada mais perto de você do que do bot de trás ia para o bot, que cruzava na sua frente. Agora a recepção é sua sempre que a bola vem mais perto de você do que do bot e você alcança andando; atrás da linha, você continua ganhando também os empates de até 1 m;
+  - se você chega primeiro numa bola que já era de um bot (a menos de 1,6 m e mais perto que ele), ele cede e passa a cobrir, como já acontecia com a bola levantada para o ataque (`yieldToHuman`);
+  - o bot que cobre a sua recepção ficava 1,6 m atrás do contato, ou seja, colado em você (cerca de 1,15 m), e cruzava o seu caminho para chegar lá. Agora ele fica a pelo menos 1,7 m de você e, se você está no caminho, dá a volta (`giveRoom`).
+- Validação: shared 28, backend 66 e frontend 20 testes; typecheck, lint e build. Simulação de saque com um humano roteirizado que vai em toda bola mais perto dele (200 saques por formato, errando 30–40% de propósito):
+  - bola mais perto do humano que ia para um bot: no 4x4, 100 de 101 antes, nenhuma agora; no 3x3, 44 de 59 antes, nenhuma agora;
+  - bot a menos de 1,2 m do humano durante a recepção: 2x2 de 77% para 4%, 4x4 de 99% para 1%;
+  - bola que o humano erra e o bot de cobertura salva: cerca de 95% antes, cerca de 90% agora (a 2 m de distância caía para 76% a 82%, por isso 1,7 m).
+- Partidas só de bots (5 rodadas de 10 min) com o levantamento de 8 m: 2x2 e 3x3 iguais (7,7 e 8,4 toques por ponto), 4x4 de 7,4 para cerca de 7,0 (média de 4 rodadas); cortes que viram ponto no mesmo nível.
 
 ### Esconder a mira (F5)
 
