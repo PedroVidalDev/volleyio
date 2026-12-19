@@ -103,6 +103,13 @@ export class MatchEngine {
   serveInProgress = false;
   /** The ball in play came straight from the serve (cannot be blocked). */
   ballFromServe = false;
+  /**
+   * The serve was hit but has not crossed the net yet: nobody on the serving team may play it, and it
+   * landing on their side (or out on their end) is a serve fault.
+   */
+  get serveOnOwnSide(): boolean {
+    return this.ballFromServe && this.touchTeam === this.servingTeam;
+  }
   lastPointTeam: number = NO_TEAM;
   pointReason: PointReason = PointReason.None;
   winnerTeam: number = NO_TEAM;
@@ -360,7 +367,7 @@ export class MatchEngine {
 
   private onBallGrounded(): void {
     this.killBall();
-    if (this.serveInProgress) {
+    if (this.serveInProgress || this.serveOnOwnSide) {
       this.awardPoint(otherTeam(this.servingTeam), PointReason.ServeFault, this.getPlayer(this.serverId));
       return;
     }
@@ -456,6 +463,10 @@ export class MatchEngine {
       player.sim.serveState = ServeState.None;
       this.touchTeam = player.team;
       this.touchCount = 1;
+    } else if (this.serveOnOwnSide && player.team === this.servingTeam) {
+      // The serve has to cross the net on its own: a teammate (or the server) playing it is a fault.
+      this.awardPoint(otherTeam(player.team), PointReason.ServeFault, player);
+      return;
     } else if (kind === HitKind.Block) {
       this.touchTeam = player.team;
       this.touchCount = 0;

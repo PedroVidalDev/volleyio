@@ -238,6 +238,12 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - Bloqueio, com o bot de frente para o atacante: subiu em 17% a 36% dos ataques no 2x2 e cerca de 85% no 3x3/4x4, agora cerca de 90% em todos; na frente do humano, de 9 em 9 ataques com bot atravessando para 0.
   - Partidas só de bots (5 rodadas de 10 min, duas medições): 2x2 com 7,7 a 8,0 toques por ponto (era 7,7), cortes que viram ponto 117 a 129 (eram 135) e bolas fora 51 a 52 (eram 73); 3x3 (8,1) e 4x4 (7,0) no mesmo nível.
 
+### Saque que não passa a rede
+
+- Um saque que ficava do lado de quem sacou podia ser recebido pelo próprio time e jogado para o outro lado. Agora o saque precisa passar a rede sozinho (`MatchEngine.serveOnOwnSide`): se cair do lado de quem sacou (inclusive depois de bater na rede e voltar) ou fora, no fundo dele, é **erro de saque** e o ponto vai para o adversário. Se alguém do time que sacou tocar nela antes, o ponto acaba na hora, também como erro de saque, e o erro conta para quem tocou.
+- Os bots do time que sacou não tentam mais jogar essa bola.
+- Validação: backend 71 testes (novos, que falham no código anterior: saque curto é erro de saque e nenhum bot do time joga; tocar no próprio saque é erro de quem tocou); typecheck e build.
+
 ### Esconder a mira (F5)
 
 - **F5** esconde ou mostra a mira: o círculo no centro da tela (`Hud/components/Crosshair`) e o anel no chão para onde ela aponta (`AimReticle`). A previsão de onde a bola cai e o aviso do corte adversário continuam na tela.

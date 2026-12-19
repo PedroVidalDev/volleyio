@@ -7,7 +7,9 @@ import {
   ServeState,
   TEAM_LAYOUTS,
   Team,
+  PointReason,
   encodeInput,
+  findDescendingSample,
   formationPosition,
   hitZoneOverlap,
   setApex,
@@ -210,6 +212,57 @@ describe('MatchEngine', () => {
     expect(engine.serveInProgress).toBe(false);
     expect(engine.touchTeam).toBe(Team.A);
     expect(engine.trajectory.landZ).toBeGreaterThan(0);
+  });
+
+  describe('a serve that does not cross the net', () => {
+    /** Team A's human server tosses and bumps a float serve toward (0, az); teammates are in `mates`. */
+    const shortServe = (mates: string[]) => {
+      const points: { team: Team; reason: PointReason; culprit?: string }[] = [];
+      const touchers: string[] = [];
+      const engine = new MatchEngine({
+        onTouch: (player) => touchers.push(player.id),
+        onPoint: (team, reason, culprit) => points.push({ team, reason, culprit: culprit?.id }),
+      });
+      engine.addPlayer('server', 'Server', Team.A, false, SERVER_SLOT);
+      for (const id of mates) engine.addPlayer(id, 'Mate', Team.A, false, 0);
+      fillBots(engine, { team: Team.A, slot: SERVER_SLOT });
+      engine.startMatch();
+      while (engine.phase !== MatchPhase.PreServe) engine.step();
+      let seq = 1;
+      // Aimed 6 m short of the net, on the server's own side.
+      const ownSide = teamSide(Team.A) * 6;
+      const send = (buttons: number): void => {
+        engine.enqueueInputs('server', [encodeInput({ seq: seq++, mx: 0, mz: 0, ax: 0, az: ownSide, buttons })]);
+        engine.step();
+      };
+      send(Buttons.PrimaryPressed);
+      for (let i = 0; i < 90 && engine.serveInProgress; i++) send(i % 30 === 0 ? Buttons.PrimaryPressed : 0);
+      return { engine, points, touchers, send };
+    };
+
+    it('is a serve fault, and no teammate bot plays it', () => {
+      const { engine, points, touchers, send } = shortServe([]);
+      expect(engine.serveOnOwnSide).toBe(true);
+      for (let i = 0; i < 60 * 3 && points.length === 0; i++) send(0);
+      expect(touchers).toEqual(['server']);
+      expect(points).toEqual([{ team: Team.B, reason: PointReason.ServeFault, culprit: 'server' }]);
+    });
+
+    it('is a fault the moment a teammate plays it', () => {
+      const { engine, points } = shortServe(['mate']);
+      const mate = engine.getPlayer('mate')!;
+      const contact = findDescendingSample(engine.trajectory, 1.15);
+      teleportPlayer(mate.sim, engine.trajectory.xs[contact], engine.trajectory.zs[contact], 0);
+      let seq = 1;
+      for (let i = 0; i < 60 * 3 && points.length === 0; i++) {
+        const b = engine.ball;
+        const overlap = hitZoneOverlap(mate.sim, HitKind.Bump, b.x, b.y, b.z);
+        const buttons = b.vy < 0 && overlap >= 0 && overlap <= 0.8 ? Buttons.PrimaryPressed : 0;
+        engine.enqueueInputs('mate', [encodeInput({ seq: seq++, mx: 0, mz: 0, ax: 0, az: 6, buttons })]);
+        engine.step();
+      }
+      expect(points).toEqual([{ team: Team.B, reason: PointReason.ServeFault, culprit: 'mate' }]);
+    });
   });
 
   it('ignores inputs with stale sequence numbers', () => {

@@ -320,6 +320,8 @@ export class BotAI {
     plan.readyTick = e.tick + REACTION_MIN_TICKS + Math.floor(Math.random() * REACTION_RANDOM_TICKS);
     if (e.phase !== MatchPhase.Rally || e.ball.mode !== BallMode.Flight || e.serveInProgress) return;
     if (!e.trajectory.landed) return;
+    // Our own serve that will not cross the net is lost: nobody may play it.
+    if (e.serveOnOwnSide && team === e.servingTeam) return;
 
     const side = teamSide(team);
     if (e.trajectory.landZ * side > 0) this.planReceive(team, plan, side);
