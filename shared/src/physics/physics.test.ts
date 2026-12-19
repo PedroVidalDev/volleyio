@@ -9,6 +9,7 @@ import {
   JUMP_VELOCITY_MIN,
   SET_CHARGE_TIME,
   SET_FAST_PASS_HEIGHT,
+  SPIKE_CHARGE_TIME,
   SPIKE_ZONE,
 } from '../constants/player.js';
 import { COURT_HALF_LENGTH, NET_HEIGHT, NET_PLAYER_GAP } from '../constants/court.js';
@@ -307,6 +308,26 @@ describe('player movement', () => {
     tired.stamina = 5;
     for (let i = 0; i < 40; i++) stepPlayer(tired, input({ buttons: Buttons.JumpHeld }), FIXED_DT);
     expect(chargePower(tired)).toBeLessThanOrEqual(0.25);
+  });
+
+  it('stamina is a budget: sprinting into a full attack drains most of it, and it comes back slowly', () => {
+    const p = createPlayerSim(-1);
+    for (let i = 0; i < 120; i++) stepPlayer(p, input({ mx: i % 60 < 30 ? 1 : -1, buttons: Buttons.Sprint }), FIXED_DT);
+    holdAndRelease(p, Buttons.JumpHeld, Math.ceil(JUMP_CHARGE_TIME / FIXED_DT));
+    holdAndRelease(p, Buttons.PrimaryHeld, Math.ceil(SPIKE_CHARGE_TIME / FIXED_DT));
+    expect(p.action).toBe(PlayerAction.Spike);
+    // Two seconds of sprint, a full jump and a full spike: most of the bar is gone.
+    expect(p.stamina).toBeLessThan(25);
+
+    const resting = createPlayerSim(-1);
+    resting.stamina = 10;
+    const rest = (seconds: number): void => {
+      for (let i = 0; i < seconds / FIXED_DT; i++) stepPlayer(resting, input(), FIXED_DT);
+    };
+    rest(6);
+    expect(resting.stamina).toBeLessThan(90);
+    rest(4);
+    expect(resting.stamina).toBe(100);
   });
 
   it('the spike charges in the air while the click is held and swings on release', () => {
