@@ -238,6 +238,15 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - Bloqueio, com o bot de frente para o atacante: subiu em 17% a 36% dos ataques no 2x2 e cerca de 85% no 3x3/4x4, agora cerca de 90% em todos; na frente do humano, de 9 em 9 ataques com bot atravessando para 0.
   - Partidas só de bots (5 rodadas de 10 min, duas medições): 2x2 com 7,7 a 8,0 toques por ponto (era 7,7), cortes que viram ponto 117 a 129 (eram 135) e bolas fora 51 a 52 (eram 73); 3x3 (8,1) e 4x4 (7,0) no mesmo nível.
 
+### Saque no tempo certo (dá para errar)
+
+- Antes, qualquer saque mirado dentro da quadra entrava: o por baixo caía exatamente na mira e o viagem era empurrado para passar a rede. Agora **o momento da batida decide** (`serveTiming` e `missServe` em `shared/src/physics/hits.ts`). Conta onde a bola está na zona de alcance no contato, em fração do alcance: no meio (até 30%, `SERVE_SWEET_SPOT`) ela vai na mira. Acima, sai longa; abaixo, curta; de lado, desvia. O erro cresce até a borda da zona: por baixo até 7 m longo, 9 m curto e 3 m de lado; viagem até 6, 6 e 3 m, vezes 0,7 a 1,3 conforme a força. É determinístico: o cliente prevê o mesmo saque que o servidor.
+- Na prática: clicar cedo demais no por baixo faz o contato acontecer assim que a bola entra na zona, alta, e ela sai longa. Clicar tarde demais deixa a bola cair. No viagem, bola baixa na mão vai na rede.
+- Simulação de um jogador que sempre clica com erro de tempo aleatório (mira 2 m dentro do fundo). Com 60 ms de imprecisão, o por baixo erra 8% e o viagem 18%; com 80 ms, 18% e 26%. A faixa que entra tem uns 217 ms no por baixo e 183 ms no viagem.
+- **Bots:** o erro sorteado de 8% (mirar fora) saiu. Cada saque sorteia onde vai bater na zona (dispersão 0,45 no por baixo, 0,3 no viagem). Nunca é tão tarde que deixe a bola cair. O bot bate quando a bola chega nesse ponto, descendo ou subindo em relação à mão, ou na hora em que ela ia sair da zona. No viagem, o bot agora carrega o pulo inteiro logo após o lançamento e sobe através da bola, com o corte carregado desde a decolagem. Antes ele pulava cedo e fraco, e o centro da zona nunca chegava na bola. Em 60 min simulados: 4x4 erra 6% dos por baixo e 12% dos viagens, 2x2 erra 10% e 18%, e nenhuma bola lançada cai sem batida.
+- Textos: aviso do saque, passo do tutorial (com dica no erro) e lista de controles explicam o tempo.
+- Validação: shared 31 testes (novos: por baixo no centro cai na mira; alto sai longo, baixo cai curto, de lado desvia; viagem baixo não passa a rede), backend 72 (novo: bots erram alguns saques e nunca deixam a bola cair), frontend 20; typecheck, lint e builds.
+
 ### Saque que não passa a rede
 
 - Um saque que ficava do lado de quem sacou podia ser recebido pelo próprio time e jogado para o outro lado. Agora o saque precisa passar a rede sozinho (`MatchEngine.serveOnOwnSide`): se cair do lado de quem sacou (inclusive depois de bater na rede e voltar) ou fora, no fundo dele, é **erro de saque** e o ponto vai para o adversário. Se alguém do time que sacou tocar nela antes, o ponto acaba na hora, também como erro de saque, e o erro conta para quem tocou.
