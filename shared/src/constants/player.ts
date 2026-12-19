@@ -85,7 +85,7 @@ export const SHANK_MAX_STRETCH = 0.5;
  * longer E is held, the lower and faster the ball flies and the higher it crosses the aim point: a full
  * charge peaks just above the hands and passes the aim at spike height, straight into the attacker's swing.
  */
-export const SET_APEX_HIGH = 7;
+export const SET_APEX_HIGH = 8;
 export const SET_APEX_FAST = 3.4;
 export const SET_FAST_PASS_HEIGHT = 3;
 export const SET_MAX_DISTANCE = 9;

@@ -116,7 +116,7 @@ describe('ball hits', () => {
 
     it('a tap is the usual high parabola that comes down on the aim point', () => {
       const tap = setFlight(0);
-      expect(tap.peak).toBeGreaterThan(6.5);
+      expect(tap.peak).toBeGreaterThan(7.5);
       expect(tap.trajectory.landX).toBeCloseTo(AIM_X, 1);
       expect(tap.trajectory.landZ).toBeCloseTo(-0.9, 1);
     });

@@ -93,9 +93,9 @@ describe('MatchEngine', () => {
     // Swings are picked between 45% and 95%: the charge must not be cut short in the air.
     const averagePower = spikePowers.reduce((sum, power) => sum + power, 0) / spikePowers.length;
     expect(averagePower).toBeGreaterThan(0.55);
-    // High sets (about 6.5 m up).
+    // High sets (about 8 m up).
     expect(setApexes.length).toBeGreaterThan(30);
-    expect(setApexes.filter((apex) => apex >= 6).length / setApexes.length).toBeGreaterThan(0.85);
+    expect(setApexes.filter((apex) => apex >= 7).length / setApexes.length).toBeGreaterThan(0.85);
   });
 
   it.each([2, 3] satisfies TeamSize[])('plays real rallies with %i players per team', (size) => {
