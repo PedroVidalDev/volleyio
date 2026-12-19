@@ -4,12 +4,11 @@ import {
   ChargeKind,
   HitKind,
   MatchPhase,
-  SET_APEX_MAX,
-  SET_APEX_MIN,
   ServeState,
   TEAM_LAYOUTS,
   Team,
   encodeInput,
+  setApex,
   teleportPlayer,
   type TeamSize,
 } from '@volleyio/shared';
@@ -84,7 +83,7 @@ describe('MatchEngine', () => {
       onTouch: (player, kind, isServe) => {
         if (isServe) return;
         if (kind === HitKind.Spike) spikePowers.push(player.sim.power);
-        if (kind === HitKind.Set) setApexes.push(SET_APEX_MIN + (SET_APEX_MAX - SET_APEX_MIN) * player.sim.power);
+        if (kind === HitKind.Set) setApexes.push(setApex(player.sim.power));
       },
     });
     fillBots(engine);

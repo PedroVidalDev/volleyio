@@ -7,6 +7,7 @@ import {
   JUMP_VELOCITY_MAX,
   JUMP_VELOCITY_MIN,
   SET_CHARGE_TIME,
+  SET_FAST_PASS_HEIGHT,
 } from '../constants/player.js';
 import { NET_HEIGHT, NET_PLAYER_GAP } from '../constants/court.js';
 import { BallEvent, BallMode } from '../types/ball.js';
@@ -96,19 +97,38 @@ describe('ball hits', () => {
     expect(ball.z).toBeLessThan(10);
   });
 
-  it('a fuller set goes higher and still lands on the aim point', () => {
-    const apex = (power: number): number => {
+  describe('set', () => {
+    // Set from x = 1 toward an attacker at x = -2.5, along the net.
+    const AIM_X = -2.5;
+    const setFlight = (power: number) => {
       const ball = createBall();
       Object.assign(ball, { x: 1, y: 2, z: -2, mode: BallMode.Flight });
       const player = createPlayerSim(-1);
-      Object.assign(player, { x: 1, z: -2.3, aimX: -2.5, aimZ: -0.9, power });
+      Object.assign(player, { x: 1, z: -2.3, aimX: AIM_X, aimZ: -0.9, power });
       applyHit(ball, player, HitKind.Set, false, 0);
       const trajectory = predictTrajectory(ball, createTrajectory());
-      expect(trajectory.landX).toBeCloseTo(-2.5, 1);
-      expect(trajectory.landZ).toBeCloseTo(-0.9, 1);
-      return Math.max(...trajectory.ys.subarray(0, trajectory.count));
+      const peak = Math.max(...trajectory.ys.subarray(0, trajectory.count));
+      // First sample over the aim point: when the attacker can meet the ball there.
+      let atAim = 0;
+      while (atAim < trajectory.count - 1 && trajectory.xs[atAim] > AIM_X) atAim++;
+      return { trajectory, peak, atAim, heightAtAim: trajectory.ys[atAim] };
     };
-    expect(apex(1)).toBeGreaterThan(apex(0) + 3);
+
+    it('a tap is the usual high parabola that comes down on the aim point', () => {
+      const tap = setFlight(0);
+      expect(tap.peak).toBeGreaterThan(6.5);
+      expect(tap.trajectory.landX).toBeCloseTo(AIM_X, 1);
+      expect(tap.trajectory.landZ).toBeCloseTo(-0.9, 1);
+    });
+
+    it('a full charge flies low and fast, crossing the aim point at spike height', () => {
+      const tap = setFlight(0);
+      const full = setFlight(1);
+      expect(full.peak).toBeLessThan(3.6);
+      expect(Math.abs(full.heightAtAim - SET_FAST_PASS_HEIGHT)).toBeLessThan(0.2);
+      // Reaches the attacker in well under half the time of the high set.
+      expect(full.atAim).toBeLessThan(tap.atAim * 0.45);
+    });
   });
 
   it('a faster rally follows the same path, only sooner', () => {

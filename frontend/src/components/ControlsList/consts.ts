@@ -3,7 +3,7 @@ export const CONTROLS: ReadonlyArray<{ keys: string; action: string }> = [
   { keys: 'Shift / Ctrl', action: 'Correr (gasta estamina)' },
   { keys: 'Mouse', action: 'Mirar — a bola vai para onde você mira' },
   { keys: 'Clique esquerdo (chão)', action: 'Receber / manchete' },
-  { keys: 'E (segure e solte)', action: 'Levantar — quanto mais segura, mais alta a bola' },
+  { keys: 'E (toque ou segure)', action: 'Levantar — um toque manda a bola alta; segurando, ela sai baixa e rápida' },
   { keys: 'Clique direito (chão)', action: 'Peixinho' },
   { keys: 'Espaço (segure e solte)', action: 'Pular — quanto mais segura, mais alto' },
   { keys: 'Clique esquerdo (ar, segure)', action: 'Cortar ao soltar — quanto mais segura, mais forte' },

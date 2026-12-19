@@ -16,8 +16,6 @@ import {
   MatchPhase,
   NET_PLAYER_GAP,
   PlayerAction,
-  SET_APEX_MAX,
-  SET_APEX_MIN,
   SET_CHARGE_TIME,
   SET_ZONE,
   SPIKE_CHARGE_TIME,
@@ -91,11 +89,12 @@ const BUMP_SWING_OVERLAP = 0.8;
 const SET_SWING_OVERLAP = 0.7;
 const SET_CONTACT_HEIGHT = 2.1;
 /**
- * Sets go high, so the other side has time to read them and move the block. A quick set is rare,
- * and only to a bot attacker standing right next to the setter (like a middle's quick).
+ * Sets go high (a tap of E), so the other side has time to read them and move the block. A quick set
+ * (E held most of the way: low and fast) is rare, and only to a bot attacker standing right next to
+ * the setter (like a middle's quick).
  */
-const HIGH_SET_APEX = 7;
-const QUICK_SET_APEX = 4.2;
+const HIGH_SET_POWER = 0;
+const QUICK_SET_POWER = 0.8;
 const QUICK_SET_MAX_DISTANCE = 2;
 const QUICK_SET_CHANCE = 0.3;
 const SERVE_JUMP_CONTACT_HEIGHT = 3.4;
@@ -231,11 +230,6 @@ function spikeJumpLead(contactHeight: number): number {
   const apexTime = ATTACK_JUMP_VELOCITY / PLAYER_GRAVITY;
   const drop = SPIKE_CONTACT_HEIGHT - contactHeight;
   return drop > 0 ? apexTime + Math.sqrt((2 * drop) / PLAYER_GRAVITY) : apexTime;
-}
-
-/** Set charge for an arc that peaks at `apex`. */
-function setPowerFor(apex: number): number {
-  return (apex - SET_APEX_MIN) / (SET_APEX_MAX - SET_APEX_MIN);
 }
 
 function swingPower(bot: EnginePlayer): number {
@@ -385,7 +379,7 @@ export class BotAI {
     plan.backupId = human && bot ? bot.id : '';
     plan.humanAttack = attacker !== undefined;
     plan.style = style;
-    plan.power = style === 'spike' ? swingPower(toucher) : setPowerFor(HIGH_SET_APEX);
+    plan.power = style === 'spike' ? swingPower(toucher) : HIGH_SET_POWER;
     plan.contactTick = e.tick + index + 1;
     plan.contactX = cx;
     plan.contactY = cy;
@@ -413,8 +407,8 @@ export class BotAI {
         plan.aimX = x + aimNoise(HUMAN_SET_NOISE);
         plan.aimZ = SET_DEPTH * side + aimNoise(HUMAN_SET_NOISE) * 0.5;
       } else if (attacker && nextToSetter && Math.random() < QUICK_SET_CHANCE) {
-        // Quick set: low and short, to the attacker right beside the setter.
-        plan.power = setPowerFor(QUICK_SET_APEX);
+        // Quick set: low and fast, to the attacker right beside the setter.
+        plan.power = QUICK_SET_POWER;
         plan.aimX = attacker.sim.x + aimNoise(AIM_NOISE.set);
         plan.aimZ = SET_DEPTH * side + aimNoise(AIM_NOISE.set) * 0.5;
       } else {

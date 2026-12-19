@@ -80,9 +80,14 @@ export const BEATEN_BLOCK_DEFLECTION = 3;
 export const STEADY_RECEIVE_STAMINA = 60;
 export const SHANK_MAX_ANGLE = 1.3;
 export const SHANK_MAX_STRETCH = 0.5;
-/** Set arc height from the weakest to the fullest charge. */
-export const SET_APEX_MIN = 3.6;
-export const SET_APEX_MAX = 8.4;
+/**
+ * Set: a quick tap of E is the usual high set, a full parabola that comes down on the aim point. The
+ * longer E is held, the lower and faster the ball flies and the higher it crosses the aim point: a full
+ * charge peaks just above the hands and passes the aim at spike height, straight into the attacker's swing.
+ */
+export const SET_APEX_HIGH = 7;
+export const SET_APEX_FAST = 3.4;
+export const SET_FAST_PASS_HEIGHT = 3;
 export const SET_MAX_DISTANCE = 9;
 
 /** Serve. */

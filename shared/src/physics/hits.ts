@@ -22,8 +22,9 @@ import {
   JUMP_SERVE_SPEED_MAX,
   JUMP_SERVE_SPEED_MIN,
   SET_ACTIVE_TIME,
-  SET_APEX_MAX,
-  SET_APEX_MIN,
+  SET_APEX_FAST,
+  SET_APEX_HIGH,
+  SET_FAST_PASS_HEIGHT,
   SET_MAX_DISTANCE,
   SET_ZONE,
   SHANK_MAX_ANGLE,
@@ -69,6 +70,11 @@ export function spikeSpeed(power: number, isServe: boolean): number {
   return isServe
     ? lerp(JUMP_SERVE_SPEED_MIN, JUMP_SERVE_SPEED_MAX, power)
     : lerp(SPIKE_SPEED_MIN, SPIKE_SPEED_MAX, power);
+}
+
+/** Peak height of a set charged with `power` (0..1): a tap goes high, a full charge flies low and fast. */
+export function setApex(power: number): number {
+  return lerp(SET_APEX_HIGH, SET_APEX_FAST, power);
 }
 
 /** Which contact the player's current action can produce right now, or -1 when none. */
@@ -129,8 +135,8 @@ function belowBlockHands(p: PlayerSim, by: number): boolean {
 
 /**
  * Applies the outgoing ball velocity for a contact, sending it toward the player's aim point.
- * `overlap` is the normalized zone overlap from hitZoneOverlap (only blocks use it). Spikes and
- * sets are as strong as the player's charged `power`. Strength matters on the other side too: a
+ * `overlap` is the normalized zone overlap from hitZoneOverlap (only blocks use it). Spikes are as
+ * strong as the player's charged `power`, and sets as fast and flat. Strength matters on the other side too: a
  * strong spike goes through a block that meets it with the edge of the hands (a well placed, well
  * timed block still stuffs it, and the arms and body under the hands always pop it up), and a tired
  * player passes a hard ball off line. Every touch after the serve also makes the rally a little faster.
@@ -167,7 +173,7 @@ export function applyHit(ball: BallSim, p: PlayerSim, kind: HitKind, isServe: bo
     case HitKind.Set:
       clampTarget(ball, p, 0, SET_MAX_DISTANCE);
       shankTarget(ball, p, strain);
-      applyLob(ball, target.x, target.z, lerp(SET_APEX_MIN, SET_APEX_MAX, p.power));
+      applyLob(ball, target.x, target.z, setApex(p.power), lerp(BALL_RADIUS, SET_FAST_PASS_HEIGHT, p.power));
       break;
     case HitKind.Block:
       if (stuffed) applyBlock(ball, p);
@@ -227,20 +233,25 @@ function clampTarget(ball: BallSim, p: PlayerSim, minDist: number, maxDist: numb
   return clamped;
 }
 
+/** Seconds a lob from `fromY` up to `apex` takes to come back down to `arrivalY`. */
+function lobTime(fromY: number, apex: number, arrivalY: number): number {
+  return Math.sqrt((2 * (apex - fromY)) / BALL_GRAVITY) + Math.sqrt((2 * Math.max(0, apex - arrivalY)) / BALL_GRAVITY);
+}
+
 /** Height of a lob (given apex) when it crosses the net plane, or +Infinity if it never crosses. */
-function lobHeightAtNet(ball: BallSim, toZ: number, apex: number): number {
+function lobHeightAtNet(ball: BallSim, toZ: number, apex: number, arrivalY: number): number {
   if (ball.z < 0 === toZ < 0) return Number.POSITIVE_INFINITY;
   const vy = Math.sqrt(2 * BALL_GRAVITY * (apex - ball.y));
-  const total = vy / BALL_GRAVITY + Math.sqrt((2 * (apex - BALL_RADIUS)) / BALL_GRAVITY);
-  const t = (Math.abs(ball.z) / Math.abs(ball.z - toZ)) * total;
+  const t = (Math.abs(ball.z) / Math.abs(ball.z - toZ)) * lobTime(ball.y, apex, arrivalY);
   return ball.y + vy * t - 0.5 * BALL_GRAVITY * t * t;
 }
 
 /**
- * High arc that lands exactly on (toX, toZ). When the arc would hit the net it is raised, and if even
- * the highest allowed arc cannot clear it, the landing spot moves deeper (as close to the aim as physics allows).
+ * Arc that comes down on (toX, toZ) at `arrivalY`: on the ground by default, higher for a fast set.
+ * When the arc would hit the net it is raised, and if even the highest allowed arc cannot clear it,
+ * the landing spot moves deeper (as close to the aim as physics allows).
  */
-function applyLob(ball: BallSim, toX: number, toZ: number, apex: number): void {
+function applyLob(ball: BallSim, toX: number, toZ: number, apex: number, arrivalY = BALL_RADIUS): void {
   const minApex = Math.max(apex, ball.y + 0.5);
   let apexY = minApex;
   if (ball.z < 0 !== toZ < 0) {
@@ -253,12 +264,12 @@ function applyLob(ball: BallSim, toX: number, toZ: number, apex: number): void {
       toX = baseX + dirX * extension;
       toZ = baseZ + dirZ * extension;
       for (apexY = minApex; apexY <= Math.max(LOB_APEX_CAP, minApex); apexY += APEX_STEP) {
-        if (lobHeightAtNet(ball, toZ, apexY) >= NET_HEIGHT + NET_CLEARANCE) break search;
+        if (lobHeightAtNet(ball, toZ, apexY, arrivalY) >= NET_HEIGHT + NET_CLEARANCE) break search;
       }
     }
   }
   const vy = Math.sqrt(2 * BALL_GRAVITY * (apexY - ball.y));
-  const total = vy / BALL_GRAVITY + Math.sqrt((2 * (apexY - BALL_RADIUS)) / BALL_GRAVITY);
+  const total = lobTime(ball.y, apexY, arrivalY);
   ball.vx = (toX - ball.x) / total;
   ball.vz = (toZ - ball.z) / total;
   ball.vy = vy;

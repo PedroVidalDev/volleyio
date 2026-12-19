@@ -69,10 +69,10 @@ export const TUTORIAL_STEPS: readonly TutorialStepCopy[] = [
     goal: 'Um colega passou a bola para você: levante para o ataque.',
     moves: [
       { keys: ['Mouse'], text: 'mire na faixa amarela, perto da rede' },
-      { keys: ['E'], text: 'segure enquanto a bola vem (mais tempo, bola mais alta) e solte quando ela chegar' },
+      { keys: ['E'], text: 'toque quando a bola chegar (segurando antes, ela sai baixa e rápida)' },
     ],
     hints: {
-      [TutorialMiss.Dropped]: 'A bola caiu. Segure E enquanto ela vem e solte quando ela chegar em você.',
+      [TutorialMiss.Dropped]: 'A bola caiu. Toque E quando ela chegar em você.',
       [TutorialMiss.SetTooFar]: 'Mire mais perto da rede, na faixa amarela do seu lado.',
       [TutorialMiss.WrongTouch]: 'Isso não foi um levantamento: use a tecla E, com os pés no chão.',
     },
