@@ -19,6 +19,10 @@ import {
   DIVE_ACTIVE_TIME,
   DIVE_ZONE,
   FLOAT_SERVE_APEX,
+  FLOAT_SERVE_MISS,
+  JUMP_SERVE_MISS,
+  JUMP_SERVE_MISS_SCALE_MAX,
+  JUMP_SERVE_MISS_SCALE_MIN,
   JUMP_SERVE_SPEED_MAX,
   JUMP_SERVE_SPEED_MIN,
   SET_ACTIVE_TIME,
@@ -26,6 +30,7 @@ import {
   SET_APEX_HIGH,
   SET_FAST_PASS_HEIGHT,
   SET_MAX_DISTANCE,
+  SERVE_SWEET_SPOT,
   SET_ZONE,
   SHANK_MAX_ANGLE,
   SOFT_BLOCK_SPEED_KEPT,
@@ -56,6 +61,9 @@ const SERVE_MIN_DISTANCE = 4;
 const DRIVE_NET_CLEARANCE = 0.1;
 
 const target: Point2 = { x: 0, z: 0 };
+
+/** Serves are a bump (float serve) or a spike (jump serve). */
+type ServeKind = typeof HitKind.Bump | typeof HitKind.Spike;
 
 /** Round hit zones (the block is a box, see hitZoneOverlap). */
 const ROUND_ZONES = {
@@ -150,6 +158,7 @@ export function applyHit(ball: BallSim, p: PlayerSim, kind: HitKind, isServe: bo
     case HitKind.Bump: {
       if (isServe) {
         clampTarget(ball, p, SERVE_MIN_DISTANCE, SERVE_MAX_DISTANCE);
+        missServe(ball, p, kind, FLOAT_SERVE_MISS, 1);
         applyLob(ball, target.x, target.z, FLOAT_SERVE_APEX);
         break;
       }
@@ -166,7 +175,10 @@ export function applyHit(ball: BallSim, p: PlayerSim, kind: HitKind, isServe: bo
     case HitKind.Spike: {
       const speed = spikeSpeed(p.power, isServe);
       clampTarget(ball, p, SPIKE_MIN_DISTANCE, SPIKE_MAX_DISTANCE);
-      if (isServe) deepenServeOverNet(ball, speed);
+      if (isServe) {
+        deepenServeOverNet(ball, speed);
+        missServe(ball, p, kind, JUMP_SERVE_MISS, lerp(JUMP_SERVE_MISS_SCALE_MIN, JUMP_SERVE_MISS_SCALE_MAX, p.power));
+      }
       applyDrive(ball, target.x, target.z, speed);
       break;
     }
@@ -297,6 +309,55 @@ export function driveHeightAtNet(
   const vy = (BALL_RADIUS - fromY) / time + 0.5 * BALL_GRAVITY * time;
   const t = (Math.abs(fromZ) / Math.abs(toZ - fromZ)) * time;
   return fromY + vy * t - 0.5 * BALL_GRAVITY * t * t;
+}
+
+/**
+ * How a serve was timed: where the ball sits in the hit zone at contact, up or down, as a share of the
+ * zone reach (-1..1). Positive above the zone center (a float serve hit early), negative below it (late).
+ */
+export function serveTiming(p: PlayerSim, kind: ServeKind, ballY: number): number {
+  const zone = ROUND_ZONES[kind];
+  return clampUnit((ballY - (p.y + zone.up)) / (zone.radius + BALL_RADIUS));
+}
+
+/** How far off the sweet spot a timing or side offset is, from 0 (inside it) to 1 (edge of the zone). */
+function serveMissShare(offset: number): number {
+  return Math.max(0, Math.abs(offset) - SERVE_SWEET_SPOT) / (1 - SERVE_SWEET_SPOT);
+}
+
+/**
+ * Moves the serve target by the contact timing (see SERVE_SWEET_SPOT): long when the ball is met high
+ * in the zone, short when low, and toward the side it sat on. Deterministic, so clients predict it.
+ */
+function missServe(
+  ball: BallSim,
+  p: PlayerSim,
+  kind: ServeKind,
+  miss: { long: number; short: number; side: number },
+  scale: number,
+): void {
+  const timing = serveTiming(p, kind, ball.y);
+  const depth = serveMissShare(timing) * (timing > 0 ? miss.long : -miss.short) * scale;
+  // Sideways: the ball's offset from the zone center across the server's facing.
+  const zone = ROUND_ZONES[kind];
+  const fx = Math.sin(p.yaw);
+  const fz = Math.cos(p.yaw);
+  let sideX = ball.x - (p.x + fx * zone.forward);
+  let sideZ = ball.z - (p.z + fz * zone.forward);
+  const along = sideX * fx + sideZ * fz;
+  sideX -= fx * along;
+  sideZ -= fz * along;
+  const sideOffset = Math.hypot(sideX, sideZ);
+  const side =
+    sideOffset > 1e-6 ? (serveMissShare(sideOffset / (zone.radius + BALL_RADIUS)) * miss.side * scale) / sideOffset : 0;
+  // Along the aim line from the ball.
+  const dist = Math.hypot(target.x - ball.x, target.z - ball.z) || 1;
+  target.x += ((target.x - ball.x) / dist) * depth + sideX * side;
+  target.z += ((target.z - ball.z) / dist) * depth + sideZ * side;
+}
+
+function clampUnit(value: number): number {
+  return Math.max(-1, Math.min(1, value));
 }
 
 /**

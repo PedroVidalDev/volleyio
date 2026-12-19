@@ -97,3 +97,16 @@ export const FLOAT_SERVE_APEX = 4.3;
 /** Jump serve speed from the weakest to the fullest swing. */
 export const JUMP_SERVE_SPEED_MIN = 12;
 export const JUMP_SERVE_SPEED_MAX = 21;
+/**
+ * Serve timing: where the ball sits in the hit zone at contact decides where the serve goes. Met near
+ * the zone center (within SERVE_SWEET_SPOT of the reach, up or down, and sideways) it lands on the aim.
+ * Met high in the zone (a float serve hit early) it flies long; low (late) it falls short, a jump serve
+ * into the net; off to a side, it drifts that way. The miss grows from the sweet spot to the edge of
+ * the zone, where it reaches these distances (meters). A harder jump serve misses farther: from
+ * JUMP_SERVE_MISS_SCALE_MIN times the distances on the weakest swing to _MAX on the fullest.
+ */
+export const SERVE_SWEET_SPOT = 0.3;
+export const FLOAT_SERVE_MISS = { long: 7, short: 9, side: 3 } as const;
+export const JUMP_SERVE_MISS = { long: 6, short: 6, side: 3 } as const;
+export const JUMP_SERVE_MISS_SCALE_MIN = 0.7;
+export const JUMP_SERVE_MISS_SCALE_MAX = 1.3;

@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { FIXED_DT, PLAYER_GRAVITY, RALLY_PACE_MAX } from '../constants/physics.js';
+import { BALL_RADIUS, FIXED_DT, PLAYER_GRAVITY, RALLY_PACE_MAX } from '../constants/physics.js';
 import {
+  BUMP_ZONE,
   DIVE_COST,
   JUMP_CHARGE_TIME,
   JUMP_VELOCITY_MAX,
   JUMP_VELOCITY_MIN,
   SET_CHARGE_TIME,
   SET_FAST_PASS_HEIGHT,
+  SPIKE_ZONE,
 } from '../constants/player.js';
-import { NET_HEIGHT, NET_PLAYER_GAP } from '../constants/court.js';
+import { COURT_HALF_LENGTH, NET_HEIGHT, NET_PLAYER_GAP } from '../constants/court.js';
 import { BallEvent, BallMode } from '../types/ball.js';
 import { HitKind } from '../types/hit.js';
 import { Buttons, type PlayerInput } from '../types/input.js';
@@ -95,6 +97,55 @@ describe('ball hits', () => {
     expect(events & BallEvent.NetHit).toBe(0);
     expect(ball.z).toBeGreaterThan(3);
     expect(ball.z).toBeLessThan(10);
+  });
+
+  describe('serve timing', () => {
+    /** A float serve toward (0, 7), met `above` (share of the reach) over the bump zone center and `side` across. */
+    const floatServe = (above: number, side = 0) => {
+      const player = createPlayerSim(-1);
+      Object.assign(player, { x: 0, y: 0, z: -11.5, yaw: 0, aimX: 0, aimZ: 7 });
+      const reach = BUMP_ZONE.radius + BALL_RADIUS;
+      const ball = createBall();
+      Object.assign(ball, {
+        x: side * reach,
+        y: BUMP_ZONE.up + above * reach,
+        z: player.z + BUMP_ZONE.forward,
+        mode: BallMode.Flight,
+      });
+      applyHit(ball, player, HitKind.Bump, true, 0);
+      return predictTrajectory(ball, createTrajectory());
+    };
+
+    it('a float serve met near the zone center lands on the aim', () => {
+      const landing = floatServe(0.2);
+      expect(landing.landed).toBe(true);
+      expect(landing.landX).toBeCloseTo(0, 0);
+      expect(landing.landZ).toBeCloseTo(7, 0);
+    });
+
+    it('met high in the zone (early) it flies long, low (late) short, off to a side it drifts', () => {
+      expect(floatServe(0.9).landZ).toBeGreaterThan(COURT_HALF_LENGTH);
+      const late = floatServe(-0.6).landZ;
+      expect(late).toBeLessThan(5);
+      expect(late).toBeGreaterThan(0);
+      expect(floatServe(0, 0.8).landX).toBeGreaterThan(1.5);
+    });
+
+    it('a jump serve met low in the zone does not clear the net', () => {
+      // The full jump serve above clears the net when met at the zone center; met low, it does not.
+      const player = createPlayerSim(-1);
+      Object.assign(player, { x: 0, y: 1.3, z: -10.7, aimX: 0, aimZ: 3, power: 1 });
+      const ball = createBall();
+      const low = player.y + SPIKE_ZONE.up - 0.7 * (SPIKE_ZONE.radius + BALL_RADIUS);
+      Object.assign(ball, { x: 0, y: low, z: -10.4, mode: BallMode.Flight });
+      applyHit(ball, player, HitKind.Spike, true, 0);
+      let events = 0;
+      while (ball.mode === BallMode.Flight && (events & (BallEvent.NetHit | BallEvent.Ground)) === 0) {
+        events = stepBall(ball, FIXED_DT);
+      }
+      // Into the net, or down on the server's own side.
+      expect((events & BallEvent.NetHit) === 0 && ball.z > 0).toBe(false);
+    });
   });
 
   describe('set', () => {
