@@ -5,6 +5,7 @@ import {
   COURT_HALF_WIDTH,
   Buttons,
   ChargeKind,
+  chargePower,
   DIVE_COST,
   FIXED_DT,
   HitKind,
@@ -27,6 +28,7 @@ import {
   findDescendingSample,
   formationPosition,
   hitZoneOverlap,
+  serveTiming,
   otherTeam,
   spikeSpeed,
   teamSide,
@@ -99,7 +101,19 @@ const QUICK_SET_POWER = 0.8;
 const QUICK_SET_MAX_DISTANCE = 2;
 const QUICK_SET_CHANCE = 0.3;
 const SERVE_JUMP_CONTACT_HEIGHT = 3.4;
-const SERVE_FLOAT_CONTACT_HEIGHT = 1.6;
+/** Float serves: stand so the ball falls through the middle of the bump zone. */
+const SERVE_FLOAT_CONTACT_HEIGHT = BUMP_ZONE.up;
+/**
+ * Serve timing like a person's (see serveTiming): each serve meets the ball off the zone center by a
+ * random share of the reach, roughly normal with this spread, so bots miss the way humans do: high in
+ * the zone goes long, low goes short or into the net. In simulations about 6-10% of float serves and
+ * 12-18% of jump serves miss. Never lower than `latest`, the lowest the ball can be met before it
+ * drops past the hands: bots do not let the toss fall.
+ */
+const SERVE_TIMING = {
+  float: { spread: 0.45, latest: -0.45 },
+  jump: { spread: 0.3, latest: -0.85 },
+} as const;
 const SETTER_SPOT = { x: 0.8, depth: 1.9 } as const;
 const SET_DEPTH = 0.9;
 const ATTACK_X = 3.2;
@@ -184,9 +198,8 @@ const REREAD_MIN_TICKS = 10;
 const REREAD_RANDOM_TICKS = 10;
 const HARD_BALL_AIM_NOISE_PER_SPEED = 0.15;
 const AIM_NOISE = { receive: 0.7, set: 0.4, attack: 0.7, serve: 0.8 } as const;
-/** Unforced errors keep rallies human: attacks/serves sailing out and shanked receptions. */
+/** Unforced errors keep rallies human: attacks sailing out and shanked receptions. */
 const ATTACK_ERROR_CHANCE = 0.12;
-const SERVE_ERROR_CHANCE = 0.08;
 const SHANK_CHANCE = 0.15;
 
 type TouchStyle = 'bump' | 'set' | 'spike';
@@ -228,6 +241,8 @@ interface BotMemory {
   serveAimX: number;
   serveAimZ: number;
   servePower: number;
+  /** Where this serve meets the ball in the zone (serveTiming): 0 is the center, positive above it. */
+  serveTiming: number;
   lastSpikeOverlap: number;
   lastBumpOverlap: number;
   lastSetOverlap: number;
@@ -248,6 +263,11 @@ function spikeJumpLead(contactHeight: number): number {
   const apexTime = ATTACK_JUMP_VELOCITY / PLAYER_GRAVITY;
   const drop = SPIKE_CONTACT_HEIGHT - contactHeight;
   return drop > 0 ? apexTime + Math.sqrt((2 * drop) / PLAYER_GRAVITY) : apexTime;
+}
+
+/** Roughly normal noise (sum of three uniforms) with standard deviation `spread`. */
+function normalNoise(spread: number): number {
+  return (Math.random() + Math.random() + Math.random() - 1.5) * 2 * spread;
 }
 
 function swingPower(bot: EnginePlayer): number {
@@ -744,6 +764,7 @@ export class BotAI {
         serveAimX: 0,
         serveAimZ: 0,
         servePower: 0,
+        serveTiming: 0,
         lastSpikeOverlap: 2,
         lastBumpOverlap: 2,
         lastSetOverlap: 2,
@@ -812,13 +833,14 @@ export class BotAI {
       const zone = mem.serveJump ? SPIKE_ZONE : BUMP_ZONE;
       this.moveToContact(bot, traj.xs[index], traj.zs[index], zone.forward, false);
     }
-    const timeLeft = index >= 0 ? (index + 1) * FIXED_DT : 0;
     if (mem.serveJump) {
-      if (!sim.grounded) this.swingSpike(bot, mem, mem.servePower, timeLeft);
-      else if (index >= 0 && timeLeft <= spikeJumpLead(contactHeight) + jumpChargeTime(ATTACK_JUMP_POWER)) {
-        this.chargeJump(bot, timeLeft, spikeJumpLead(contactHeight));
-      }
-    } else if (e.ball.vy < 0 && this.bumpReady(bot, mem)) {
+      // A full jump right after the toss rises through the ball near the top of the toss: the ball
+      // crosses the whole spike zone, and the swing (charged from take-off) meets it at this serve's timing.
+      if (!sim.grounded) {
+        const ready = sim.charge === ChargeKind.Spike && this.serveReady(bot, mem, HitKind.Spike);
+        if (!sim.airActionUsed && !ready) input.buttons |= Buttons.PrimaryHeld;
+      } else if (sim.charge !== ChargeKind.Jump || chargePower(sim) < 1) input.buttons |= Buttons.JumpHeld;
+    } else if (e.ball.vy < 0 && sim.action === PlayerAction.None && this.serveReady(bot, mem, HitKind.Bump)) {
       input.buttons |= Buttons.PrimaryPressed;
     }
   }
@@ -839,7 +861,8 @@ export class BotAI {
       mem.serveJump = chooseOpenSpot(defendingSide, this.engine.players, this.spot, this.drive);
     }
     if (!mem.serveJump) chooseOpenSpot(defendingSide, this.engine.players, this.spot);
-    if (Math.random() < SERVE_ERROR_CHANCE) pushAimOut(defendingSide, this.spot);
+    const timing = mem.serveJump ? SERVE_TIMING.jump : SERVE_TIMING.float;
+    mem.serveTiming = Math.max(timing.latest, normalNoise(timing.spread));
     mem.serveAimX = this.spot.x + aimNoise(AIM_NOISE.serve);
     mem.serveAimZ = this.spot.z + aimNoise(AIM_NOISE.serve);
   }
@@ -1175,6 +1198,31 @@ export class BotAI {
     const leaving = overlap > mem.lastSpikeOverlap;
     mem.lastSpikeOverlap = overlap;
     return overlap <= SPIKE_SWING_OVERLAP || leaving;
+  }
+
+  /**
+   * Serve contact: the ball (next tick) is in the zone and has reached this serve's timing, or it is
+   * about to slip out of the zone (a grazing toss never gets there): hit it now. The ball moves down
+   * through the zone, or up when the server falls past it faster than it drops.
+   */
+  private serveReady(bot: EnginePlayer, mem: BotMemory, kind: typeof HitKind.Bump | typeof HitKind.Spike): boolean {
+    if (this.relativeOverlap(bot, kind, 1) < 0) return false;
+    if (this.relativeOverlap(bot, kind, 2) < 0) return true;
+    const b = this.engine.ball;
+    const sim = bot.sim;
+    const next = serveTiming(sim, kind, b.y + (b.vy * b.pace - sim.vy) * FIXED_DT);
+    return next <= serveTiming(sim, kind, b.y) ? next <= mem.serveTiming : next >= mem.serveTiming;
+  }
+
+  /** Overlap of the ball with the zone `ticks` ahead, both moving at their current velocities. */
+  private relativeOverlap(bot: EnginePlayer, kind: HitKind, ticks: number): number {
+    const b = this.engine.ball;
+    const sim = bot.sim;
+    const t = FIXED_DT * ticks;
+    const x = b.x + (b.vx * b.pace - sim.vx) * t;
+    const y = b.y + (b.vy * b.pace - sim.vy) * t;
+    const z = b.z + (b.vz * b.pace - sim.vz) * t;
+    return hitZoneOverlap(sim, kind, x, y, z);
   }
 
   /** Let go of the set once the ball is well inside the set zone (on our side of the net). */

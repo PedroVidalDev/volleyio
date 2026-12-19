@@ -113,6 +113,38 @@ describe('MatchEngine', () => {
     expect(touchers[0]).toBe(teammate.id);
   });
 
+  it('bots miss some serves (timing, like people), but never let the toss drop', () => {
+    seedRandom(11);
+    let serves = 0;
+    let missed = 0;
+    let dropped = 0;
+    let lastTouchWasServe = false;
+    let touchedThisPoint = false;
+    const engine = new MatchEngine({
+      onTouch: (_player, _kind, isServe) => {
+        if (isServe) serves++;
+        lastTouchWasServe = isServe;
+        touchedThisPoint = true;
+      },
+      onPoint: (_team, reason) => {
+        if (!touchedThisPoint) dropped++;
+        else if (lastTouchWasServe && reason !== PointReason.BallIn) missed++;
+        lastTouchWasServe = false;
+        touchedThisPoint = false;
+      },
+    });
+    fillBots(engine);
+    engine.startMatch();
+    for (let i = 0; i < 60 * 600; i++) {
+      engine.step();
+      if (engine.phase === MatchPhase.MatchOver) engine.startMatch();
+    }
+    expect(dropped).toBe(0);
+    expect(serves).toBeGreaterThan(30);
+    expect(missed).toBeGreaterThan(0);
+    expect(missed / serves).toBeLessThan(0.25);
+  });
+
   it('bots spike hard and set high; a quick set is rare', () => {
     seedRandom(7);
     const spikePowers: number[] = [];
