@@ -1,6 +1,6 @@
 import { SUN_DIRECTION } from './consts';
 
-const SHADOW_EXTENT = 17;
+const SHADOW_EXTENT = 18;
 
 /** Bright midday sun: a warm key light for the toon bands plus a soft sky/floor fill. */
 export const Lighting = () => (

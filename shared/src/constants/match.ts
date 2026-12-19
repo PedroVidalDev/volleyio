@@ -34,10 +34,10 @@ export interface TeamLayout {
 export const TEAM_LAYOUTS: Record<TeamSize, TeamLayout> = {
   4: {
     formation: [
-      { x: -2.55, depth: 2.45 },
-      { x: 2.55, depth: 2.45 },
-      { x: -2.55, depth: 7.1 },
-      { x: 2.55, depth: 7.1 },
+      { x: -2.8, depth: 2.7 },
+      { x: 2.8, depth: 2.7 },
+      { x: -2.8, depth: 7.8 },
+      { x: 2.8, depth: 7.8 },
     ],
     frontRow: [0, 1],
     serverSlot: 3,
@@ -46,9 +46,9 @@ export const TEAM_LAYOUTS: Record<TeamSize, TeamLayout> = {
   // 3v3: two at the net, one deep. Slots: 0 front-left, 1 front-right, 2 back (server).
   3: {
     formation: [
-      { x: -2.65, depth: 2.55 },
-      { x: 2.65, depth: 2.55 },
-      { x: 0, depth: 6.9 },
+      { x: -2.9, depth: 2.8 },
+      { x: 2.9, depth: 2.8 },
+      { x: 0, depth: 7.6 },
     ],
     frontRow: [0, 1],
     serverSlot: 2,
@@ -57,15 +57,15 @@ export const TEAM_LAYOUTS: Record<TeamSize, TeamLayout> = {
   // 2v2 (beach style): side by side mid-court, both attack. Slot 1 serves.
   2: {
     formation: [
-      { x: -2.35, depth: 4.9 },
-      { x: 2.35, depth: 4.9 },
+      { x: -2.6, depth: 5.4 },
+      { x: 2.6, depth: 5.4 },
     ],
     frontRow: [0, 1],
     serverSlot: 1,
     rotation: [1, 0],
   },
 };
-export const SERVE_POSITION = { x: 2.6, depth: 11.2 } as const;
+export const SERVE_POSITION = { x: 2.85, depth: 12.2 } as const;
 
 /** Colyseus room type name registered by the server. */
 export const ROOM_NAME = 'volley';

@@ -17,8 +17,8 @@ const BLOCK_THREAT_NET_DISTANCE = 1.6;
 const BLOCK_SHADOW_WIDTH = 1.1;
 const BLOCK_SHADOW_PENALTY = 2.5;
 /** Candidate target spots in the opponent half, as (team-view x, depth from net). */
-const TARGET_XS = [-3.8, -1.9, 0, 1.9, 3.8];
-const TARGET_DEPTHS = [1.8, 5, 8.4];
+const TARGET_XS = [-4.2, -2.1, 0, 2.1, 4.2];
+const TARGET_DEPTHS = [2, 5.5, 9.2];
 
 /** Roughly gaussian noise (sum of uniforms) used to make bot aim imperfect. */
 export function aimNoise(sigma: number): number {

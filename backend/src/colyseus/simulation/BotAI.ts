@@ -42,7 +42,7 @@ const TEAMS: ReadonlyArray<Team> = [Team.A, Team.B];
 
 const BUMP_CONTACT_HEIGHT = 1.15;
 const SPIKE_MIN_CONTACT_HEIGHT = 2.6;
-const ATTACK_MAX_NET_DISTANCE = 3.8;
+const ATTACK_MAX_NET_DISTANCE = 4.2;
 const MIN_ATTACK_TICKS = 24;
 /** A spiker starts charging the jump only this close to the take-off spot (it keeps running in). */
 const SPIKE_CHARGE_MAX_DISTANCE = 2;
@@ -101,8 +101,8 @@ const SERVE_JUMP_CONTACT_HEIGHT = 3.4;
 const SERVE_FLOAT_CONTACT_HEIGHT = 1.6;
 const SETTER_SPOT = { x: 0.8, depth: 1.9 } as const;
 const SET_DEPTH = 0.9;
-const ATTACK_X = 2.9;
-const ATTACK_APPROACH_DEPTH = 3.5;
+const ATTACK_X = 3.2;
+const ATTACK_APPROACH_DEPTH = 3.85;
 /** A human teammate "calls" a ball only when already this close to where it will be played. */
 const HUMAN_CLAIM_RADIUS = 1.6;
 /**
@@ -129,8 +129,8 @@ const BACKUP_SAVE_HEIGHT = 0.85;
  * a sprint can still get them there; once it cannot, a front-row bot attacks it instead.
  */
 const HUMAN_SET_SHARE = 0.5;
-const HUMAN_ATTACK_MAX_DEPTH = 5.1;
-const HUMAN_SET_MAX_X = 3.8;
+const HUMAN_ATTACK_MAX_DEPTH = 5.6;
+const HUMAN_SET_MAX_X = 4.2;
 const HUMAN_SET_NOISE = 0.25;
 const HUMAN_ATTACK_REACH_MARGIN = 1.5;
 /** Attack coverage: the backup hangs back this deep behind the human's spike... */

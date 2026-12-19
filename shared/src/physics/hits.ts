@@ -50,7 +50,7 @@ const LOB_APEX_CAP = 8.5;
 /** When no arc up to the cap clears the net, the landing spot slides deeper along the aim line. */
 const TARGET_EXTENSION_STEP = 0.3;
 const MAX_TARGET_EXTENSION = 6;
-const SERVE_MAX_DISTANCE = 22;
+const SERVE_MAX_DISTANCE = 25;
 const SERVE_MIN_DISTANCE = 4;
 /** Room a jump serve leaves above the tape (the ball radius aside). */
 const DRIVE_NET_CLEARANCE = 0.1;

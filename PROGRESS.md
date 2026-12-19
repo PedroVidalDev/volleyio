@@ -172,7 +172,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 
 ### Gameplay: quadra maior, força por carga e rally mais rápido
 
-- **Quadra 10 × 20 m** (cerca de 11% maior): rede, zona livre, formações 2x2/3x3/4x4, ponto de saque, alvos dos bots e posições do tutorial acompanham. A arquibancada e a órbita da câmera do lobby abriram para a câmera em terceira pessoa continuar livre.
+- **Quadra 10 × 20 m** (cerca de 11% maior; depois 11 × 22 m, ver "Quadra 11 × 22 m"): rede, zona livre, formações 2x2/3x3/4x4, ponto de saque, alvos dos bots e posições do tutorial acompanham. A arquibancada e a órbita da câmera do lobby abriram para a câmera em terceira pessoa continuar livre.
 - **Segura e solta** (`shared/physics/player.ts`): Espaço, E e o clique esquerdo no ar carregam enquanto seguros e agem ao soltar. `PlayerSim` ganhou `charge`, `chargeTime` e `power`; o pulo vai de 0,75 m a 2,2 m (carga cheia em 0,45 s), o corte de 12 a 26 m/s (0,4 s; saque viagem de 12 a 21 m/s) e o levantamento (0,7 s), que com a carga sai mais baixo e rápido (ver "Levantamento: toque alto, carga rápida"). A força cresce em linha reta com a carga: cada nível é proporcionalmente mais forte, sem salto só nos 100%. O custo de estamina cresce com a força, e exausto a carga para em 25%. O impulso de "segurar para subir mais" saiu.
 - **Levantamento de verdade:** toque `HitKind.Set` (tecla E, `Buttons.SetHeld`), com zona acima da cabeça e pose própria; a manchete continua no clique esquerdo. Novos botões: `PrimaryHeld` e `SetHeld`; `JumpPressed` saiu. O input do navegador segura cada toque rápido por ao menos um tick, então um toque curto ainda carrega e dispara.
 - **Força pesa na defesa** (`shared/physics/hits.ts`): a bola guarda a força do último corte ou saque viagem (`force`). Corte com 75% ou mais passa pela borda das mãos do bloqueio, mais lento e desviado. Manchete, peixinho ou levantamento de bola forte com menos de 60% de estamina sai torto e longo, para o lado do braço em que a bola bateu; descansado, o passe sai limpo.
@@ -204,6 +204,11 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
 - Bots: levantamento alto é um toque (`HIGH_SET_POWER = 0`), e o rápido para o atacante ao lado do levantador segura E a 80% (`QUICK_SET_POWER`).
 - Controles e tutorial explicam o toque e a carga.
 - Validação: shared 28 testes (novos: toque é parábola alta que cai na mira; carga cheia voa baixo e cruza a mira a 3 m em menos de 45% do tempo); backend 66; frontend typecheck + lint + 20 testes.
+
+### Quadra 11 × 22 m
+
+- Mais 10% (de 10 × 20 m): linha de ataque a 3,6 m, rede com 12 m, zona livre de 22 × 34 m e formações, ponto de saque (1,2 m atrás da linha de fundo), alvos e posições de ataque dos bots e banco do tutorial acompanham. O saque alcança até 25 m (era 22), para chegar à linha de fundo. A arquibancada, a órbita da câmera do lobby e a área de sombra abriram 1 m.
+- Validação: shared 28, backend 66 e frontend 20 testes; typecheck e lint. Partidas só de bots (5 rodadas de 10 min por formato), antes → depois, já com o levantamento novo: toques por ponto 7,8/8,4/7,6 → 7,5/8,1/7,4 (2x2/3x3/4x4), cortes que viram ponto 133/147/157 → 135/140/156, bolas fora 67/47/52 → 72/49/37. No navegador: lobby, treino 2x2 e 4x4 com a câmera girando até o fundo, sem bater na arquibancada; sem erros no console.
 
 ### Esconder a mira (F5)
 

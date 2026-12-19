@@ -8,7 +8,7 @@ Jogo web 3D multiplayer de vôlei em tempo real inspirado na sensação frenéti
 
 - **Gameplay Frenética e Manual em 2x2, 3x3 ou 4x4:**
   - Controle total da direção de cada toque pela mira do mouse em terceira pessoa.
-  - Ações completas: **Receber (Manchete)**, **Levantamento (E)**, **Peixinho (Dive)**, **Pulo**, **Pulo Bloqueio**, **Pulo Corte**, **Corrida (Sprint)** e **Saque**, numa quadra de 10 × 20 m.
+  - Ações completas: **Receber (Manchete)**, **Levantamento (E)**, **Peixinho (Dive)**, **Pulo**, **Pulo Bloqueio**, **Pulo Corte**, **Corrida (Sprint)** e **Saque**, numa quadra de 11 × 22 m.
   - **Força por tempo segurado:** segure e solte **Espaço** (pulo) e o **clique esquerdo no ar** (corte). Quanto mais tempo segura, mais alto o pulo e mais forte o corte, e mais estamina gasta. Um anel ao lado do seu jogador enche com a carga.
   - **Levantamento (E):** um toque manda a bola alta, numa parábola que cai onde você mira. Segurando E, ela sai mais baixa e mais rápida e cruza o ponto mirado na altura do corte: é o levantamento rápido, direto na mão do atacante (e mais difícil de acertar o tempo).
   - **A força pesa do outro lado também:** corte com 75% de carga ou mais passa pelo bloqueio (desviado, mais lento), e quem recebe uma bola forte com menos de 60% de estamina manda o passe torto e longo.

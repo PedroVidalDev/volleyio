@@ -7,8 +7,8 @@ import { dampFactor } from '@/utils/math';
 import type { BallPredictor } from '../prediction/BallPredictor';
 
 /** Elliptical orbit: inside the side stands (x) and short of the end stands (z), above the crowd. */
-const ORBIT_RADIUS_X = 11.5;
-const ORBIT_RADIUS_Z = 18.5;
+const ORBIT_RADIUS_X = 12.5;
+const ORBIT_RADIUS_Z = 19.5;
 const ORBIT_HEIGHT = 9.5;
 const HEIGHT_SWAY = 1.4;
 const ORBIT_SPEED = 0.07;
