@@ -8,7 +8,10 @@ import {
   TEAM_LAYOUTS,
   Team,
   encodeInput,
+  formationPosition,
+  hitZoneOverlap,
   setApex,
+  teamSide,
   teleportPlayer,
   type TeamSize,
 } from '@volleyio/shared';
@@ -42,6 +45,39 @@ function seedRandom(seed: number): void {
 afterEach(() => {
   vi.restoreAllMocks();
 });
+
+/** Team A of `size` in drills: a human in `humanSlot` (or none), bots elsewhere, all at their spots. */
+function drillTeam(size: TeamSize, humanSlot = -1): MatchEngine {
+  const engine = new MatchEngine();
+  engine.layout = TEAM_LAYOUTS[size];
+  engine.drills = true;
+  const side = teamSide(Team.A);
+  const spot = { x: 0, z: 0 };
+  for (let slot = 0; slot < size; slot++) {
+    const human = slot === humanSlot;
+    const player = engine.addPlayer(human ? 'human' : `bot-${slot}`, human ? 'Human' : 'Bot', Team.A, !human, slot);
+    const home = formationPosition(engine.layout, side, slot, spot);
+    teleportPlayer(player.sim, home.x, home.z, side > 0 ? Math.PI : 0);
+  }
+  return engine;
+}
+
+/** Team B sets high toward their net at world x = `x`, as their second touch (no B players needed). */
+function opponentSetsTo(engine: MatchEngine, x: number): void {
+  const sideB = teamSide(Team.B);
+  // About 2 s up to an 8 m peak and down to spike height, 0.9 m from the net.
+  const time = 2.08;
+  engine.launchBall({ x: 0, y: 2.2, z: sideB * 2, vx: x / time, vy: 10.77, vz: (sideB * -1.1) / time }, Team.B, 2);
+}
+
+/** Whether a team A bot went up at the net within `ticks`. */
+function botBlocks(engine: MatchEngine, ticks: number): boolean {
+  for (let i = 0; i < ticks; i++) {
+    engine.step();
+    if (engine.players.some((p) => p.isBot && !p.sim.grounded && Math.abs(p.sim.z) < 1.6)) return true;
+  }
+  return false;
+}
 
 describe('MatchEngine', () => {
   it('plays real rallies between 8 bots', () => {
@@ -96,6 +132,45 @@ describe('MatchEngine', () => {
     // High sets (about 8 m up).
     expect(setApexes.length).toBeGreaterThan(30);
     expect(setApexes.filter((apex) => apex >= 7).length / setApexes.length).toBeGreaterThan(0.85);
+  });
+
+  it('the bot covering a human reception gives them room', () => {
+    // 2v2: a serve straight at the human, who bumps it once it is in reach. The partner bot covers
+    // from behind, but never closer than 1.7 m (it used to wait about 1.15 m behind them).
+    const engine = drillTeam(2, 0);
+    const human = engine.getPlayer('human')!;
+    const side = human.sim.side;
+    engine.launchBall({ x: human.sim.x, y: 2.6, z: -side * 11, vx: 0, vy: 5, vz: side * 13 }, Team.B, 1);
+    let seq = 1;
+    let closest = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < 120 && engine.touchTeam !== Team.A; i++) {
+      const b = engine.ball;
+      const overlap = hitZoneOverlap(human.sim, HitKind.Bump, b.x, b.y, b.z);
+      const buttons = b.vy < 0 && overlap >= 0 && overlap <= 0.6 ? Buttons.PrimaryPressed : 0;
+      engine.enqueueInputs('human', [encodeInput({ seq: seq++, mx: 0, mz: 0, ax: 0, az: side * 2, buttons })]);
+      engine.step();
+      for (const p of engine.players) {
+        if (p !== human) closest = Math.min(closest, Math.hypot(p.sim.x - human.sim.x, p.sim.z - human.sim.z));
+      }
+    }
+    expect(engine.lastToucherId).toBe('human');
+    expect(closest).toBeGreaterThan(1.6);
+  });
+
+  it('the bot in front of the attacker goes up to block, in 2v2 too', () => {
+    seedRandom(5);
+    const engine = drillTeam(2);
+    const bot = engine.getPlayer('bot-1')!;
+    opponentSetsTo(engine, bot.sim.x);
+    expect(botBlocks(engine, 60 * 3)).toBe(true);
+    expect(bot.sim.grounded).toBe(false);
+  });
+
+  it('no bot crosses over to block in front of a human', () => {
+    seedRandom(5);
+    const engine = drillTeam(4, 0);
+    opponentSetsTo(engine, engine.getPlayer('human')!.sim.x);
+    expect(botBlocks(engine, 60 * 3)).toBe(false);
   });
 
   it.each([2, 3] satisfies TeamSize[])('plays real rallies with %i players per team', (size) => {
