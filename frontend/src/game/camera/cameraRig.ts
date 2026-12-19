@@ -3,7 +3,7 @@ import { clamp } from '@/utils/math';
 /** Third-person rig: behind and slightly above the player, looking along (yaw, pitch). */
 const PIVOT_HEIGHT = 1.55;
 const PIVOT_JUMP_FOLLOW = 0.45;
-const CAMERA_DISTANCE = 5.4;
+const CAMERA_DISTANCE = 6.5;
 const CAMERA_LIFT = 1.0;
 const MIN_CAMERA_HEIGHT = 0.4;
 const MAX_AIM_DISTANCE = 30;
