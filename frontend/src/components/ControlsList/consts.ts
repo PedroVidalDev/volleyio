@@ -1,22 +1,33 @@
+/** Short on purpose: each pair is one line in a two-column grid. */
 export const CONTROLS: ReadonlyArray<{ keys: string; action: string }> = [
   { keys: 'W A S D', action: 'Mover' },
-  { keys: 'Shift / Ctrl', action: 'Correr (gasta estamina)' },
-  { keys: 'Mouse', action: 'Mirar — a bola vai para onde você mira' },
-  { keys: 'Clique esquerdo (chão)', action: 'Receber / manchete' },
-  { keys: 'E (toque ou segure)', action: 'Levantar — um toque manda a bola alta; segurando, ela sai baixa e rápida' },
-  { keys: 'Clique direito (chão)', action: 'Peixinho' },
-  { keys: 'Espaço (segure e solte)', action: 'Pular — quanto mais segura, mais alto' },
-  { keys: 'Clique esquerdo (ar, segure)', action: 'Cortar ao soltar — quanto mais segura, mais forte' },
-  { keys: 'Clique direito (ar)', action: 'Bloquear' },
-  {
-    keys: 'Clique esquerdo (saque)',
-    action:
-      '1º lança a bola, 2º saca na hora certa: bola na cintura (no pulo, acima da cabeça). Cedo sai longa, tarde cai curta',
-  },
-  { keys: 'F5', action: 'Esconder / mostrar a mira (a previsão de onde a bola cai continua)' },
-  { keys: 'ESC', action: 'Pausar / liberar o cursor' },
+  { keys: 'Shift', action: 'Correr' },
+  { keys: 'Mouse', action: 'Mirar' },
+  { keys: 'Espaço', action: 'Pular' },
+  { keys: 'Clique esq.', action: 'Receber' },
+  { keys: 'Clique dir.', action: 'Peixinho' },
+  { keys: 'No ar: esq.', action: 'Cortar' },
+  { keys: 'No ar: dir.', action: 'Bloquear' },
+  { keys: 'No saque: esq.', action: 'Sacar' },
+  { keys: 'E', action: 'Levantar' },
+  { keys: 'F5', action: 'Esconder a mira' },
+  { keys: 'ESC', action: 'Pausar' },
 ];
 
-/** How charged moves, the serve and the rally pace work, shown under the list. */
-export const CHARGE_NOTE =
-  'O anel ao lado do seu jogador mostra a força. Mais força gasta mais estamina; cansado, você só carrega um pouco. Corte forte passa pela ponta das mãos do bloqueio, mas um bloqueio bem colocado e na hora certa devolve até o mais forte. Quem recebe cansado manda a bola torta. O saque adversário só pode ser recebido, nunca cortado ou bloqueado. A cada toque o rally fica um pouco mais rápido.';
+/** How charged moves, the serve and the rally pace work. */
+export const CONTROL_TIPS: ReadonlyArray<{ title: string; text: string }> = [
+  {
+    title: 'Força',
+    text: 'segure e solte Espaço (pulo) ou o clique no ar (corte). O anel mostra a carga; mais força gasta mais estamina.',
+  },
+  { title: 'Levantar', text: 'um toque em E manda a bola alta; segurando, ela sai baixa e rápida.' },
+  {
+    title: 'Sacar',
+    text: 'o 1º clique lança, o 2º bate com a bola na cintura (no pulo, acima da cabeça). Cedo sai longa, tarde cai curta.',
+  },
+  {
+    title: 'Defender',
+    text: 'o saque adversário só pode ser recebido. Bloqueio na hora certa devolve até o corte mais forte. Cansado, o passe sai torto.',
+  },
+  { title: 'Rally', text: 'a bola fica um pouco mais rápida a cada toque.' },
+];

@@ -24,7 +24,7 @@ export const PauseMenu = ({
   const stakesCopy = stakes === 'ranked' || stakes === 'friendly' ? STAKES_COPY[stakes] : undefined;
   return (
     <div className="absolute inset-0 flex animate-fade items-center justify-center bg-ink/40 p-6 backdrop-blur-[3px]">
-      <div className="card-panel grid max-h-full w-full max-w-3xl animate-pop gap-8 overflow-y-auto p-7 md:grid-cols-[1fr_1.15fr]">
+      <div className="card-panel grid max-h-full w-full max-w-4xl animate-pop gap-8 overflow-y-auto p-7 md:grid-cols-[1fr_1.15fr]">
         <div className="flex flex-col gap-3">
           <p className="eyebrow">{firstTime ? 'Pronto?' : 'Menu'}</p>
           <h2 className="-mt-2 font-display text-4xl font-bold text-ink">{firstTime ? copy.title : 'Pausado'}</h2>
@@ -62,7 +62,7 @@ export const PauseMenu = ({
             <h3 className="eyebrow mb-3 flex items-center gap-2">
               <Keyboard className="h-4 w-4" /> Controles
             </h3>
-            <ControlsList />
+            <ControlsList withTips />
           </section>
           <section>
             <h3 className="eyebrow mb-3 flex items-center gap-2">

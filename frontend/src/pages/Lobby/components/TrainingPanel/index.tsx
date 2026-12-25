@@ -36,6 +36,7 @@ export const TrainingPanel = ({ teamSize, onTeamSizeChange, onBack, onPlay }: Tr
         <Keyboard className="h-4 w-4" /> Controles
       </h3>
       <ControlsList />
+      <p className="mt-3 text-xs text-ink/60">Dicas de força, saque e bloqueio ficam no menu do jogo (ESC).</p>
     </section>
     <Button size="lg" onClick={onPlay}>
       <Play className="fill-current" /> Jogar

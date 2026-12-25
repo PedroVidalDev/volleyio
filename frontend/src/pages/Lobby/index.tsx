@@ -88,9 +88,10 @@ export const Lobby = () => {
       <section
         className={`relative z-10 my-auto flex w-full flex-col gap-5 transition-[max-width] duration-300 ${step === 'room' ? 'max-w-xl' : 'max-w-md'}`}
       >
+        {/* On short windows (small laptops) the header shrinks so the card and its buttons fit. */}
         <div className="animate-rise">
-          <Logo className="text-7xl" />
-          <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-1.5 text-sm font-semibold text-ink shadow-sm backdrop-blur">
+          <Logo className="text-7xl [@media(max-height:760px)]:text-5xl" />
+          <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/80 px-4 py-1.5 text-sm font-semibold text-ink shadow-sm backdrop-blur [@media(max-height:760px)]:hidden">
             <Sparkles className="h-4 w-4 text-accent-deep" />
             Vôlei arcade em 3D · mire, salte e corte
           </p>

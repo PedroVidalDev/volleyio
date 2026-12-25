@@ -1,17 +1,26 @@
 import { Kbd } from '@/components/Kbd';
 
-import { CHARGE_NOTE, CONTROLS } from './consts';
+import { CONTROL_TIPS, CONTROLS } from './consts';
+import type { ControlsListProps } from './types';
 
-export const ControlsList = () => (
-  <div className="grid gap-3">
-    <ul className="grid gap-2 text-sm">
+export const ControlsList = ({ withTips = false }: ControlsListProps) => (
+  <div className="grid gap-4">
+    <ul className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
       {CONTROLS.map(({ keys, action }) => (
-        <li key={keys} className="flex items-center justify-between gap-4">
+        <li key={keys} className="flex items-center gap-2 whitespace-nowrap">
           <Kbd>{keys}</Kbd>
-          <span className="text-right text-ink/70">{action}</span>
+          <span className="text-ink/70">{action}</span>
         </li>
       ))}
     </ul>
-    <p className="text-xs text-ink/60">{CHARGE_NOTE}</p>
+    {withTips && (
+      <ul className="grid gap-1.5 text-xs text-ink/70">
+        {CONTROL_TIPS.map(({ title, text }) => (
+          <li key={title}>
+            <strong className="font-semibold text-ink">{title}:</strong> {text}
+          </li>
+        ))}
+      </ul>
+    )}
   </div>
 );
