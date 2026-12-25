@@ -205,8 +205,12 @@ describe('ball hits', () => {
     expect(ball.pace).toBe(1);
     applyHit(ball, player, HitKind.Bump, false, 0);
     expect(ball.pace).toBeGreaterThan(1);
+    // A stretched rally stays playable: ten touches in, the ball is at most a tenth faster.
+    for (let i = 1; i < 10; i++) applyHit(ball, player, HitKind.Bump, false, 0);
+    expect(ball.pace).toBeLessThanOrEqual(1.1 + 1e-9);
     for (let i = 0; i < 100; i++) applyHit(ball, player, HitKind.Bump, false, 0);
     expect(ball.pace).toBe(RALLY_PACE_MAX);
+    expect(ball.pace).toBeLessThanOrEqual(1.2);
   });
 
   /** A spike meeting a blocker at (0, blockerY, 0.4); returns the ball right after the block. */
