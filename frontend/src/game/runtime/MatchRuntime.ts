@@ -293,6 +293,7 @@ export class MatchRuntime {
     if (!local) return;
     const isServe = serving && state.serveInProgress && state.serverId === this.localId;
     if (state.serveInProgress && !isServe) return;
+    if (kind === HitKind.Spike && state.ballFromServe && local.team !== state.servingTeam) return;
     if (!isServe && state.touchTeam === local.team) {
       if (state.lastToucherId === this.localId || state.touchCount >= MAX_TOUCHES) return;
     }

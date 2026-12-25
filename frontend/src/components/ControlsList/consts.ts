@@ -17,6 +17,6 @@ export const CONTROLS: ReadonlyArray<{ keys: string; action: string }> = [
   { keys: 'ESC', action: 'Pausar / liberar o cursor' },
 ];
 
-/** How charged moves and the rally pace work, shown under the list. */
+/** How charged moves, the serve and the rally pace work, shown under the list. */
 export const CHARGE_NOTE =
-  'O anel ao lado do seu jogador mostra a força. Mais força gasta mais estamina; cansado, você só carrega um pouco. Corte forte passa pela ponta das mãos do bloqueio, mas um bloqueio bem colocado e na hora certa devolve até o mais forte. Quem recebe cansado manda a bola torta. A cada toque o rally fica mais rápido.';
+  'O anel ao lado do seu jogador mostra a força. Mais força gasta mais estamina; cansado, você só carrega um pouco. Corte forte passa pela ponta das mãos do bloqueio, mas um bloqueio bem colocado e na hora certa devolve até o mais forte. Quem recebe cansado manda a bola torta. O saque adversário só pode ser recebido, nunca cortado ou bloqueado. A cada toque o rally fica um pouco mais rápido.';

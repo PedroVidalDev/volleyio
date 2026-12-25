@@ -52,6 +52,7 @@ export const VolleyState = schema(
     touchTeam: t.int8(),
     touchCount: t.uint8(),
     serveInProgress: t.boolean(),
+    ballFromServe: t.boolean(),
     lastToucherId: t.string(),
     telegraphTeam: t.int8(),
     telegraphX: t.float32(),

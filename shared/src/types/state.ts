@@ -54,6 +54,8 @@ export interface MatchStateView {
   readonly touchCount: number;
   /** Serve tossed but not hit yet (only the server may touch the ball). */
   readonly serveInProgress: boolean;
+  /** The ball came straight from the serve: the other team may only receive it, not block or spike it. */
+  readonly ballFromServe: boolean;
   readonly lastToucherId: string;
   /**
    * Early spike warning: team of a player about to spike (-1 when none) and where that spike

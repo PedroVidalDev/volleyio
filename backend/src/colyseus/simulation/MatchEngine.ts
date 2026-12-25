@@ -101,7 +101,7 @@ export class MatchEngine {
   lastTouchWasBlock = false;
   /** Ball tossed, serve contact still pending. */
   serveInProgress = false;
-  /** The ball in play came straight from the serve (cannot be blocked). */
+  /** The ball in play came straight from the serve: the other team may only receive it, not block or spike it. */
   ballFromServe = false;
   /**
    * The serve was hit but has not crossed the net yet: nobody on the serving team may play it, and it
@@ -452,6 +452,7 @@ export class MatchEngine {
       const incoming = this.ball.vz * side > 0;
       return incoming && !this.ballFromServe && Math.abs(this.ball.z) < BLOCK_NET_DISTANCE;
     }
+    if (kind === HitKind.Spike && this.ballFromServe && player.team !== this.servingTeam) return false;
     return this.ball.z * side > -OWN_SIDE_TOLERANCE;
   }
 

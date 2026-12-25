@@ -4,6 +4,8 @@ import {
   ChargeKind,
   HitKind,
   MatchPhase,
+  NO_TEAM,
+  PlayerAction,
   ServeState,
   TEAM_LAYOUTS,
   Team,
@@ -244,6 +246,34 @@ describe('MatchEngine', () => {
     expect(engine.serveInProgress).toBe(false);
     expect(engine.touchTeam).toBe(Team.A);
     expect(engine.trajectory.landZ).toBeGreaterThan(0);
+  });
+
+  describe('a ball straight from the opponents serve', () => {
+    /** A team B player in the air at the net, already swinging or blocking, meets a ball coming over it. */
+    const meetAtTheNet = (action: PlayerAction, fromServe: boolean): string[] => {
+      const touchers: string[] = [];
+      const engine = new MatchEngine({ onTouch: (player) => touchers.push(player.id) });
+      engine.drills = true;
+      engine.addPlayer('server', 'Server', Team.A, false, SERVER_SLOT);
+      const { sim } = engine.addPlayer('jumper', 'Jumper', Team.B, false, 0);
+      engine.servingTeam = Team.A;
+      teleportPlayer(sim, 0, teamSide(Team.B) * 0.4, Math.PI);
+      Object.assign(sim, { y: 0.8, grounded: false, action, actionTime: 0, airActionUsed: true });
+      engine.launchBall({ x: 0, y: 3.1, z: -0.3, vx: 0, vy: 0, vz: 12 }, NO_TEAM, 0);
+      engine.ballFromServe = fromServe;
+      for (let i = 0; i < 10; i++) engine.step();
+      return touchers;
+    };
+
+    it('cannot be spiked', () => {
+      expect(meetAtTheNet(PlayerAction.Spike, false)).toEqual(['jumper']);
+      expect(meetAtTheNet(PlayerAction.Spike, true)).toEqual([]);
+    });
+
+    it('cannot be blocked', () => {
+      expect(meetAtTheNet(PlayerAction.Block, false)).toEqual(['jumper']);
+      expect(meetAtTheNet(PlayerAction.Block, true)).toEqual([]);
+    });
   });
 
   describe('a serve that does not cross the net', () => {
