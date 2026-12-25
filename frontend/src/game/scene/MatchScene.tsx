@@ -6,6 +6,7 @@ import { ThirdPersonCamera } from '../camera/ThirdPersonCamera';
 import { ChargeRing } from '../effects/ChargeRing';
 import { Confetti } from '../effects/Confetti';
 import { HitBursts } from '../effects/HitBursts';
+import { NameTags } from '../entities/NameTags';
 import { Players } from '../entities/Players';
 import type { MatchRuntime } from '../runtime/MatchRuntime';
 import { AimReticle } from './AimReticle';
@@ -57,7 +58,8 @@ export const MatchScene = ({ runtime, showcase = false, frameShift = 0 }: MatchS
         <>
           <AimReticle aim={runtime.aim} />
           <ThirdPersonCamera runtime={runtime} />
-          {/* After the camera: the ring faces this frame's camera. */}
+          {/* After the camera: the names and the ring face this frame's camera. */}
+          <NameTags players={runtime.players} roster={runtime.roster} />
           <ChargeRing charge={runtime.localCharge} anchor={runtime.localRender} />
         </>
       )}

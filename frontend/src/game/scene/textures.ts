@@ -9,6 +9,8 @@ function createCanvas(width: number, height: number): [HTMLCanvasElement, Canvas
   return [canvas, context];
 }
 
+const DISPLAY_FONT_FACE = "'Fredoka Variable', 'Segoe UI', system-ui, sans-serif";
+
 let netTexture: THREE.CanvasTexture | undefined;
 let ballTexture: THREE.CanvasTexture | undefined;
 let antennaTexture: THREE.CanvasTexture | undefined;
@@ -69,8 +71,7 @@ export function getAntennaTexture(): THREE.CanvasTexture {
 
 const LED_WIDTH = 1024;
 const LED_HEIGHT = 64;
-const LED_FONT_FACE = "'Fredoka Variable', 'Segoe UI', system-ui, sans-serif";
-const LED_FONT = `600 40px ${LED_FONT_FACE}`;
+const LED_FONT = `600 40px ${DISPLAY_FONT_FACE}`;
 /** Each message is a list of [text, colour] runs, spread evenly along the board. */
 const LED_MESSAGES: ReadonlyArray<ReadonlyArray<readonly [string, string]>> = [
   [
@@ -117,6 +118,41 @@ export function getLedBoardTexture(): THREE.CanvasTexture {
   ledBoardTexture = texture;
   void document.fonts?.load(LED_FONT).then(() => {
     drawLedBoard(ctx);
+    texture.needsUpdate = true;
+  });
+  return texture;
+}
+
+const NAME_TAG_WIDTH = 640;
+const NAME_TAG_HEIGHT = 96;
+const NAME_TAG_OUTLINE = 14;
+const NAME_TAG_FONT = `600 68px ${DISPLAY_FONT_FACE}`;
+/** Width over height of every name tag, whatever the name. */
+export const NAME_TAG_ASPECT = NAME_TAG_WIDTH / NAME_TAG_HEIGHT;
+
+function drawNameTag(ctx: CanvasRenderingContext2D, name: string): void {
+  ctx.clearRect(0, 0, NAME_TAG_WIDTH, NAME_TAG_HEIGHT);
+  ctx.font = NAME_TAG_FONT;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = NAME_TAG_OUTLINE;
+  ctx.strokeStyle = '#1d1626';
+  ctx.fillStyle = '#ffffff';
+  // Names too long for the tag are condensed to fit.
+  const maxWidth = NAME_TAG_WIDTH - NAME_TAG_OUTLINE * 2;
+  ctx.strokeText(name, NAME_TAG_WIDTH / 2, NAME_TAG_HEIGHT / 2, maxWidth);
+  ctx.fillText(name, NAME_TAG_WIDTH / 2, NAME_TAG_HEIGHT / 2, maxWidth);
+}
+
+/** White outlined name on a clear background. One per player: the caller disposes it. */
+export function createNameTagTexture(name: string): THREE.CanvasTexture {
+  const [canvas, ctx] = createCanvas(NAME_TAG_WIDTH, NAME_TAG_HEIGHT);
+  drawNameTag(ctx, name);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  void document.fonts?.load(NAME_TAG_FONT).then(() => {
+    drawNameTag(ctx, name);
     texture.needsUpdate = true;
   });
   return texture;
