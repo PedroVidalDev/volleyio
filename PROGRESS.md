@@ -248,6 +248,10 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - Cada nome é uma textura própria num plano virado para a câmera. Ele fica de pé no chão, um pouco mais perto da câmera e na mesma linha de visão dos pés, para não afundar na quadra. O tamanho na tela quase não muda com a distância.
   - No pulo, o nome fica no chão. Nome longo é condensado para caber.
 - **Menu de pausa em tela baixa:** em 1366 × 768 ele passava da janela, sem rolagem, e o botão de sair ficava fora da tela. Agora o cartão rola por dentro.
+- **Lista de controles curta** (`components/ControlsList`): os textos tinham crescido tanto que o cartão "Treino com Bots" do lobby chegava a 911 px e escondia o botão Jogar até em 1920 × 945.
+  - Agora são 12 atalhos em duas colunas. As explicações (força, levantamento, saque, defesa, ritmo) viraram dicas que só aparecem no menu de pausa (`withTips`).
+  - Cartão do treino: de 911 para 527 px. Menu da partida: de 909 para 625 px, um pouco mais largo.
+  - Em janelas com até 760 px de altura, o logo do lobby encolhe e o slogan some, para o cartão caber. A sala privada (699 px) ainda rola nessas janelas.
 - Validação: shared 32 testes (o de ritmo agora limita 10 toques a 1,1×), backend 74 (novos: corte e bloqueio na bola direto do saque; o do corte falha no código antigo), frontend 24 (novos: posição do nome em três inclinações de câmera e jogador atrás dela); typecheck, lint e builds. No navegador, treino 4x4 e 2x2 e sala privada com duas pessoas (cada uma vê o nome da outra, não o próprio), lobby sem nomes e console sem erros.
 
 ### Estamina que pesa
