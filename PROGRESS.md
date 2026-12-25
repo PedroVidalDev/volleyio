@@ -183,7 +183,7 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - abaixo das mãos, braços e corpo também tocam: quem pula alto demais faz a bola subir em vez de deixá-la atravessar o corpo;
   - a bola que sobe vai mais fundo, de 5 a 7 m da rede (antes, de 3,5 a 4,8 m), e mais longe quanto mais forte o corte (`SOFT_BLOCK_SPEED_KEPT`);
   - partidas só de bots (4 rodadas de 10 min por formato): bloqueios que devolvem a bola de 6 para 65, bolas que sobem de 332 para 327, mesmo tamanho de rally (9,8 toques por ponto).
-- **Rally frenético:** `pace` multiplica o tempo da bola; cada toque depois do saque soma 3% (até 1,5×) e cada jogada recomeça em 1. `pace` e `force` vão no estado da bola, e o cliente prevê os mesmos caminhos e toques.
+- **Rally frenético:** `pace` multiplica o tempo da bola; cada toque depois do saque soma 3% (até 1,5×; depois 1%, até 1,15×, ver "Rally jogável, nomes em quadra e saque só recebido") e cada jogada recomeça em 1. `pace` e `force` vão no estado da bola, e o cliente prevê os mesmos caminhos e toques.
 - **Bots:** carregam o pulo e soltam na hora da decolagem, seguram o corte no ar o bastante para a força escolhida (mais fraca quando cansados), levantam o segundo toque com E e sobem para o bloqueio com pulo carregado. O bloqueio dos bots decola sempre na mesma velocidade (cerca de 1,65 m), porque o tempo dele foi ajustado para essa altura: com o pulo de 2,2 m, os bots bloqueavam 25% menos.
 - **Bots, segunda rodada:**
   - **força do corte:** o bot só carrega o corte no ar, mas decolava 0,3 s antes do contato, e o corte cheio pede até 0,43 s. Os cortes saíam com 30% a 50% em vez dos 45% a 95% sorteados, e nenhum passava pelo bloqueio. Agora o atacante decola para bater no alto do pulo (`spikeJumpLead`), ou na descida quando a bola não sobe tanto, e esquece a bola do corte anterior ao começar a carregar (soltava o clique na hora quando a bola já estava ao alcance). Em 4 rodadas de 10 min por formato, cortes de 40% a 90%, e 63 passaram pelo bloqueio;
@@ -237,6 +237,18 @@ Todas as fases do plano estão implementadas e commitadas localmente na `main` (
   - Humano que erra 40% de propósito: o bot de cobertura salva 88% a 94% das bolas (exigindo que a bola passe 1 m além do humano, caía para 13% a 43%).
   - Bloqueio, com o bot de frente para o atacante: subiu em 17% a 36% dos ataques no 2x2 e cerca de 85% no 3x3/4x4, agora cerca de 90% em todos; na frente do humano, de 9 em 9 ataques com bot atravessando para 0.
   - Partidas só de bots (5 rodadas de 10 min, duas medições): 2x2 com 7,7 a 8,0 toques por ponto (era 7,7), cortes que viram ponto 117 a 129 (eram 135) e bolas fora 51 a 52 (eram 73); 3x3 (8,1) e 4x4 (7,0) no mesmo nível.
+
+### Rally jogável, nomes em quadra e saque só recebido
+
+- **Ritmo do rally** (`shared/src/constants/physics.ts`): cada toque soma 1% até 1,15× (era 3% até 1,5×).
+  - No teto antigo, um corte a 60% caía em 267 ms e um passe em 1,27 s; no novo, 350 ms e 1,67 s (no ritmo normal, 400 ms e 1,92 s).
+  - Partidas só de bots (uma rodada de 40 min por formato): rallies que passavam de 1,3× eram 16% a 21%, agora nenhum. Toques por ponto de 6,8 para 7,4 no 2x2, de 6,9 para 9,0 no 3x3 e de 6,3 para 7,5 no 4x4.
+- **Saque adversário só se recebe** (`MatchEngine.canTouch`): o bloqueio do saque já era recusado, mas o corte passava. Agora nenhum dos dois encosta na bola: ela segue, e o time ainda pode receber. Não é falta. `ballFromServe` vai no estado, e o cliente não prevê esse corte. Os bots já só recebiam o saque (265 saques simulados, nenhum corte ou bloqueio).
+- **Nomes abaixo dos pés** (`game/entities/NameTags.tsx`, `NameTag.tsx`, `nameTagPlacement.ts`): todos menos o jogador local, só na partida (não na prévia do lobby).
+  - Cada nome é uma textura própria num plano virado para a câmera. Ele fica de pé no chão, um pouco mais perto da câmera e na mesma linha de visão dos pés, para não afundar na quadra. O tamanho na tela quase não muda com a distância.
+  - No pulo, o nome fica no chão. Nome longo é condensado para caber.
+- **Menu de pausa em tela baixa:** em 1366 × 768 ele passava da janela, sem rolagem, e o botão de sair ficava fora da tela. Agora o cartão rola por dentro.
+- Validação: shared 32 testes (o de ritmo agora limita 10 toques a 1,1×), backend 74 (novos: corte e bloqueio na bola direto do saque; o do corte falha no código antigo), frontend 24 (novos: posição do nome em três inclinações de câmera e jogador atrás dela); typecheck, lint e builds. No navegador, treino 4x4 e 2x2 e sala privada com duas pessoas (cada uma vê o nome da outra, não o próprio), lobby sem nomes e console sem erros.
 
 ### Estamina que pesa
 
